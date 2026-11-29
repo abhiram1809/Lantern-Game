@@ -1,4 +1,4 @@
-# Green Lantern — Awakening · The Corps · Coast City · The Prisoner · Probation · Exile · Sapphire
+# Green Lantern — Awakening · The Corps · Coast City · The Prisoner · Probation · Exile · Sapphire · Fear
 
 A Three.js story game. **Part One, Awakening:** test pilot Hal Jordan comes home, falls asleep,
 relives his father's crash, is visited by the ring's light, refuses to be afraid, and is carried
@@ -46,6 +46,25 @@ Zamarons' battery, fought on the citadel's plaza with Carol beside him; the way 
 date finished at one in the morning on the pier, and the Ferris wheel; the morning after; and a sting under a
 funeral home in Coast City. (After *Green Lantern* #16, 1962, and Geoff Johns's "Mystery of the Star
 Sapphire", 2007; the Predator is the comics' violet entity, William Hand is *Secret Origin*'s.)
+**Part Eight, Fear** (talk to Carol in Hangar Two in free roam once Part Seven is done, or pick it from the title; all
+but one stretch of it built): the Monday he's rehired, Carol with the violet ring on her hand at work, and on the apron the ring hears a price
+put on him, with his name and his face; then the Faceless Hunter, in front of the crew, and Hal can't change where anyone
+can see him. At the lake by night, Abin Sur's son, Amon Sur, wants the ring, and a yellow one finds him. Then every
+Lantern is called to Oa, and the Guardians send Hal, Kilowog and Katma Tui into Qward, where Arkillo waits and Sinestro
+takes Hal prisoner. Then the Sinestro Corps comes to Oa, and what the Guardians kept in their battery gets out and into
+Hal, and inside him he walks back to the day his father died. Then the Sinestro Corps over Coast City: the pier, St.
+Mary's and the Bay Bridge to hold, and Amon Sur at Ferris with his yellow ring; and Sinestro over Civic Plaza, fought
+until both rings are dry and then with fists, and arrested; and on Oa, the new laws. Still to come: the hunt into Coast City. (After Geoff Johns's
+"Wanted: Hal Jordan", 2006-07, and the "Sinestro Corps War", 2007.)
+**Part Nine, Rage** (speak with the Guardians on Oa in free roam once Part Eight is done, or pick it from the title; being
+built, seven chapters so far): a stray cat in Coast City at two in the morning, two men, a bag, the Bay Bridge, and a red
+ring out of the sky; Laira, a Green Lantern, on her fallen friend's world, where Amon Sur is waiting, and the Guardians'
+verdict on what she does to him; then Sinestro taken home to Korugar to die, with Hal and Katma Tui in his escort; the
+Sinestro Corps come for him, and then the Red Lanterns come for everyone; and a blue light in the dark, Saint Walker of
+the Blue Lanterns, who takes Hal to Odym, where Ganthet and Sayd have something to ask of him; and Ysmault, the Red
+Lanterns' lake of blood, where Sinestro hangs over the blood and Hal goes in alone to get him; and what Laira's red ring
+does when she's gone. (After Geoff Johns's "Rage of the Red Lanterns", 2008; "Agent
+Orange", 2009, is its second act, still to come.)
 
 ## Run
 
@@ -73,6 +92,7 @@ Once the ring is charged (after the oath):
 | Key | Action |
 | --- | --- |
 | 4 | Construct wheel: time stops; move the mouse to a construct and click (or hold 4 and let go) |
+| 3 | The ring's second tier (from level 10): the **Energy Blast**, a beam held on the left button that hits hard, drinks the charge and burns the ring out in a couple of seconds (the bar under the reticle); let it cool. 3 again puts it away |
 | Left click | Use the armed construct: a hook with the fist (click again straight away for the left), place a wall, cut with the sword (click in rhythm for a three-cut combo); hold to keep the shield up or to fire the gatling |
 | Right click or F (hold) | Guard: the shield comes up whatever is armed, and goes down when you let go. Raised just as a blow lands, it **parries**. A left click behind it drops it and strikes |
 | Scroll | Change the construct's range |
@@ -80,6 +100,7 @@ Once the ring is charged (after the oath):
 | Space twice | Take off / drop out of flight: in the suit the ring lets him down upright and slows him for the touch down (there is no jump) |
 | W / Space / C / Shift (flying) | Fly where you look / climb / descend / boost |
 | L | Keep the lantern in the ring's pocket dimension, or set it down in front of you |
+| H | With the blue ring on (Part Nine's second act, against the Orange Lanterns and Larfleeze): light it for a few seconds; the meter under the ring's charge shows when it's back |
 
 **Driving** (Part Five's commute):
 
@@ -150,12 +171,12 @@ and a health bar mark it, and hits pop damage numbers.
 
 Progress saves automatically at each checkpoint, to `localStorage` with a cookie mirror as a
 fallback. Each part has its own save (`gl_awakening_v1`, `gl_corps_v1`, `gl_coast_v1`,
-`gl_prisoner_v1`, `gl_probation_v1`, `gl_exile_v1`); constructs
+`gl_prisoner_v1`, `gl_probation_v1`, `gl_exile_v1`, `gl_sapphire_v1`, `gl_fear_v1`); constructs
 learned in any carry over. The title screen offers **Continue**, **New game** and **Chapters** (any
 checkpoint reached so far), **Part Two: The Corps** once Part One is finished, and **Part Three:
 Coast City** once Part Two is, **Part Four: The Prisoner** once Part Three is, **Part Five:
-Probation** once Part Four is, **Part Six: Exile** once Part Five is, and **Part Seven: Sapphire** once Part Six
-has reached the yellow light (each part's end card also offers the next). The pause menu can resume, restart the current checkpoint, jump to a
+Probation** once Part Four is, **Part Six: Exile** once Part Five is, **Part Seven: Sapphire** once Part Six
+has reached the yellow light, **Part Eight: Fear** once Part Seven is finished, and **Part Nine: Rage** once Part Eight is (each part's end card goes to free roam, where the next part is offered). The pause menu can resume, restart the current checkpoint, jump to a
 chapter, toggle voices, or quit to the title.
 
 | Checkpoint | Where it puts you |
@@ -260,6 +281,39 @@ Part Seven:
 | `wheel` | The wheel: the pier at one in the morning, the hot dog stand, her father's bench, the ride |
 | `hangar` | The morning after: Hangar Two |
 | `hand` | Black Hand: the room under the Hand family's funeral home (the end card) |
+
+Part Eight:
+
+| Checkpoint | Where it puts you |
+| --- | --- |
+| `monday` | Monday: Hangar Two at nine, Carol; the prototype on the apron, the ring's notice |
+| `hunted` | Wanted: the Faceless Hunter on the apron; out of sight, change, fight him |
+| `amon` | Abin Sur's son: the lake at midnight, Hal on his knees by the wreck; Amon Sur, the ring lit by will, the yellow ring |
+| `rings` | Every Lantern: the lake, the oath at the lantern, Kilowog's call; the flight to Oa; the Corps in the Hall of the Guardians |
+| `capture` | Qward: the flight to the forge with Kilowog and Katma, the yellow battery, the rings given out; Arkillo; Sinestro |
+| `siege` | The siege of Oa: Kilowog's rookies on the battery's crown, the Sinestro Corps through the sky, the towers held; the lens; Parallax |
+| `parallax` | Inside: the airfield at sunset, his father's last flight; the walk to the crash; out of him on Oa, and Ganthet |
+| `invasion` | Coast City at 1 AM, the Sinestro Corps over it: the pier with Carol, St. Mary's, the Bay Bridge; Amon Sur at Ferris |
+| `rematch` | Sinestro over Civic Plaza: the duel, the Guardians' new law, the rings run dry, the fight in the street; the arrest |
+| `laws` | The new laws: Sinestro down into the Sciencells; the Book of Oa in the Hall, Ganthet sent away; Sinestro's answer; Ysmault (the end card) |
+
+Part Nine:
+
+| Checkpoint | Where it puts you |
+| --- | --- |
+| `stray` | Dexter: a stray cat in the alley behind Hal's block at 1:40 AM (played as the cat); the bag; the Bay Bridge; the red ring |
+| `remnants` | Varva: Ke'Haan's homestead at dusk with Laira; the house she goes into alone; Amon Sur in the rocks, the fight, his yield |
+| `verdict` | The verdict: Laira before the Guardians in the Hall (your answer); her ring taken; the way home, and what comes for her |
+| `convoy` | The transfer: out of the jump in Sector 1417 with the cage; the Sinestro Corps' ambush; the Red Lanterns; Atrocitus |
+| `odym` | Odym: adrift in Sector 1417, Saint Walker's light; after him through the rubble; the Blue Lanterns' plateau, Ganthet and Sayd |
+| `bloodlake` | The lake of blood: Ysmault with Walker and Brother Warth; up the canyon under the Reds' watch; Sinestro on his post; Atrocitus; Laira |
+| `redring` | The red ring: the Blue Lanterns over the lake; to Sinestro's post; Laira; a red ring on Hal; Saint Walker's blue ring |
+| `hope` | The blue ring: in over Odym's clouds with Warth and Walker; the ring that won't come off; Walker's new ring; the Hall of the Guardians |
+| `interlude` | Two rings: Ferris at seven, Carol in Hangar Two; the prototype's test card with the blue ring in its instruments; the apron at dusk |
+| `vega` | Vega: Stel in the Hall with Larfleeze's brand on his chest; the pact ended; past the Guardians' markers into the Vega system; the Orange Lanterns |
+| `okaara` | Okaara: down over Larfleeze's hoard with the squad; the Orange Lanterns out of the heaps; Gretti taken; into the great heap after Larfleeze; his story |
+| `avarice` | Agent Orange: the orange battery in Hal's hands; Ophidian, and Laira as the light shows her; Larfleeze takes it back; the fight; the blue ring's question; the ring gone |
+| `ryut` | Sector 666: Ash and Saarek on Ryut; the black battery; the hands out of the ground; the end of Part Nine |
 
 For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#lantern`.
 
@@ -488,7 +542,7 @@ block debris, bolts and Hal.
    him in their hall; on Korugar, Sinestro's Times Square, its people walk the streets (**E** beside
    one talks), his statue lies where they pulled it down, Katma Tui keeps the city; on Ysmault,
    Atrocitus talks from his chains; on Qward, **E** in the circle calls the Thunderers, wave after wave.
-   Part Seven starts with Carol, at Hangar Two (marked on the HUD).
+   Part Seven starts with Carol, at Hangar Two (marked on the HUD), and once it's done, so does Part Eight.
    **Hal's block** in Coast City, his street from his building's lot to the cross street, is the first
    piece of the open-world city: seventeen shops and flats (the laundromat with the "Greetings from Coast
    City" mural, Ortega's barber shop, Coast Liquor, Mendoza's taqueria, the savings and loan, Rosie's diner,
@@ -544,8 +598,12 @@ block debris, bolts and Hal.
    **Money is tight**: Carol puts Hal on the schedule at Ferris in the mornings (a day's flying, $120);
    the rent ($75 a week) is paid at the notice by the flat's door, and Sal changes the lock if it's very
    late; Rosie's coffee and food cost (she'll run a tab), and Ray sells sodas, candy and scratchers.
-   **The ring learns**: XP from the story's chapters, Kilowog's rounds, Qward's waves and the city's
-   emergencies; each level is a point to spend in the ring's six stats (**K**).
+   **The ring learns**: XP from the story's chapters (each the first time it's reached), Kilowog's rounds,
+   Qward's waves and the city's emergencies. Every level makes the ring better at everything, in the story
+   too: constructs cost less (about half as much by level 15 as at 7), hit harder, he has more health and
+   heals faster, flies faster and drains less, and the parry's window and the aim assist widen. Each level
+   is also a point to spend in the ring's six stats (**K**), on top; at level 10 the ring's second tier
+   opens on **3**, the Energy Blast. K and the inventory (**I**) show what his level has made of him.
    **The city has emergencies**: the ring hears them and marks them (a hold-up at Coast Liquor, a
    mugging in the alley, a crash at the crossing). Answer them and the city likes Green Lantern more
    (the panel under the clock shows what it thinks); break things in town and it likes him less. The
@@ -608,7 +666,284 @@ block debris, bolts and Hal.
 11. **The morning after:** Hangar Two. She doesn't date employees, so he's fired. Seven o'clock; he's rehired
     Monday.
 12. **Black Hand:** under the Hand family's funeral home, William Hand and what Atrocitus left at the
-    building site. Then the end of Part Seven (Part Eight, his story, is still to come).
+    building site. Then the end of Part Seven (his story is still to come).
+
+### Part Eight: Fear
+
+Built, but for the hunt into Coast City after the Faceless Hunter. Its first act is Geoff Johns's "Wanted: Hal Jordan" (*Green Lantern* vol. 4 #14-17): Abin Sur's son,
+Amon Sur, puts bounty hunters on Hal, thinking the ring must go to him if he kills its bearer beside it. Then the
+Sinestro Corps War. Black Hand's story is Part Ten's.
+
+1. **Monday:** nine o'clock at Hangar Two, rehired; Carol at the second airframe with the violet ring on her hand
+   ("people wear them to work"), and the card for the prototype. Out on the apron its crew is at the pre-flight, and
+   the ring stops him: a notice on the open channels, a price on the bearer of Sector 2814's ring, alive, with his name
+   and his face. (Ours.)
+2. **Wanted:** the Faceless Hunter from Saturn (the comics' bounty hunter) forms out of the air on the apron. Carol
+   clears it, and the crew watch from the hangar door: **get out of their sight** (the fuel truck, the jet, a hangar's
+   corner; the eye badge says **SEEN** or **OUT OF SIGHT**), then **T**. In his clothes Hal has only his feet: the
+   hunter's nets are slow, and one that holds him is the hunter walking up to collect (the ring cuts him loose twice).
+   In the suit, it's a fight, block then strike: his **net** (the gauntlet's muzzle fills and whines first; a shield
+   raised just as it lands flings it back round him) and his **step** (the air shimmers where he'll be, beside or
+   behind Hal, his baton swinging: turn and guard). Beaten, he says he isn't the only one, and the ring hears two more
+   ships coming down over Coast City. (The fight and the hunter's lines are ours.)
+3. **Abin Sur's son:** near midnight at the lake, on the rise where Abin Sur lay against his ship, Hal on his knees, his
+   wrists bound in a hunter's light, the ring drunk dry by its net. Amon Sur, Abin Sur's son, with his father's face:
+   the ring finds the nearest one worthy, so Hal dies here and he's the nearest. Hal tells him to do it, and his hand
+   shakes (the comic's). He goes. Alone, **hold** the left button or Space and the ring lights by will alone, and the
+   band breaks. Then a yellow ring out of the sky finds Amon at the tree line ("you have the ability to instill great
+   fear", the comic's): the Sinestro Corps' colours up him, and he's gone into the dark. (After *Green Lantern* vol. 4
+   #17; our Abin Sur lies on Oa, so it's the lake, not a grave.)
+4. **Every Lantern:** minutes later, the ring is too dry to fly. Press **L** for the lantern and **E** beside it, and
+   Hal says the whole oath. Then Kilowog's call comes out of the ring as a small figure of light on the shingle: every
+   Lantern who can still fly, to Oa, forty-one dead in a day. Fly up and the ring makes the jump; in the transit, yellow
+   rings go the other way on every heading. Over Oa the Corps is coming in from all over the sky; **fly to the Hall of
+   the Guardians**. There, with Lanterns round the floor and in the air over its rim: the dead counted, Katma's word from
+   Korugar, Amon Sur, the rings' light from Qward's forge. Ganthet asks the others to tell the Corps what waits in the
+   yellow light, and is told "not now". Hal, Kilowog and Katma are sent into Qward to find where the rings are made, not
+   to engage Sinestro (a Lantern does not kill), and go up through a way the Guardians open over the dais. (The comics':
+   Lanterns killed at their posts by the Sinestro Corps, the Guardians' secret, the law against killing; the rest is
+   ours.)
+5. **Qward:** out of the Guardians' way into the antimatter universe, Kilowog and Katma at Hal's side: **fly north to the
+   yellow light**, where something stands that wasn't there before, a battery of yellow light like Oa's. At the forge the
+   Weaponers give their rings to men Katma knows, the jailers of Sinestro's prisons on Korugar, and the colour of fear goes
+   up each of them. Then Arkillo, the Sinestro Corps' drill sergeant, drops in behind them; the Corps cages Kilowog and
+   Katma in yellow light and lifts them away, and Arkillo wants the Earthman. **The fight** is block, then strike: his
+   **charge** (his head drops and a yellow line runs out along the glass: put a wall, an obelisk or the crucible in its
+   way, or parry it), his **slam** (both fists down, a ring of light out across the glass: be off the ground), his
+   **shards** (drawn out of his ring and flung in a fan: a parry sends one back into him) and his **hammer** (formed over
+   his head, brought straight down and then swept round at the waist: block it and he's thrown back off the shield, parry
+   it and he's wide open). He yields; Sinestro comes down out of the dark, binds Hal in his light, and lets Kilowog and
+   Katma go home through a rift to tell the Guardians that Sinestro is coming and has their Lantern. What he wants Hal
+   for: something asleep in the Guardians' battery. (The comics': the Sinestro Corps made on Qward, its rings the
+   Weaponers', Arkillo and Kilowog, Lanterns taken prisoner there; the battery, the jailers, the cages and the words are
+   ours.)
+6. **The siege of Oa:** on the towers round the Central Battery, Kilowog posts his rookies, and Katma, against what's
+   coming. The sky over the citadel tears open and the Sinestro Corps pours through; Sinestro comes last, Hal in his bands
+   before him, and tells the Guardians their Corps never knew what they buried in its light. Then he lets Hal go: defend
+   them, be afraid for them. **Hold the battery's crown**: the bars at the top are its three towers. The Corps' wreckers
+   chain a tower's column and pull it down; **hit a wrecker to break its chain** (it turns on you a while, then goes
+   back), and go where a tower's weakest. Their fighters circle you: a ring arm raised and its light gathering is a
+   **volley** (the shield stops it; raised as it lands, it throws the bolts back), a spear of light formed in the hand is a
+   **lance** (parry it and the lancer's wide open). The gun's stream mostly breaks on their light: use the fist. Two
+   towers down and Oa is open to them. The beaten are caged in green and taken away; Kilowog, Katma and the rookies fire
+   from their posts. Then Sinestro is at the lens, its light going over to fear's, and at his word something comes out of
+   the heart of it: **Parallax**. It knows who goes on anyway, and offers to carry his fear for him. Nothing the Corps
+   throws at it touches it. Raise the shield against it; it comes through anyway, and into him. (The comics': the Sinestro
+   Corps attacking Oa, Parallax, fear itself, locked in the Central Battery by the Guardians, and Kilowog's rookies; in the
+   war Parallax took Kyle Rayner, and Hal long before; Sinestro bringing Hal and letting him go, the crown's towers and
+   their chains, Parallax taking Hal here, and the words are ours.)
+7. **Inside:** the airfield at sunset, from a boy's eyes at the fence, as in Part One: his father by the jet, the wave,
+   "Nothing up there to be scared of." Then the same words in another voice, and the last flight, down beyond the runway
+   this time, near enough to walk to. Parallax hangs over the sky. Hal stands up a man, in his jacket, and **walks to the
+   crash**: out of the gold it throws his father's jet at him again and again, formed in the sky with its line marked on
+   the ground. **Raise the shield** as one dives (raised as it lands, it breaks), and keep walking; it asks him to admit
+   he's afraid, and he does. At the wreck he says what he said to Sinestro on Korugar: not because he isn't afraid.
+   Because he goes anyway. The ring breaks the memory open; on Oa, Parallax pours back out of him, Kilowog catches him
+   in a net of light, and Ganthet chains it and drags it back into the lens, which turns green again. The Sinestro Corps
+   is gone, for Earth: Coast City. (The comics': Parallax working a Lantern through his fear, his father's death as
+   Hal's (Secret Origin), Ganthet imprisoning it (with Sayd, in the war), the Corps going on to Earth; the memory as a
+   walk, the jets, the words at the wreck and Kilowog's catch are ours.)
+8. **Coast City:** one in the morning, in over the sea with Kilowog and Katma. The city's on fire under the Sinestro Corps,
+   their light wheeling over the roofs, rifts open in the sky. The ring marks the three worst places; **take them in any
+   order** (Shift boosts further tonight, the charge comes back faster, and the gatling reaches what the fist can't).
+   **The pier:** Carol holds its head with her violet ring, people down behind her; fight beside her till they stop
+   coming. **St. Mary's:** a dome of yellow light sealed over the emergency room, fed by two on chains: break their hold
+   first (fed, it shrugs off blows), then break it. **The Bay Bridge:** wreckers chain both towers from out over the bay,
+   Kilowog at the south one; the bars show each tower's strength, and one down fails it. Then the ring hears a yellow
+   ring over Ferris Aircraft: **Amon Sur**, in front of a burning hangar, in his first fight with it, Sinestro's way in
+   the air and his temper. He yields; asks why the ring still chooses Hal; and the yellow ring calls him back to Sinestro,
+   whether he will or not. Over the field Hal sees it, down the coast: Sinestro's light standing over Civic Plaza. (The
+   comics': the Sinestro Corps War ending in Coast City; the three emergencies and who holds each, Carol on the pier,
+   the dome, the bridge's chains, Amon at Ferris and the light over Civic Plaza are ours.)
+9. **Sinestro:** up the plaza between the towers, to where he waits in the foot of his light, Kilowog and Katma holding
+   the Corps off overhead. Fear has made the city orderly, he says. **The duel**, over the plaza and between the towers:
+   his fight from Korugar, block, then strike, with two more of his constructs. **Walls** form either side of you and
+   close: get out from between them, or raise the shield to one as they meet (then he's open). **Blades** marked on
+   the ground under you fall one after another where you were: keep moving. Halfway, the ring hears from Oa: the Book
+   of Oa is amended, and Lanterns may now kill the Sinestro Corps. He laughs: they've learned what he tried to teach
+   them. Beaten, he puts everything into one beam, and so does Hal (**hold the mouse button**); where they meet it
+   bursts, both rings are empty, and both men fall into the street. **The fist fight:** no rings, only fists. Cover
+   with **F** (or the right button); watch his hand go back, and cover **as it comes**: it's knocked aside and he's open,
+   so **click** two or three into him then. Punch into his guard and he answers; knocked down, you get up, and he's got
+   his breath back. On his knees at last, Kilowog says the Guardians allow it: finish it. Hal says no, and arrests him.
+   Katma: Korugar will want him. Sinestro says he's already won, for tonight the Guardians gave their Lanterns leave to
+   kill. The Sinestro Corps leaves Earth. (The comics': the war's end in Coast City, the Guardians' first new law heard
+   in the middle of it, and Hal arresting Sinestro anyway. Ours: the plaza and the towers as the arena, the walls and
+   the blades, the beam lock that empties both rings, the fist fight, Kilowog's "Finish it", Katma's line.)
+10. **The new laws:** Oa, the Sciencells: a well of cells sunk in a tower, tier on tier round an open shaft, each
+   cell's front a wall of light. **Fly Sinestro down** in a cage of light, Kilowog beside you, past his Corps at their
+   walls, pounding them and chanting his name; Arkillo has a word for Kilowog. At cell 1417 the wall opens and shuts on
+   him: go and hear what the Guardians write, he says, and then come and tell him who won. In the Hall, before the
+   Corps, the Guardians open the Book of Oa and write ten new laws in its light: lethal force against the Sinestro
+   Corps; their Corps hunted wherever it hides; Sinestro to be taken home to Korugar and put to death. They strike out
+   the prophecy of the Blackest Night, and its page burns. Ganthet says the night is coming all the same, and they send
+   him away for feeling: his pillar goes dark. **Speak up for him, or say nothing.** Go after him to the Hall's edge:
+   will lets a Lantern face what he fears, he says, but not see past it, and between his hands he lights a light of his
+   own, blue: hope. Then he's gone. **Fly back down** to Sinestro's cell (E at its wall): ten laws, and every one his;
+   the Corps is what he always said it must be, and he has won. The next time you find a man like him, the Book says
+   you may kill him. Will you? On Ysmault, Atrocitus hears where Sinestro is going to die, and pulls at his chains.
+   Then free roam. (The comics': the Sinestro Corps War's end, Green Lantern #23-25: the Book of Oa rewritten with ten
+   new laws, the first lethal force; the prophecy struck out over Ganthet's objection, and Ganthet banished, to make the
+   first blue ring; Sinestro in his cell on Oa, sure he's won; his sentence, death on Korugar; Atrocitus coming for him.
+   Ours: the Sciencells as a well, the cage, his Corps and Arkillo in the cells, the Book as light, the choice, Ganthet's
+   words and the light at the Hall's edge, Sinestro's question, Atrocitus's chains. Sayd, banished with Ganthet in the
+   comics, isn't in it.)
+
+### Part Nine: Rage
+
+Being built. Its first act is Geoff Johns's "Rage of the Red Lanterns" (*Green Lantern* vol. 4 #26-28, *Final Crisis: Rage
+of the Red Lanterns*, #36-38), its second "Agent Orange" (#39-42). Built so far:
+
+1. **Dexter** (the cold open): twenty to two in the morning in the alley behind Hal's block, and you're a stray cat, blue
+   and hungry, sat by the bins. **WASD** to walk (about the camera), **Shift** to run, the mouse to look; **E** to sniff
+   at the bins and the cart (his thoughts are his own: the lady who named him is gone). A man at the back of a station
+   wagon up the alley has a tin of fish. Then a trash bag, the back seat, and the Bay Bridge's main span, where his friend
+   throws the bag over the railing. Before it reaches the water a red ring comes down out of the sky over the bay. What
+   the cat does to the two of them on the deck is left in the dark; his name, and the part's, come up over the bridge.
+   (The comics': Dex-Starr, a stray blue cat named Dexter by the woman who took him in, thrown off a bridge in a sack by
+   two thugs, the ring reaching him before the water, and the thugs killed. Ours: Coast City, the alley, the bins and the
+   cart, the tin, the bridge, the words.)
+2. **Varva:** dusk on Ke'Haan's world (he fell in the Sinestro Corps War), Hal flying in beside Laira to tell his family.
+   **Walk** up through the gate to the big house; **E** at the door, and she goes in alone. When she comes out the ring has
+   found yellow light in it, and a trail of it east to the rocks: **fly** after her (double-tap **Space**). Amon Sur, Abin
+   Sur's son, whom Hal had beaten on Earth and his ring took away, is waiting for them in the Sinestro Corps' colours,
+   their symbol on his chest. **Stop Amon Sur**: he fights the way Sinestro does; block, parry, then strike, while Laira
+   fires on him from the air. At a third of his strength he goes down on his knees and yields to Hal. Laira doesn't take
+   it. (The comics', *Green Lantern* vol. 4 #26-27: Laira finding Ke'Haan's family murdered by Amon Sur, killing him and
+   burning his body so he can't grow back, his ring leaving him. Ours: Hal there with her, the homestead and the house
+   she goes into alone, the trail to the rocks, the fight, his yield, the words.)
+3. **The verdict:** the Hall of the Guardians, Laira in a column of the Corps' light before the eldest, Kilowog and the
+   Corps round the floor. When the Guardians ask, **choose** whether Hal speaks for her, and how (**1**, **2**, **3**, or
+   click): the law they wrote themselves, what she lost, or nothing. It changes nothing: her ring is taken off her hand.
+   Then the way home in Hannu's bubble of light, and a red light coming out of the dark behind them. (The comics', #27-28:
+   Laira expelled from the Corps and sent home, a red ring finding her on the way. Ours: Hal's answer, Kilowog's word for
+   her, Hannu, the bubble, the words.)
+4. **The transfer:** out of the jump in Sector 1417, a few hours short of Korugar, the escort towing Sinestro in a cage
+   of light: Katma Tui ahead, four Lanterns round it, Hal behind. **Fly with the convoy** through the rubble of a broken
+   moon, Korugar ahead, while Sinestro talks (Katma was his student; his people will have been told when to cheer).
+   Then rifts open on every side and the Sinestro Corps come for him. **Keep them off the cage**: its bar at the top is
+   the cage's light. Their wreckers chain it to drag it into a rift: hit a wrecker to break its chain. Their fighters'
+   bolts and lances are stopped by the shield, and thrown back by a shield raised just as they land. Then something red
+   comes out of the dark and kills Lantern Torvin, and one of the Sinestro Corps, and the rest of them run: **the Red
+   Lanterns**. A Red's head goes back and its mouth lights up before it spews its blood, and **no shield stops that**: get
+   out of the stream (sideways, over it, behind a rock). Its claws are blocked and parried like any blow. Their burners
+   spew onto the cage and eat its light: hit one to knock it off. Beaten, a Red burns its way out of the green cage
+   that closes on it, and goes. Then Atrocitus: the cage eaten away, Sinestro by the throat, a word for Hal on the
+   new law he won't use, and his blood in Hal's face. Hal is left adrift with two percent of his light. (The comics':
+   Sinestro's transfer to Korugar for execution, the Sinestro Corps' ambush to free him, the Red Lanterns falling on
+   both sides and killing Green Lanterns and Sinestro Corpsmen alike, Atrocitus taking Sinestro. Ours: Hal and Katma
+   in the escort, the cage and the lane, the fight for the cage, Torvin, the words.)
+
+5. **Odym:** adrift where Atrocitus left him, two percent of his light, and a blue light coming out of the rubble: Saint
+   Walker, the Blue Lantern of Sector One ("All will be well"). His ring to Hal's fills it past full. Then Katma, her ring
+   up at the stranger, and what his light shows her. **Follow Saint Walker** (double-tap **Space** to fly, the marker on
+   him) through the broken moon's rubble, to where his light opens a way. Odym: a plateau high over a sea of cloud, a
+   grove of blue trees, the Blue Lanterns' battery on its summit. **Walk up the path** with him to the terrace, where
+   Ganthet (put out of the Guardians in Part Eight) and Sayd are waiting. Their battery's light in his ring; the seven
+   lights; Atrocitus has Sinestro, and Sinestro has to live. **Choose** what Hal asks first (**1**, **2**, **3**, or
+   click). Then **fly to Ysmault** with Walker, and hear what he says to Sayd as Hal goes. (The comics', *Green Lantern*
+   vol. 4 #36-37: Saint Walker healing Hal after the Reds' attack, calming the Lantern who didn't trust him (John
+   Stewart there), Odym, Ganthet and Sayd asking Hal to bring Sinestro out of Ysmault alive, Walker's "a police force"
+   and "he must become one of us". Ours: Katma, Korugar free in his light, the flight through the rubble, the plateau,
+   the battery, the words.)
+
+6. **The lake of blood:** Ysmault again, and Saint Walker's light takes him there. Brother Warth, a Blue Lantern with an
+   elephant's head, has gone ahead and is waiting at the canyon's mouth: their battery is at its end, by a lake of blood,
+   and Sinestro hangs on a post over it. Walker sends Hal in first, his will quieter than their hope. **Go up the canyon
+   to find Sinestro**, and **keep under its rim**: Red Lanterns are circling overhead, and fly too high for too long and
+   two of them come down at you. Then the crater: the lake, the Red Lanterns' battery on its dais, the Reds crouched on
+   their forked posts, Sinestro hung by his wrists on the spit. As Hal reaches for the bands, the Reds come up out of the
+   blood: **fight them off** (it can't be won). Atrocitus, with a word on the Guardians' Manhunters; his blood in Hal's
+   light; Hal hung on the next post; Atrocitus gives him to Laira, who knows him for a moment. And the sky over the
+   lake tears open: the Sinestro Corps, come for their leader. (The comics', *Green Lantern* vol. 4 #36-37: Hal going on
+   alone, finding Sinestro and taken by the Reds, Atrocitus's story, his gift to Laira, the Sinestro Corps' arrival.
+   Ours: Warth waiting ahead, the canyon and its sentries, the spit, the words.)
+
+7. **The red ring:** blue light over the lake. Saint Walker burns Hal's bands away and fills his ring; Atrocitus's blood
+   breaks on Walker's light; Brother Warth holds the two Corps apart with a wall of it. **Get to Sinestro**: the Reds and
+   the Sinestro Corps are both at you; on the spit, **E** breaks his bands, to take him back to Korugar alive. Then Laira,
+   at Sinestro; his ring thrown to him by his Corps; his blade. Her ring leaves her and finds the rage in Hal: he's a Red
+   Lantern, his green ring dark. **Go after Sinestro** over the lake (flight only: rage has no constructs). Walker gets
+   between them and puts his own ring on Hal's hand; with the green woken by it, the red ring burns off; the blue light
+   drains the Sinestro Corps, who run with Sinestro, and Atrocitus takes his Corps away. On the shore, the blue ring
+   won't come off. (The comics', *Green Lantern* vol. 4 #37-38: the Blue Lanterns holding Atrocitus and the two Corps,
+   Sinestro freed and killing Laira, her ring choosing Hal, Walker's ring freeing him, both Corps fleeing. Ours: Hal
+   freeing Sinestro to take him in, the ring thrown to him, the chase, the words.)
+
+8. **The blue ring:** in over Odym's clouds with Brother Warth, Saint Walker riding ringless in a bubble of Warth's light;
+   **land by the lantern**. Sayd puts her light on the blue ring to take it off his hand, and it won't go: Walker will
+   need another. **Raise a wall**: it comes apart in blue, two lights on one hand pulling against each other. Ganthet
+   and Sayd draw a ring for Walker out of their lantern's light, and it needs will to light it: **hold the mouse button
+   and keep your light on it** while the blue on your hand pulls your aim away. Lit, it goes to Walker's hand, and the
+   next wall holds. Ganthet says the ring comes off when Hal has used it, when he hopes for something and means it; the
+   ring asks him what he hopes for (three answers, none of them it), and Ganthet sends Walker and Warth to find the
+   rest of their Corps. **Fly to Oa**: the Guardians' light on his hand, and the blue throws it off. Kilowog at the
+   Hall's edge. (The comics', *Green Lantern* vol. 4 #38-39 and Agent Orange: back to Odym, the ring that won't come off
+   and gets in the way of the green, a new ring needed for Walker, Ganthet's words to both, the Guardians who can't take
+   it either, the ring asking what he hopes for. Ours: Warth carrying Walker, the wall, Hal's will lighting Walker's
+   ring, the answers, Kilowog.) The first act ends here.
+
+9. **Two rings** (an interlude at Ferris, between the acts): back from Oa at five, at work by seven. **Carol's in Hangar
+   Two**: she sees the blue ring beside the green, and her violet ring and his blue one light each other up. **The
+   prototype**: its crew at the pre-flight, then the test card. Take off, climb to 10,000 ft, and **hold it steady and
+   level at Mach 0.8 for twenty seconds** while the blue ring gets into the instruments (the head-up display goes blue
+   and flickers) and asks what he hopes for, with Carol in the tower wanting to know which ring he's talking to. Then
+   **low over the Bay Bridge**, and land. At dusk on the apron he tells her about Laira and the red ring; the blue ring
+   asks again; the Guardians call him to Oa. "Go on. I'll be here." "Hope so." The ring hears that. **Fly to Oa.** (All
+   ours, between the acts; the call is where the comics' Agent Orange begins, the Guardians sending the Corps into the
+   Vega system.)
+
+10. **Vega** (Act Two begins: *Agent Orange*): the Corps in the Hall of the Guardians, and on the dais Stel, a Green
+   Lantern built like a tank, found drifting at the edge of the Vega system with a symbol burned into his chest. It lights,
+   and **Larfleeze** rises out of it in orange light: the Guardians' "little cousins" came to rob him, so the pact is void,
+   and Vega and everything else is his. Scar, a Guardian, puts his image out. The Guardians send the Corps into the Vega
+   system to take the orange light; Kilowog takes Hal, blue ring and all, and Scar whispers that everything is happening as
+   it must. **Fly with Kilowog** past the Guardians' markers, dead for billions of years, toward Okaara, until the ring warns
+   of orange light ahead, many sources, shaped like people. **The Orange Lanterns** eat green constructs (a blow that lands
+   on one feeds it) and grab at a Lantern to drink his ring: guard as one comes and it's shoved off; guard just as it
+   reaches you and it's left open. **Press H** to light the blue ring: for a few seconds the ones near you lose their
+   hunger and hang there, and your blows land; it gives the green some light back and keeps it topping itself up, then
+   needs a while to come back (the meter under the ring's charge). Two waves, and Okaara ahead: "Let's go knock on the
+   door." (The comics', *Green Lantern* vol. 4 #39-40: the pact, Larfleeze's brand on Stel and his image declaring it void
+   on Oa, Scar putting it out, the Corps sent into Vega, the orange light eating green, the Orange Lanterns as his light in
+   the shape of those he's taken, the blue quieting it. Ours: Stel brought into the Hall, Kilowog's squad with Hal, the
+   markers, the fight as played, the hope key.)
+
+11. **Okaara**: down out of the dust with the squad over Larfleeze's world, a plain heaped with everything he has
+   taken: coins, crowns, statues, ships, a space shuttle nose down in a heap, towers of it piled up, and to the north his
+   house, the great heap. **Fly with the squad**, and the Orange Lanterns come up out of the hoard: the Corps' bolts
+   feed them as Hal's constructs do. Over the great heap's mouth Larfleeze, his battery in his arms; Gretti, the Lantern
+   of this sector, goes for him and is pulled apart into the orange light, and comes back out of it Larfleeze's. **Go
+   after him**: the mouth caves in behind Hal, and the squad is cut off. In the palace under the heap he wants the blue
+   ring. He won't be caught: he circles out of reach and comes in to lunge; **guard** as he comes, **parry** just as he
+   reaches you and he reels close by, and **light the blue ring (H) while he's near**. Quiet, for the first time since he
+   was small, he tells how he got the light, acted out in it over the floor: a slave who heard things beg to be his, a
+   guild of thieves, the box from Maltus, the Manhunters, Krona's map, the Guardians' bargain, the box's Parallax, and
+   Turpa, whom he killed. The wanting comes back; the battery speaks to Hal. (The comics', *Green Lantern* vol. 4
+   #40-41: the assault, the orange light eating green, Gretti killed and taken into it, Hal alone with Larfleeze
+   quieting him with the blue ring, the origin. Ours: the hoard as the ground, the cave-in, the encounter as played, the
+   origin acted out, the battery's voice at the end.)
+
+12. **Agent Orange**: Hal takes the battery, and the light has him: his suit's light goes orange, the Orange Lanterns'
+   symbol on his chest, and Ophidian, the light's own, coils up round him. It shows him Laira, alive, made of it: keep it,
+   keep me. The blue ring, on his other hand, asks what he hopes for. Larfleeze, his hunger back, tears the battery out
+   of Hal's hands and comes for the blue ring. **Fight Larfleeze**: he circles out of reach and comes three ways (a
+   lunge that drinks your ring if it reaches you, a volley of claws, two of his stolen things thrown), each with its
+   tell; green blows feed him unless he's open: **parry** a lunge and he reels, **light the blue (H)** near him and he's
+   stunned, then hit. His hunger holds him up until the ring asks again, mid-fight, what you hope for: *that I get her
+   back* and *that he goes down* are only wanting; **that it stop asking when this is over** is a hope. The blue goes
+   out of the palace and through every ring of the Corps, Hal's light turns blue, and every blow lands. Larfleeze goes
+   down on his gold; the squad blows the mouth open; the blue ring comes off Hal's hand at last and goes looking for
+   someone else. (The comics', *Green Lantern* vol. 4 #42: Hal with the orange battery, Ophidian, Larfleeze taking it
+   back, the fight, the ring's question and that answer, every ring recharged, the blue ring leaving. Ours: Laira as the
+   light shows her, the fight as played, the squad breaking in.)
+
+13. **Sector 666** (the sting): two Green Lanterns, Ash and Saarek, sent by the Guardian Scar to find the Anti-Monitor's
+   body, come down on Ryut, a dead world among the Manhunters' wrecks. Saarek, who can speak with the dead, hears all of
+   them at once; in a crater lies a black power battery, and they say it was waiting. He lays his hand on it, and the dead
+   are so loud he can't hear: "We woke it." Two monstrous hands come up out of the ground under them. Their rings lie in
+   the ash and go out. (The comics', the prelude to *Blackest Night*: Ash and Saarek, Scar's errand, Saarek and the dead,
+   the battery, the hands. Ours: the words, Ryut as built, the rings in the ash.) **The end of Part Nine.**
 
 ## Characters and movement
 
@@ -625,6 +960,9 @@ block debris, bolts and Hal.
   a domed and enlarged head, a white fringe and brows made of hair cards (`HairCards.js`: alpha-cut
   strand ribbons grown from the scalp), and a red robe built as cloth round the body in the pose
   they stand in, skinned to the skeleton (`Robe.js`).
+- **Parallax** is a model of ninety rigid gold parts with no skeleton: `tools/build-parallax.mjs` joins them into the
+  pieces that move, each hinged at its joint (the head on its neck, the jaw, the wings, each arm at shoulder, elbow and
+  wrist), and `src/characters/Parallax.js` moves them, with its coil flexing in the vertex shader.
 - **Motion capture.** Locomotion and idles are real mocap (the Mixamo-rigged *Xbot* clips from the
   three.js examples, stripped to `public/anims/xbot.glb` by `npm run mocap`), **retargeted** onto each
   scan's own skeleton (`src/characters/Mocap.js`): per-bone world rotations from rest plus a fixed
@@ -722,12 +1060,14 @@ src/scenes/                 Bedroom (+ hallway, kitchenette; night or morning), 
                             Ysmault from orbit), Ferris (the airfield by day, the road, the lots), Site
                             (downtown at night, the building site), Ysmault (the prison world), Korugar (+ KorugarSigns:
                             Sinestro's capital, by day or night; Statue: his statue in stone, and its fall), Qward
-                            (the antimatter world, the Weaponers' forge)
+                            (the antimatter world, the Weaponers' forge), Battery (a Central Power Battery, Oa's or
+                            Qward's), Crown (the battery's towers under siege)
 src/props/                  Props (loading the downloaded models), Car (paint, wheels, the driver's door,
                             seat, pedals and rim points for Hal)
 src/enemies/                Drones (Part Two's training drones: AI, physics, bolts), Sinestro (the sparring duel,
                             or fighting beside Hal, or as the Yellow Lantern), Hammond (Hector at Ferris), Atrocitus
-                            (the fight downtown), Thunderers (Qward's soldiers: brute, caster, archer, winged)
+                            (the fight downtown), Thunderers (Qward's soldiers: brute, caster, archer, winged),
+                            Arkillo, FearCorps (the siege of Oa's air battle: the Sinestro Corps, and the Corps beside Hal)
 src/fx/                     sky, particles + fire, water, trees, green light / bubble / shafts, cloth, textures,
                             Rift (the pocket dimension), EarthMap (continents and city lights for Space)
 src/city/                   Coast City: its layout (Layout: the coast, bay, river, port, districts, Highway 1, hills),

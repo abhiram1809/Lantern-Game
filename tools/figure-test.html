@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- Dev-only: one of the scans as the game makes it (Characters.js), standing in the game's own pose, for a review sheet:
+     /tools/figure-test.html then window.sheet('laira', { red: 0 }) saves front, three-quarter, profile and the face through
+     the dev server's /__shot (SHOT_DIR). Scans: laira (createLaira), saint_walker, sayd, larfleeze (createCharacter); and
+     from Abin Sur's scan redlantern, sinestro (yellow), amon (his ring's), scorps (a Sinestro Corpsman), guard (Korugar's
+     in yellow), with `{ yellow }` for the sweep; atrocitus, arkillo. ringShot(name, 'red' | 'fear'). -->
+<html>
+<head><meta charset="utf-8"><title>Figure test</title>
+<style>body { margin: 0; background: #1c1c1e; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { JAW, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern } from '/src/characters/Characters.js';
+import { redRing, fearRing, orangeRing, blueRing } from '/src/story/Exile.js';
+import { Animator } from '/src/characters/Rig.js';
+import { still, POSES } from '/src/characters/Poses.js';
+
+const W = 420, H = 620;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a2b2e);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.7;
+const key = new THREE.DirectionalLight(0xfff4e8, 2.2); key.position.set(2, 4, 5);
+const rim = new THREE.DirectionalLight(0xc8d8ff, 1.2); rim.position.set(-3, 3, -4);
+scene.add(key, rim, new THREE.HemisphereLight(0xdde6ff, 0x554433, 0.5));
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 100);
+let current = null;
+const ABIN = ['redlantern', 'sinestro', 'amon', 'scorps', 'guard'];
+const MAKE = {
+  laira: (g, o) => createLaira(g, { red: o.red }),
+  redlantern: (g) => createRedLantern(g, { seed: 3 }),
+  sinestro: (g, o) => { const r = createSinestro(g); yellowLantern(r, o.yellow); return r; },
+  amon: (g, o) => { const r = createAmonSur(g); yellowLantern(r, o.yellow); amonYellowEyes(r, o.yellow); return r; },
+  scorps: (g) => createSinestroCorpsman(g, { seed: 4 }),
+  guard: (g, o) => { const r = createKorugarian(g, { seed: 5, guard: true }); yellowLantern(r, o.yellow); return r; },
+  atrocitus: (g) => createAtrocitus(g),
+  arkillo: (g) => createArkillo(g),
+  saint_walker: (g) => createCharacter(g, { glow: 0, roughMin: 0.4, jaw: JAW.saint_walker }),
+  sayd: (g) => createCharacter(g, { glow: 0, roughMin: 0.45, jaw: JAW.sayd }),
+  larfleeze: (g) => createCharacter(g, { glow: 0, roughMin: 0.45, jaw: JAW.larfleeze }),
+  warth: (g) => createCharacter(g, { glow: 0, roughMin: 0.4 }),
+  scar: (g) => createScar(g),
+  orange_larfleeze: (g) => createLightFigure(g, { light: 'orange' }),
+  orange_abin: (g) => createLightFigure(g, { light: 'orange' }),
+};
+// (figures made from another's scan)
+const FILE = { scar: 'sayd', orange_larfleeze: 'larfleeze', orange_abin: 'abin_sur' };
+window.sheet = async (name, { red = 0, yellow = 1, prefix = name, pose = 'stand' } = {}) => {
+  if (current) scene.remove(current.root);
+  const gltf = await new GLTFLoader().loadAsync(`/models/${ABIN.includes(name) ? 'abin_sur' : FILE[name] ?? name}.glb?t=${Date.now()}`);
+  const rig = (MAKE[name] ?? ((g) => createCharacter(g, { glow: 0, roughMin: 0.45 })))(gltf, { red, yellow });
+  window.rig = rig;
+  current = rig;
+  scene.add(rig.root);
+  const anim = new Animator(rig);
+  anim.play(still(POSES[pose], 0), 0);
+  window.anim = anim;
+  for (let i = 0; i < 30; i++) anim.update(1 / 30);
+  rig.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(rig.root), h = box.max.y;
+  // (the face's height: the head bone sits at the skull's base; the eyes about a ninth of the height under the top)
+  const head = rig.bonePosition('head', new THREE.Vector3());
+  head.y = h - h * (name === 'sayd' || name === 'scar' ? 0.17 : name === 'larfleeze' ? 0.2 : name === 'warth' ? 0.14 : 0.1);
+  head.z += h * 0.03;
+  const views = [[0, h * 0.52, h * 1.9, h * 0.5], [0.7, h * 0.52, h * 1.9, h * 0.5], [Math.PI / 2, h * 0.52, h * 1.9, h * 0.5], [0.3, head.y, 0.75, head.y]];
+  rig.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); // (a close camera inside the culling sphere's fit)
+  window.dbg = { head: head.toArray(), h };
+  renderer.setSize(W * 4, H);
+  renderer.setScissorTest(true);
+  views.forEach(([yw, y, d, ly], i) => {
+    renderer.setViewport(i * W, 0, W, H); renderer.setScissor(i * W, 0, W, H);
+    cam.fov = i === 3 ? 22 : 30; cam.updateProjectionMatrix();
+    const cx = i === 3 ? 0 : 0, cz = i === 3 ? head.z : 0;
+    cam.position.set(cx + Math.sin(yw) * d, y, cz + Math.cos(yw) * d);
+    cam.lookAt(cx, ly, cz);
+    renderer.render(scene, cam);
+  });
+  renderer.setScissorTest(false);
+  await fetch(`/__shot?name=${prefix}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+  return { h: +h.toFixed(3) };
+};
+// a close-up of any point on the current figure, from in front: `close([x, y, z], dist, name)`
+window.close = async ([x, y, z], d = 0.6, name = 'fig_close', yaw = 0) => {
+  renderer.setSize(800, 800);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, 800, 800);
+  cam.aspect = 1; cam.fov = 30; cam.updateProjectionMatrix();
+  cam.position.set(x + Math.sin(yaw) * d, y, z + Math.cos(yaw) * d);
+  cam.lookAt(x, y, z);
+  renderer.render(scene, cam);
+  cam.aspect = W / H; cam.updateProjectionMatrix();
+  await fetch(`/__shot?name=${name}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+};
+// a red ring on its own, face on, close
+window.ringShot = async (name = 'ring_red', corps = 'red') => {
+  if (current) current.root.visible = false;
+  const ring = ({ red: redRing, fear: fearRing, orange: orangeRing, blue: blueRing }[corps])(createRing());
+  ring.scale.setScalar(12);
+  ring.rotation.x = Math.PI / 2;
+  scene.add(ring);
+  await close([0, 0, 0.15], 0.75, name);
+  scene.remove(ring);
+  if (current) current.root.visible = true;
+};
+window.ready = true;
+</script>
+</body>
+</html>

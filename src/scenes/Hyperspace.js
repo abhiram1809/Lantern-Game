@@ -17,9 +17,15 @@ export class Hyperspace {
     this.warp = 0;
     this.travel = 0;
     this.burst = 0;
+    this.yellow = 0; // the Sinestro Corps' rings going the other way (Part Eight): 0 none, 1 all of them
+    this.blue = 0; // a Blue Lantern's light round him (Part Nine: Saint Walker's, to Odym): 0 none, 1 all of it
     this.anchor = new THREE.Vector3(); // where Hal's hips are; wisps and sparks stream from here
     this.buildBackdrop();
-    this.buildStreaks();
+    this.streakU = this.buildStreaks();
+    // (amber, fewer, nearer and faster: going out the way he's come)
+    this.yellowU = this.buildStreaks(160, { tints: [[1.0, 0.8, 0.22], [1.0, 0.56, 0.08]], speed: [1.7, 0.9], len: [12, 26], radius: [2.4, 26], width: [0.07, 0.1], intensity: 0, head: 2.6 });
+    // (pale and deep blue, more of them close in, going his way: the light he's carried in)
+    this.blueU = this.buildStreaks(420, { tints: [[0.55, 0.8, 1.0], [0.2, 0.42, 1.0]], speed: [0.85, 0.6], len: [9, 24], radius: [1.6, 20], width: [0.03, 0.07], intensity: 0, head: 1.6 });
     this.buildCore();
     this.buildWisps();
     this.sparks = new Particles(700, { additive: true, drag: 0.7, turbulence: 3 });
@@ -70,20 +76,21 @@ export class Hyperspace {
     this.scene.add(sky);
   }
 
-  buildStreaks(count = 1900) {
+  buildStreaks(count = 1900, { tints = null, speed: [s0, s1] = [0.75, 0.6], len: [l0, l1] = [7, 20], radius: [r0, r1] = [3.2, 42], width: [w0, w1] = [0.025, 0.07], intensity = 3.2, head = 0 } = {}) {
     const geo = new THREE.InstancedBufferGeometry();
     // x: across the streak (-1..1), y: head (0) .. tail (1)
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3));
     geo.setIndex([0, 2, 1, 2, 3, 1]);
     const start = new Float32Array(count * 3), speed = new Float32Array(count), len = new Float32Array(count), width = new Float32Array(count), tint = new Float32Array(count * 3);
-    const teal = new THREE.Color(0.72, 1.0, 0.93), green = new THREE.Color(0.35, 1.0, 0.55), c = new THREE.Color();
+    const teal = new THREE.Color(0.72, 1.0, 0.93), green = new THREE.Color(0.35, 1.0, 0.55), c = new THREE.Color(), c2 = new THREE.Color();
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2, r = 3.2 + Math.pow(Math.random(), 0.65) * 42;
+      const a = Math.random() * Math.PI * 2, r = r0 + Math.pow(Math.random(), 0.65) * r1;
       start.set([Math.cos(a) * r, Math.sin(a) * r, Math.random() * SPAN], i * 3);
-      speed[i] = 0.75 + Math.random() * 0.6;
-      len[i] = 7 + Math.random() * 20;
-      width[i] = (0.025 + Math.random() * 0.07) * (0.6 + r / 22);
-      c.copy(teal).lerp(green, Math.random() < 0.25 ? 0.6 + Math.random() * 0.4 : Math.random() * 0.15);
+      speed[i] = s0 + Math.random() * s1;
+      len[i] = l0 + Math.random() * l1;
+      width[i] = (w0 + Math.random() * w1) * (0.6 + r / 22);
+      if (tints) c.setRGB(...tints[0]).lerp(c2.setRGB(...tints[1]), Math.random());
+      else c.copy(teal).lerp(green, Math.random() < 0.25 ? 0.6 + Math.random() * 0.4 : Math.random() * 0.15);
       tint.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute('aStart', new THREE.InstancedBufferAttribute(start, 3));
@@ -92,9 +99,9 @@ export class Hyperspace {
     geo.setAttribute('aWidth', new THREE.InstancedBufferAttribute(width, 1));
     geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
     geo.instanceCount = count;
-    this.streakU = { uTravel: { value: 0 }, uWarp: { value: 0 }, uIntensity: { value: 3.2 } };
+    const u = { uTravel: { value: 0 }, uWarp: { value: 0 }, uIntensity: { value: intensity }, uHead: { value: head } };
     const mat = new THREE.ShaderMaterial({
-      uniforms: this.streakU,
+      uniforms: u,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -125,18 +132,22 @@ export class Hyperspace {
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform float uIntensity;
+        uniform float uIntensity, uHead;
         varying vec2 vQ; varying vec3 vTint; varying float vFade;
         void main() {
           float across = 1.0 - abs(vQ.x);
           float a = across * across * pow(1.0 - vQ.y, 1.4) * vFade;
+          a += across * smoothstep(0.07, 0.0, vQ.y) * uHead * vFade; // (a ring's own light at its head)
           gl_FragColor = vec4(vTint * uIntensity * a, 1.0);
         }
       `,
     });
     const streaks = new THREE.Mesh(geo, mat);
     streaks.frustumCulled = false;
+    streaks.visible = intensity > 0 || head === 0;
+    u.mesh = streaks;
     this.scene.add(streaks);
+    return u;
   }
 
   buildCore() {
@@ -200,6 +211,14 @@ export class Hyperspace {
     this.travel += dt * (6 + this.warp * 270);
     this.streakU.uTravel.value = this.travel;
     this.streakU.uWarp.value = this.warp;
+    this.yellowU.uTravel.value = this.travel;
+    this.yellowU.uWarp.value = this.warp;
+    this.yellowU.uIntensity.value = 4.2 * this.yellow;
+    this.yellowU.mesh.visible = this.yellow > 0;
+    this.blueU.uTravel.value = this.travel;
+    this.blueU.uWarp.value = this.warp;
+    this.blueU.uIntensity.value = 3.4 * this.blue;
+    this.blueU.mesh.visible = this.blue > 0;
     this.backdropU.uTime.value = t;
     this.core.scale.setScalar(45 + this.warp * 20 + this.burst * 520);
     this.core.material.opacity = 0.6 + 0.4 * this.warp;

@@ -513,7 +513,11 @@ export class Player {
     const speed = this.flying ? this.vel.length() : 0;
     _pivot.copy(this.object.position).y += THREE.MathUtils.lerp(this.pivotHeight, 1.25, this.camFly);
     _right.set(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
-    _pivot.addScaledVector(_right, this.shoulder);
+    // (`aimShoulder` and `aimLift`, a held construct's: the Energy Blast takes the camera wider over his shoulder and up
+    // a little, eased there)
+    this.shoulderNow = damp(this.shoulderNow ?? this.shoulder, this.aimShoulder ?? this.shoulder, 4, dt);
+    this.liftNow = damp(this.liftNow ?? 0, this.aimLift ?? 0, 4, dt);
+    _pivot.addScaledVector(_right, this.shoulderNow).y += this.liftNow;
     // in fast flight the camera rides a little higher, looking down onto Hal's back
     const pitch = this.camPitch + this.camFly * 0.28 * smooth(3, 14, speed);
     const cp = Math.cos(pitch);

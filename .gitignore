@@ -2,3 +2,13 @@ node_modules
 dist
 shots
 .DS_Store
+# the user's original Parallax (38.8 MB, over the 25 MB a file may be): its compressed copy, Parallax-meshopt.glb, is committed
+assets/raw/Parallax.glb
+# Part Nine's four (the user's, 2026-11-28/29: 32 to 35 MB each, over the 25 MB a file may be): their 2 M-triangle copies,
+# assets/raw/*-2m.glb (tools/shrink-raw.mjs), are committed and built from. Sayd.glb is a copy of Larfleeze.glb.
+assets/raw/Laira.glb
+assets/raw/Saint-Walker.glb
+assets/raw/Brother-Warth.glb
+assets/raw/Larfleeze.glb
+assets/raw/Sayd.glb
+assets/raw/Sayd-Correct.glb

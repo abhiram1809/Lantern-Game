@@ -5,7 +5,8 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 // tools/texture-fit.mjs). They stay compressed on the GPU (ASTC or BC7, a quarter of RGBA8); the transcoder
 // (three's own Basis build, which the bundle carries under a hashed name, so it always matches three) runs in
 // workers. `ktx2Support(renderer)` once, before anything loads; GLTF loaders take `ktx2` (`setKTX2Loader`).
-export const ktx2 = new KTX2Loader().setWorkerLimit(4);
+// (its workers: the machine's cores but two, four to eight; 159 files of the city's props come in at once)
+export const ktx2 = new KTX2Loader().setWorkerLimit(Math.max(4, Math.min(8, (globalThis.navigator?.hardwareConcurrency ?? 4) - 2)));
 let gpu = null;
 export const ktx2Support = (renderer) => { gpu = renderer; return ktx2.detectSupport(renderer); };
 

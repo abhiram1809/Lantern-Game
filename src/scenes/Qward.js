@@ -4,6 +4,7 @@ import { createSky } from '../fx/Sky.js';
 import { glowTexture } from '../fx/Textures.js';
 import { prop, piece, hasProp } from '../props/Props.js';
 import { Smash } from '../props/Smash.js';
+import { powerBattery } from './Battery.js';
 
 // Qward (Part Six): the antimatter universe's world, where the Guardians sent Sinestro and where the
 // Weaponers forge the yellow ring. Ours, after Emerald Dawn II's: a plain of black glass under a dead
@@ -20,6 +21,10 @@ export const PERCHES = [V(-15, 0, -34), V(16, 0, -30)]; // two glass pillars, th
 export const PERCH_H = 9;
 export const FORGE_R = 20; // the forge's floor
 export const LANDING = V(0, 0, -260 + 16); // where Hal comes down at the forge's edge, facing the crucible
+// the Sinestro Corps' battery (Part Eight): Oa's built again at under a fifth of the size, beyond the forge to the north,
+// its lens to the forge; its globe's centre (the foot of its base is 43 m below)
+export const QBATTERY_SCALE = 0.18;
+export const QBATTERY = V(0, 240 * QBATTERY_SCALE, FORGE.z - 96);
 
 let seed = 11;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -209,6 +214,24 @@ export class Qward {
     this.updaters.push((dt, t) => { this.light.intensity = (46 + Math.sin(t * 7) * 4 + Math.sin(t * 2.3) * 6) * this.forgeU.uHeat.value; });
   }
 
+  // The Weaponers' battery for the Sinestro Corps (Part Eight, ours: the comics' Corps had theirs on Qward): built only
+  // when a chapter after Part Six's needs it. Solid to fly into: its base, its globe, its cap.
+  addBattery() {
+    if (this.battery) return this.battery;
+    const b = (this.battery = powerBattery({ time: this.time, palette: 'yellow' }));
+    b.scale.setScalar(QBATTERY_SCALE);
+    b.position.copy(QBATTERY);
+    b.userData.lamp.removeFromParent(); // (on Qward's black glass its light was a yellow sheet across the plain: the forge lights it)
+    this.scene.add(b);
+    const k = QBATTERY_SCALE, at = (y) => ({ x: QBATTERY.x, y: QBATTERY.y + y * k, z: QBATTERY.z });
+    this.physics.fixedBox(at(-165), { x: 96 * k, y: 75 * k, z: 96 * k });
+    this.physics.fixedBox(at(-94), { x: 88 * k, y: 6 * k, z: 88 * k });
+    this.physics.fixedBox(at(0), { x: 80 * k, y: 72 * k, z: 62 * k });
+    this.physics.fixedBox(at(118), { x: 84 * k, y: 24 * k, z: 84 * k });
+    this.blocks.push({ x: QBATTERY.x, z: QBATTERY.z, r: 100 * k, h: 300 * k });
+    return b;
+  }
+
   // ash coming down through the air round the camera
   buildAsh() {
     const n = 1600, pos = new Float32Array(n * 3);
@@ -267,7 +290,9 @@ export class Qward {
 // world space (two warped noise fields), drawn a pixel wide at least and fading to their average far
 // off (as the deck's and the stone's are: hard lines crawl).
 function obsidian() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x0c0a10, roughness: 0.24, metalness: 0.15 });
+  // (roughness 0.38: at 0.24 the low sun's glint on the plain bloomed into a white-violet sun on the ground, and the
+  // glass mirrored the sky white at a grazing angle behind anyone in a close shot)
+  const m = new THREE.MeshStandardMaterial({ color: 0x0c0a10, roughness: 0.38, metalness: 0.15 });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQw;')
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>

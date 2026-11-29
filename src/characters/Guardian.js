@@ -27,14 +27,26 @@ const GUARDIAN_COMMON = /* glsl */ `
     float c = (top + low) * 0.5, h = (top - low) * 0.5 * sqrt(smoothstep(0.0, 0.22, t));
     return vec2(c - h, c + h);
   }
+  // Ganthet's (uCap): the whole head's hair, its line over the brow, back at the temples, above the ears and down
+  // behind them to the nape
+  float gLine(float a) {
+    return mix(mix(uCapFront, uCapTemple, smoothstep(0.0, 0.95, a)), mix(uCapEar, uNapeY, smoothstep(1.75, 2.9, a)), smoothstep(0.95, 1.6, a))
+      + 0.0035 * sin(a * 11.0) * (1.0 - smoothstep(1.2, 1.8, a)); // (not ruled: a little uneven over the brow)
+  }
   float gHair(vec3 p, float fz) {
     float a = gA(p) + fz * 6.0;
+    if (uCap > 0.5) return smoothstep(gLine(a), gLine(a) + 0.008, p.y + fz);
     vec2 b = gBand(a);
     return step(uHairA0, a) * smoothstep(b.x, b.x + 0.008, p.y + fz) * (1.0 - smoothstep(b.y - 0.008, b.y, p.y - fz));
   }
   // the hair's mass standing off the scalp: fullest midway up the band and behind
   float gThick(vec3 p) {
     float a = gA(p);
+    // (Ganthet's: swept up off the brow, fullest over the crown and behind it, thinning to the nape)
+    if (uCap > 0.5) {
+      float l = gLine(a);
+      return smoothstep(l - 0.002, l + uCapRise, p.y) * uHairT * (0.6 + 0.4 * smoothstep(0.4, 2.2, a)) * (0.4 + 0.6 * smoothstep(1.74, 1.86, p.y));
+    }
     vec2 b = gBand(a);
     float m = clamp(1.0 - pow(abs((p.y - (b.x + b.y) * 0.5) / max((b.y - b.x) * 0.5, 1e-3)), 2.0), 0.0, 1.0);
     return gHair(p, 0.0) * uHairT * (0.3 + 0.7 * m) * (0.5 + 0.5 * smoothstep(0.1, 0.6, gT(a)));
@@ -91,6 +103,10 @@ const GUARDIAN_GLSL = /* glsl */ `
   float sSide = pow(sin(min(sAng, 3.1416)), 2.0);
   float sAcross = mix(sp.x, sp.y * 1.3, sSide);
   float sAlong = mix(sp.z * 70.0 + sp.y * 60.0, sp.z * 70.0, sSide);
+  // (over the crown, Ganthet's run back from the brow)
+  float sTop = uCap * smoothstep(1.86, 1.93, sp.y);
+  sAcross = mix(sAcross, sp.x, sTop);
+  sAlong = mix(sAlong, sp.z * 70.0, sTop);
   float sFine = 1.0 - smoothstep(0.4, 1.2, fwidth(sAcross * 1500.0));
   float sStr = mix(0.5, dNoise(vec3(sAcross * 1500.0, sAlong, 0.0)), sFine) * 0.5 + dNoise(vec3(sAcross * 300.0, sAlong * 0.25, 3.0)) * 0.5;
   sc = mix(sc, uHairCol * mix(0.42, 0.95, smoothstep(0.25, 0.8, sStr)), sHair);
@@ -172,9 +188,18 @@ function headShape(gu) {
     const c = (top + low) / 2, h = ((top - low) / 2) * Math.sqrt(sstep(0, 0.22, t));
     return [c - h, c + h];
   };
-  const hair = (p) => { const a = gA(p), [lo, hi] = band(a); return (a >= u.uHairA0 ? 1 : 0) * sstep(lo, lo + 0.008, p.y) * (1 - sstep(hi - 0.008, hi, p.y)); };
+  const line = (a) => mix(mix(u.uCapFront, u.uCapTemple, sstep(0, 0.95, a)), mix(u.uCapEar, u.uNapeY, sstep(1.75, 2.9, a)), sstep(0.95, 1.6, a))
+    + 0.0035 * Math.sin(a * 11) * (1 - sstep(1.2, 1.8, a));
+  const hair = (p) => {
+    const a = gA(p);
+    if (u.uCap > 0.5) return sstep(line(a), line(a) + 0.008, p.y);
+    const [lo, hi] = band(a);
+    return (a >= u.uHairA0 ? 1 : 0) * sstep(lo, lo + 0.008, p.y) * (1 - sstep(hi - 0.008, hi, p.y));
+  };
   const thick = (p) => {
-    const a = gA(p), [lo, hi] = band(a);
+    const a = gA(p);
+    if (u.uCap > 0.5) { const l = line(a); return sstep(l - 0.002, l + u.uCapRise, p.y) * u.uHairT * (0.6 + 0.4 * sstep(0.4, 2.2, a)) * (0.4 + 0.6 * sstep(1.74, 1.86, p.y)); }
+    const [lo, hi] = band(a);
     const m = THREE.MathUtils.clamp(1 - Math.abs((p.y - (lo + hi) / 2) / Math.max((hi - lo) / 2, 1e-3)) ** 2, 0, 1);
     return hair(p) * u.uHairT * (0.3 + 0.7 * m) * (0.5 + 0.5 * sstep(0.1, 0.6, gT(a)));
   };
@@ -193,15 +218,18 @@ function headShape(gu) {
     const s = mix(1, u.uHeadScale, sstep(u.uNeckY0, u.uNeckY1, p.y));
     return q.sub(u.uPivot).multiplyScalar(s).add(u.uPivot);
   };
-  return { u, gA, deform, hair, brow };
+  return { u, gA, line, deform, hair, brow };
 }
 
 // `weaponer` makes one of Qward's Weaponers instead (Part Six; no scan of theirs, so derived the same
 // way: the Guardians' mirror in the antimatter universe): grey skin, bald, dark brows, gold eyes, a
 // smaller dome, black robes trimmed in gold with no emblem, full height.
-export function createGuardian(abinGltf, mocap, { robe = '#8e1512', seed = 0, hairCount = 2200, weaponer = false } = {}) {
+// `ganthet` makes Ganthet (the Hall's fifth, and the one who leaves it): a smaller head, the dome less swollen, and a
+// full head of white hair, swept back off the brow and fuller behind, where the others have a fringe.
+const GANTHET_HEAD = 1.4;
+export function createGuardian(abinGltf, mocap, { robe = '#8e1512', seed = 0, hairCount = 2200, weaponer = false, ganthet = false } = {}) {
   // the jaw's hinge where the head-scaling puts it (the jaw turns after the head is reshaped)
-  const jS = weaponer ? 1.22 : 1.58, jP = 1.64, jaw = { ...JAW.abin, hinge: [jP + (JAW.abin.hinge[0] - jP) * jS, JAW.abin.hinge[1] * jS] };
+  const jS = weaponer ? 1.22 : ganthet ? GANTHET_HEAD : 1.58, jP = 1.64, jaw = { ...JAW.abin, hinge: [jP + (JAW.abin.hinge[0] - jP) * jS, JAW.abin.hinge[1] * jS] };
   const rig = createCharacter(abinGltf, { glow: 0, jaw });
   const gu = (rig.gu = {
     uSkin: { value: new THREE.Color(0.2, 0.36, 0.78) }, uSkinTop: { value: new THREE.Color(1.08, 1.06, 1.02) }, uSkinLum: { value: 0.3 }, uSkinGamma: { value: 0.8 },
@@ -215,6 +243,7 @@ export function createGuardian(abinGltf, mocap, { robe = '#8e1512', seed = 0, ha
     uBrowY: { value: 1.823 }, uBrowRise: { value: 0.006 }, uBrowDroop: { value: 0.006 }, uBrowW: { value: 0.0085 },
     uHandL: { value: 0 }, uHandR: { value: 0 }, // hands out of the sleeves
     uHairOn: { value: 1 },
+    uCap: { value: 0 }, uCapFront: { value: 1.885 }, uCapTemple: { value: 1.9 }, uCapEar: { value: 1.85 }, uCapRise: { value: 0.035 },
     uDebug: { value: 0 }, uDebugY: { value: 1.8 },
   });
   if (weaponer) {
@@ -234,6 +263,13 @@ export function createGuardian(abinGltf, mocap, { robe = '#8e1512', seed = 0, ha
     gu.uHairTopS.value += r(1) * 0.02; gu.uHairTopB.value += r(2) * 0.024; gu.uHairLowS.value += r(3) * 0.008;
     gu.uHeadScale.value += r(4) * 0.08; gu.uDomeLift.value += r(5) * 0.02; gu.uBrowDroop.value += r(6) * 0.006;
     gu.uSkin.value.offsetHSL(r(7) * 0.03, r(8) * 0.1, r(9) * 0.04);
+  }
+  if (ganthet) {
+    gu.uHeadScale.value = GANTHET_HEAD;
+    gu.uDome.value = 0.012; gu.uDomeLift.value = 0.018; gu.uDomeWide.value = 0.04;
+    gu.uCap.value = 1;
+    gu.uHairT.value = 0.024;
+    gu.uHairCol.value.setRGB(0.9, 0.91, 0.94);
   }
   const decl = Object.keys(gu).map((k) => `uniform ${gu[k].value.isColor || gu[k].value.isVector3 ? 'vec3' : 'float'} ${k};`).join('\n');
   for (const m of rig.meshes) {
@@ -268,11 +304,33 @@ export function createGuardian(abinGltf, mocap, { robe = '#8e1512', seed = 0, ha
     rig.root.scale.setScalar(1.02);
     return rig;
   }
-  rig.hair = growHair(mesh, {
-    bone: 4, mask: hs.hair, deform: hs.deform, centre: V(0, 1.8, hs.u.uHeadZ), count: hairCount,
-    comb: (p) => V(Math.sign(p.x) * 0.15, -0.25, -1).lerp(V(0, -1, -0.2), sstep(2.0, 2.8, hs.gA(p))),
-    length: [0.03, 0.06], width: 0.007, lift: [0.0, 0.007], hug: 0.006, color: hs.u.uHairCol.clone(), root: 0.55,
-  });
+  // (straight back over the crown, no parting: out a little only over the sides)
+  const ganComb = (p) => V(Math.sign(p.x) * 0.1 * sstep(1.0, 1.6, hs.gA(p)) * sstep(1.95, 1.88, p.y), -0.12 - 0.35 * sstep(1.0, 1.9, hs.gA(p)), -1).lerp(V(0, -1, -0.25), sstep(2.1, 2.9, hs.gA(p)) * sstep(1.93, 1.84, p.y));
+  rig.hair = ganthet
+    // (Ganthet's: back off the brow over the crown, back and down over the sides, down behind; long, and standing
+    // off the head a little more)
+    ? growHair(mesh, {
+      bone: 4, mask: hs.hair, deform: hs.deform, centre: V(0, 1.8, hs.u.uHeadZ), count: hairCount,
+      comb: ganComb, length: [0.05, 0.1], width: 0.008, lift: [0.001, 0.012], hug: 0.012, color: hs.u.uHairCol.clone(), root: 0.6, curl: 0.18,
+    })
+    : growHair(mesh, {
+      bone: 4, mask: hs.hair, deform: hs.deform, centre: V(0, 1.8, hs.u.uHeadZ), count: hairCount,
+      comb: (p) => V(Math.sign(p.x) * 0.15, -0.25, -1).lerp(V(0, -1, -0.2), sstep(2.0, 2.8, hs.gA(p))),
+      length: [0.03, 0.06], width: 0.007, lift: [0.0, 0.007], hug: 0.006, color: hs.u.uHairCol.clone(), root: 0.55,
+    });
+  if (ganthet) {
+    // a looser layer over it, longer and standing further off (the outline not smooth); and the fine short hairs along
+    // its line over the brow and the temples (not a ruled edge)
+    rig.hairLoose = growHair(mesh, {
+      bone: 4, mask: hs.hair, deform: hs.deform, centre: V(0, 1.8, hs.u.uHeadZ), count: Math.round(hairCount * 0.2),
+      comb: ganComb, length: [0.07, 0.13], width: 0.006, lift: [0.004, 0.018], hug: 0.022, color: hs.u.uHairCol.clone(), root: 0.7, curl: 0.25,
+    });
+    const edge = (p) => { const a = hs.gA(p), l = hs.line(a); return a < 1.75 ? sstep(l - 0.003, l + 0.002, p.y) * (1 - sstep(l + 0.008, l + 0.016, p.y)) : 0; };
+    rig.hairEdge = growHair(mesh, {
+      bone: 4, mask: edge, deform: hs.deform, centre: V(0, 1.8, hs.u.uHeadZ), count: 700,
+      comb: ganComb, length: [0.01, 0.024], width: 0.004, lift: [0.0, 0.004], hug: 0.004, segments: 3, curl: 0.4, color: hs.u.uHairCol.clone(), root: 0.8,
+    });
+  }
   // the brows: short and wiry, growing out from the nose, a few longer ones
   rig.brows = growHair(mesh, {
     bone: 4, mask: hs.brow, deform: hs.deform, centre: V(0, 1.8, hs.u.uHeadZ), count: 700,

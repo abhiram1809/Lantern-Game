@@ -30,8 +30,9 @@ import { HOME, HOME_DOORS, WINDOW } from '../city/HalsHome.js';
 import { InventoryUI } from '../ui/Inventory.js';
 import { createSky } from '../fx/Sky.js';
 import { DayCycle } from '../scenes/DayCycle.js';
-import { LifeSave, SapphireSave, RoamSave, allWorlds } from '../engine/Save.js';
-import { Life, STATS, MAX_STAT, money } from './Life.js';
+import { LifeSave, SapphireSave, FearSave, RageSave, RoamSave, allWorlds } from '../engine/Save.js';
+import { Life, STATS, MAX_STAT, money, levelGrowth, TIER2_LEVEL } from './Life.js';
+import { PARRY } from '../powers/RingPowers.js';
 import { Traffic } from '../city/Traffic.js';
 import { Emergencies } from './Emergencies.js';
 import { Pressure } from './Pressure.js';
@@ -82,6 +83,10 @@ const QUEEN_FLOAT = makePose({
 });
 // Part Seven played to its end (free roam stops offering it)
 const sevenDone = () => SapphireSave.load().reached.includes('hand');
+// Part Eight, once Seven's done: Carol in Hangar Two offers it until it's begun (then the title's Continue has it)
+const eightOpen = () => sevenDone() && !FearSave.load().reached.length;
+// Part Nine, once Eight's done: the Guardians in their hall on Oa offer it until it's begun
+const nineOpen = () => FearSave.load().reached.includes('laws') && !RageSave.load().reached.length;
 // Zamaron, once Part Seven has charted it
 const zamaronOpen = () => allWorlds().includes('zamaron');
 const charted = () => ['earth', 'oa', 'korugar', 'ysmault', 'qward', ...(zamaronOpen() ? ['zamaron'] : [])];
@@ -389,8 +394,8 @@ export class Roam extends Exile {
   roamObjective() {
     const w = this.roam?.where, P = PLACES[w];
     if (!P) return 'Free roam';
-    const seven = !sevenDone();
-    const extra = { ferris: seven ? 'Part Seven: Carol, in Hangar Two' : 'Carol, in Hangar Two', coast: seven ? 'Part Seven: Carol, at Ferris' : 'Carol, at Ferris', oa: 'Kilowog has another round', ysmault: 'Atrocitus, at his obelisk', qward: 'Call the Thunderers at the circle', korugar: 'Katma Tui, by the statue', lake: 'Abin Sur’s ship' }[w];
+    const seven = !sevenDone(), eight = eightOpen(), next = seven ? 'Part Seven: ' : eight ? 'Part Eight: ' : '';
+    const extra = { ferris: `${next}Carol, in Hangar Two`, coast: `${next}Carol, at Ferris`, oa: nineOpen() ? 'Part Nine: the Guardians, in their hall' : 'Kilowog has another round', ysmault: 'Atrocitus, at his obelisk', qward: 'Call the Thunderers at the circle', korugar: 'Katma Tui, by the statue', lake: 'Abin Sur’s ship' }[w];
     // where the work is (story/Work.js), on the field as Hal
     const h = this.dayCycle?.hour ?? 0, work = w === 'ferris' && this.civilian && this.life ? (this.work ? 'On the clock: the prototype on the apron' : h >= 9 && h < 17 ? 'Work: the time clock in Hangar Two, or the prototype' : null) : null;
     return `Free roam · ${P.name}${work ? ` · ${work}` : extra ? ` · ${extra}` : ''}`;
@@ -425,9 +430,14 @@ export class Roam extends Exile {
     this.takeControl();
     this.powers.holster?.();
     for (;;) {
-      const s = life.d.stats, ids = Object.keys(STATS), lv = life.level;
-      const pick = await ui.screen({ kicker: `The ring · Level ${lv}`, title: 'WILL', body: life.d.points > 0 ? `${life.d.points === 1 ? 'A point' : `${life.d.points} points`} to spend. What should the ring make of him?` : 'No points to spend. Every level brings one: the story’s chapters, Kilowog’s rounds, Qward’s waves, the city’s emergencies.', stack: true,
-        buttons: [...ids.map((k) => ({ label: `${STATS[k].name} · ${s[k]}/${MAX_STAT}`, sub: STATS[k].what })), 'Done'] });
+      const s = life.d.stats, ids = Object.keys(STATS), lv = life.level, L = levelGrowth(lv), m = this.powers.mods, less = (k) => `${Math.round((1 - k) * 100)}%`;
+      // (what each comes to now, his level and his points together)
+      const now = { efficiency: `${less(m.cost)} less in all`, power: `×${m.damage.toFixed(2)} in all`, willpower: `flight drains ${less(m.drain)} less`, endurance: `${this.powers.maxHealth} health`, flight: `${(7.5 * this.player.flyScale).toFixed(1)} m/s cruising`, focus: `a ${(PARRY + m.parry).toFixed(2)} s parry` };
+      const growth = lv > 1 ? `Level ${lv} has made the ring ${less(L.cost)} cheaper to use, ${Math.round((L.damage - 1) * 100)}% harder-hitting and ${Math.round((L.health - 1) * 100)}% tougher on its own, and every level adds to it. ` : 'Every level makes the ring a little better at all of it. ';
+      const tier = lv >= TIER2_LEVEL ? 'Its second tier is open: 3, the Energy Blast.' : `At level ${TIER2_LEVEL} it opens its second tier, on 3.`;
+      const spend = life.d.points > 0 ? `${life.d.points === 1 ? 'A point' : `${life.d.points} points`} to spend on top. What should the ring make of him?` : 'No points to spend: every level brings one (the story’s chapters, Kilowog’s rounds, Qward’s waves, the city’s emergencies).';
+      const pick = await ui.screen({ kicker: `The ring · Level ${lv}`, title: 'WILL', body: `${growth}${tier} ${spend}`, stack: true,
+        buttons: [...ids.map((k) => ({ label: `${STATS[k].name} · ${s[k]}/${MAX_STAT}`, sub: `${STATS[k].what} · now ${now[k]}` })), 'Done'] });
       if (pick >= ids.length) break;
       if (!life.raise(ids[pick])) this.audio.denied(); else this.audio.ringChime();
     }
@@ -756,8 +766,9 @@ export class Roam extends Exile {
     this.cb.lookHome = () => halHead;
     this.carolAnim.lookAt(halHead, 0.5);
     if (!sevenDone()) this.powers.markerTarget = { pos: CAROL_IN.clone().setY(2.4), label: 'Part Seven · Carol' };
+    else if (eightOpen()) this.powers.markerTarget = { pos: CAROL_IN.clone().setY(2.4), label: 'Part Eight · Carol' };
     if (this.carolIt) return;
-    let gl = 0, hal = 0, told = sevenDone(); // (Part Seven played to its end: she's just Carol)
+    let gl = 0, hal = 0, told = sevenDone(), toldEight = !eightOpen(); // (each part played or begun: she's just Carol)
     this.carolIt = f.interact({ position: CAROL_IN, radius: 2.6, look: CAROL_IN.clone().setY(1.6), label: 'Talk to Carol', action: async () => {
       const { player } = this;
       player.control = false;
@@ -769,6 +780,13 @@ export class Roam extends Exile {
         this.takeControl();
         const go = await this.ui.screen({ kicker: 'Part Seven', title: 'SAPPHIRE', body: 'Hal has something to ask Carol, and a morning to ask it in. It starts here, in Hangar Two.', buttons: ['Begin Part Seven', 'Back to free roam'] });
         if (go === 0) { SapphireSave.newGame(); SapphireSave.resumeAfterReload('ask'); return; }
+        player.control = false;
+      } else if (!toldEight) {
+        // and once Part Seven's done, Part Eight: the Monday he was rehired for
+        toldEight = true;
+        this.takeControl();
+        const go = await this.ui.screen({ kicker: 'Part Eight', title: 'FEAR', body: 'It’s Monday, and Hal is rehired. Carol has a test card for him. It starts here, in Hangar Two.', buttons: ['Begin Part Eight', 'Back to free roam'] });
+        if (go === 0) { FearSave.newGame(); FearSave.resumeAfterReload('monday'); return; }
         player.control = false;
       }
       // as Hal by day she puts him on the schedule (a shift once a day, story/Life.js), else tells him to go home
@@ -1127,10 +1145,17 @@ export class Roam extends Exile {
     this.addGuardians();
     this.hallActive = false;
     this.roamTick = () => { this.hallActive = Math.hypot(player.position.x - HALL.x, player.position.z - HALL.z) < 48; };
+    if (nineOpen()) this.powers.markerTarget = { pos: HALL.clone().add(V(0, 3, 0)), label: 'Part Nine · the Guardians' };
     if (this.guardIt) return;
     let n = 0;
     this.guardIt = this.oa.interact({ position: HALL.clone(), radius: 4.2, look: () => this.elder.bonePosition('head', V(0, 0, 0)), label: 'Speak with the Guardians', action: async () => {
       this.takeControl();
+      // once Part Eight's done, Part Nine: the escort that takes Sinestro home
+      if (nineOpen() && !this.toldNine) {
+        this.toldNine = true;
+        const go = await this.ui.screen({ kicker: 'Part Nine', title: 'RAGE', body: 'Sinestro is to be taken home to Korugar and put to death there, and the Guardians are sending Lanterns with him. Katma Tui leads the escort. (It opens in Coast City, at twenty to two in the morning, with a stray.)', buttons: ['Begin Part Nine', 'Back to free roam'] });
+        if (go === 0) { RageSave.newGame(); RageSave.resumeAfterReload(RageSave.first); return; }
+      }
       this.gClose(this.elder, 1.4, 0.4);
       await this.gSay(['gRoam1', 'gRoam2', 'gRoam3'][n++ % 3], this.elder);
       await wait(0.3);

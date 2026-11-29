@@ -16,12 +16,16 @@ export const ICONS = {
   wall: g('<rect x="5.5" y="11" width="37" height="26" rx="2"/><path d="M5.5 19.7h37M5.5 28.3h37M17 11v8.7M31 11v8.7M11 19.7v8.6M24 19.7v8.6M37 19.7v8.6M17 28.3V37M31 28.3V37"/>'),
   shield: g('<path d="M24 5.5c5 2.2 10 3.2 15.5 3.2v12.5c0 10.5-7 16.6-15.5 21.3C15.5 37.8 8.5 31.7 8.5 21.2V8.7C14 8.7 19 7.7 24 5.5z"/><circle cx="24" cy="21" r="5"/><path d="M15 16.5h18M15 25.5h18"/>'),
   bubble: g('<circle cx="24" cy="24" r="17"/><path d="M13.5 15.5a14 14 0 0 1 9-5.5"/><circle cx="24" cy="19" r="3.2"/><path d="M24 22.5v7.5M19.5 25.5h9M24 30l-3.6 5.5M24 30l3.6 5.5"/>'),
+  blast: g('<circle cx="11.5" cy="24" r="5.5"/><path d="M17 20.5h24M17 27.5h24M21 24h22"/><path d="M8 14l-3-3M8 34l-3 3M4 24H1"/>'),
   lock: g('<rect x="14.5" y="22" width="19" height="15" rx="2.6"/><path d="M18.5 22v-5a5.5 5.5 0 0 1 11 0v5"/><path d="M24 28v3"/>'),
 };
 const CROSS = '<svg viewBox="0 0 40 40"><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17 12h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="currentColor"/></svg>';
 const EMBLEM = '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="10.5" fill="none" stroke="currentColor" stroke-width="4.4"/><path d="M5 12.5h38M5 35.5h38" stroke="currentColor" stroke-width="4.4"/></svg>';
 
 const SECTOR = 360 / CONSTRUCTS.length;
+// a cost as the ring takes it at his level (story/Life.js): whole percent, or a tenth under ten
+const pct = (v) => (v < 9.95 ? v.toFixed(1).replace(/\.0$/, '') : Math.round(v));
+export const costText = (c, k = 1) => `${pct(c.cost * k)}%${c.drain ? ` + ${pct(c.drain * k)}%/s` : ''}`;
 const polar = (r, deg) => { const a = ((deg - 90) * Math.PI) / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
 const arcPath = (r1, r2, a0, a1) => {
   const [x0, y0] = polar(r2, a0), [x1, y1] = polar(r2, a1), [x2, y2] = polar(r1, a1), [x3, y3] = polar(r1, a0);
@@ -42,7 +46,7 @@ export class PowerHud {
     this.vitals = el('vitals', '', `<div class="hex">${CROSS}</div><div class="col"><div class="who">Hal Jordan</div><div class="bar health"><i class="lag"></i><i class="fill"></i></div><div class="num">100</div></div>`);
     this.ringhud = el('ringhud', '', `<div class="emblem">${EMBLEM}</div><div class="charge"><div class="pct">12<span>%</span></div><div class="bar"><i class="fill"></i><i class="ticks"></i></div><div class="lbl">Ring charge</div></div><div class="star"></div><div class="armed"><div class="icon"></div><div class="name"></div><div class="keys"></div></div>`);
     this.msg = el('ringmsg');
-    this.reticle = el('reticle', '', '<i class="ring"></i><i class="dot"></i><span class="range"></span>');
+    this.reticle = el('reticle', '', '<i class="ring"></i><i class="dot"></i><span class="range"></span><i class="heat"><b></b></i>');
     this.marker = el('marker', '', '<i></i><span></span>');
     this.tut = el('tutorial');
     this.target = el('target', '', '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div class="hp"><i></i></div>');
@@ -77,6 +81,27 @@ export class PowerHud {
     b.style.setProperty('--yield', `${yieldAt * 100}%`);
   }
 
+  // The battery's crown under siege (Part Eight): each tower's name and what's left of it, flickering while it's
+  // chained, struck through once it's down; null hides them. [{ name, integrity, wreckers, down }]
+  towers(list) {
+    if (!this.towerbars) {
+      const d = (this.towerbars = document.createElement('div'));
+      d.id = 'towers';
+      this.bossbar.after(d);
+    }
+    const t = this.towerbars;
+    t.classList.toggle('show', !!list);
+    if (!list) return;
+    if (t.children.length !== list.length) t.innerHTML = list.map(() => '<div class="t"><div class="name"></div><div class="bar"><i class="fill"></i></div></div>').join('');
+    list.forEach((tw, i) => {
+      const row = t.children[i];
+      row.querySelector('.name').textContent = tw.name;
+      row.querySelector('.fill').style.width = `${Math.max(0, tw.integrity) * 100}%`;
+      row.classList.toggle('chained', tw.wreckers > 0 && !tw.down);
+      row.classList.toggle('down', !!tw.down);
+    });
+  }
+
   // ------------------------------------------------------------------------ vitals and charge
   setHealth(value, max = 100, real = 0) {
     const h = this.health, pct = Math.max(0, Math.min(1, value / max));
@@ -109,12 +134,13 @@ export class PowerHud {
     this.vitals.classList.add('hit');
   }
 
-  setArmed(info, keys = '') {
+  // `k`: what his level and stats make of every cost (RingPowers.mods.cost)
+  setArmed(info, keys = '', k = 1) {
     const a = this.ringhud.querySelector('.armed');
     a.classList.toggle('on', !!info);
     if (!info) return;
     a.querySelector('.icon').innerHTML = ICONS[info.id];
-    a.querySelector('.name').innerHTML = `${esc(info.name)} <span>${info.cost}%${info.drain ? ' +' + info.drain + '/s' : ''}</span>`;
+    a.querySelector('.name').innerHTML = `${esc(info.name)} <span>${costText(info, k)}</span>`;
     a.querySelector('.keys').innerHTML = keys;
   }
 
@@ -142,6 +168,10 @@ export class PowerHud {
     if (!state) return;
     r.classList.toggle('bad', !state.valid);
     r.querySelector('.range').textContent = state.label ?? '';
+    // the Energy Blast's heat: how near the ring is to burning out (null: no bar)
+    r.classList.toggle('heated', state.heat != null);
+    r.classList.toggle('burned', !!state.burned);
+    if (state.heat != null) r.querySelector('.heat b').style.width = `${Math.round(state.heat * 100)}%`;
   }
 
   // A diamond over a world point (screen x/y in px), or null to hide.
@@ -248,8 +278,8 @@ export class PowerHud {
     this.info = this.wheel.querySelector('.info');
   }
 
-  openWheel(unlocked, selected, charge) {
-    this.wheelState = { unlocked, charge };
+  openWheel(unlocked, selected, charge, k = 1) {
+    this.wheelState = { unlocked, charge, k };
     CONSTRUCTS.forEach((c, i) => {
       const locked = !unlocked.has(c.id);
       this.sectors[i].classList.toggle('locked', locked);
@@ -277,7 +307,7 @@ export class PowerHud {
     const c = CONSTRUCTS[i];
     if (!c) { this.info.innerHTML = '<div class="nm">Constructs</div><div class="ds">Point at a construct</div>'; return; }
     const locked = !this.wheelState.unlocked.has(c.id);
-    const cost = locked ? 'Locked' : `${c.cost}% charge${c.drain ? ` + ${c.drain}%/s` : ''}`;
+    const cost = locked ? 'Locked' : `${costText(c, this.wheelState.k)} charge`;
     this.info.innerHTML = `<div class="kd k-${c.kind}">${KINDS[c.kind]}</div><div class="nm">${esc(c.name)}</div><div class="cs${locked ? ' lockd' : ''}">${cost}</div><div class="ds">${esc(locked ? 'Your will is not yet strong enough to hold this shape.' : c.desc)}</div>`;
   }
 

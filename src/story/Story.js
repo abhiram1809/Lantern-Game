@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { wait, tween, ease, waitFor, onFrame } from '../engine/Time.js';
 import { CameraDirector } from '../engine/CameraDirector.js';
 import { RAPIER } from '../engine/Physics.js';
-import { Save, CorpsSave, allUnlocks } from '../engine/Save.js';
+import { Save, CorpsSave, allUnlocks, LifeSave } from '../engine/Save.js';
+import { applyRing, ringProgress, announceLevel, chaptersXp, levelOf, CHAPTER_XP, FREE } from './Life.js';
 import { Player } from '../characters/Player.js';
 import { Animator } from '../characters/Rig.js';
 import { MocapClip } from '../characters/Mocap.js';
@@ -24,7 +25,7 @@ import { breath } from '../engine/Slice.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ORB_SPOT = V(0.55, 1.5, -0.75);
 // how wide each character opens their mouth on a full syllable (uJaw; 1 is about 2 cm)
-const MOUTH_GAIN = { hal: 0.55, abin: 0.4, dad: 0.5, kilowog: 0.95, sinestro: 0.42, guardian: 0.34, carol: 0.5, sapphire: 0.5, zamaron: 0.3, warden: 0.45, warden2: 0.45, keeper: 0.42, keeper2: 0.42, hammond: 0.45, katma: 0.32, korugar: 0.4, korugarf: 0.36, guard: 0.4, rosie: 0.45, cook: 0.45, clerk: 0.42, townm1: 0.45, townm2: 0.45, townm3: 0.45, townf1: 0.42, townf2: 0.42, townf3: 0.42, citykid: 0.45 };
+const MOUTH_GAIN = { hal: 0.55, abin: 0.4, dad: 0.5, kilowog: 0.95, arkillo: 0.8, rookie: 0.45, rookief: 0.42, sinestro: 0.42, guardian: 0.34, ganthet: 0.34, carol: 0.5, sapphire: 0.5, zamaron: 0.3, warden: 0.45, warden2: 0.45, keeper: 0.42, keeper2: 0.42, hammond: 0.45, katma: 0.32, korugar: 0.4, korugarf: 0.36, guard: 0.4, rosie: 0.45, cook: 0.45, clerk: 0.42, townm1: 0.45, townm2: 0.45, townm3: 0.45, townf1: 0.42, townf2: 0.42, townf3: 0.42, citykid: 0.45 };
 const SEATED = makePose({ ...POSES.sitEdge, sx: 0.05, nx: -0.1, kx: -0.15, ky: 0.05 });
 export const STARTER_CONSTRUCTS = ['fist', 'shield', 'wall'];
 export const POWER_KEYS = '<b>4</b> constructs (time stops) &nbsp; <b>Click</b> use &nbsp; <b>Q</b> holster &nbsp; <b>Space</b> ×2 fly / drop &nbsp; <b>C</b> descend &nbsp; <b>L</b> lantern';
@@ -52,6 +53,7 @@ export class Story {
     this.hud = new PowerHud();
     this.powers = new RingPowers({ engine, input, audio, voice, hud: this.hud, player: this.player, director: this.director });
     this.powers.onDeath = () => this.collapse();
+    this.applyLevel(); // (his level in the ring from the start, in every part: story/Life.js)
     this.current = null;
     this.focus = null;
     this.loops = [];
@@ -311,9 +313,34 @@ export class Story {
   chapterSelect(show = this.ui.screen.bind(this.ui)) { return chapterMenu(show, this.save); }
 
   checkpoint(id) {
+    const fresh = !this.save.load().reached.includes(id);
     this.checkpointId = id;
     this.save.checkpoint(id);
     if (id !== this.save.first || this.save !== Save) this.ui.checkpoint(this.save.info(id).label);
+    if (fresh && !FREE.has(id)) this.chapterXp();
+  }
+
+  // ---------------------------------------------------------------- his level
+  // What his level (and the points he's spent) make of the ring, read from the open world's store
+  applyLevel() {
+    if (this.life) { this.life.apply(); return; }
+    const { level, stats } = ringProgress();
+    applyRing(this, level, stats);
+  }
+  // A chapter reached for the first time: its XP (free roam's Life gives it its own way; before the open world's
+  // store is made, the XP is what the chapters played come to, counted again when it is)
+  chapterXp() {
+    if (this.life) { this.life.gain(CHAPTER_XP, 'a chapter'); return; }
+    let before, after;
+    if (LifeSave.load().money != null) {
+      LifeSave.update((s) => {
+        before = levelOf(s.xp ?? 0).level;
+        s.xp = (s.xp ?? 0) + CHAPTER_XP;
+        after = levelOf(s.xp).level;
+        s.points = (s.points ?? 0) + Math.max(0, after - before);
+      });
+    } else { const xp = chaptersXp(); before = levelOf(xp - CHAPTER_XP).level; after = levelOf(xp).level; }
+    if (after > before) { announceLevel(this, before, after); this.applyLevel(); }
   }
 
   // ---------------------------------------------------------------- flow

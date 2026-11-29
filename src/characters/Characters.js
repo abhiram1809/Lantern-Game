@@ -9,7 +9,7 @@ import { assetUrl } from '../engine/Assets.js';
 // The scans. Hal's two and Abin Sur's (and the mocap) at boot, which every part needs; the others with
 // the part that needs them (`more`), after the title: decoding all nine scans' textures at once was what
 // froze the page behind the loading screen, and a part without Kilowog shouldn't hold his 48 MB.
-const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand' };
+const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth' }; // (Part Nine's five, the user's: built and rigged, in their part's list as their chapters come)
 // A rebuilt scan's number, added to its address: the service worker (public/sw.js) hands out the copy it
 // holds for one more visit otherwise (her arms were re-rigged and the old model kept showing).
 const SCAN_VERSION = { sapphire: 3 };
@@ -17,6 +17,8 @@ export const PART_SCANS = {
   awakening: [], corps: ['kilowog'], coast: ['carol', 'hammond'], prisoner: ['carol', 'hammond', 'atrocitus', 'kilowog'],
   probation: ['carol', 'katma', 'korCrowd', 'kilowog'], exile: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus'],
   sapphire: ['carol', 'sapphire', 'agapo', 'hand', 'katma', 'korCrowd', 'kilowog', 'atrocitus'],
+  fear: ['carol', 'sapphire', 'faceless', 'arkillo', 'katma', 'korCrowd', 'kilowog', 'atrocitus'], // (Part Eight: Carol (and her violet light, for Coast City's night), the Faceless Hunter and Arkillo (the user's models), the rest for the free roam it ends in)
+  rage: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus', 'laira', 'walker', 'sayd', 'warth', 'larfleeze', 'faceless'], // (Part Nine: Katma in the escort, Atrocitus and his Corps, Laira, Saint Walker, Sayd and Brother Warth; the rest for the free roam it ends in)
   roam: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus'], // (free roam: Zamaron's Sapphires and queen come when he goes there) // (Part Seven: her violet self, the queen, William Hand; the rest for the free roam it ends in)
 };
 const CORE_SCANS = ['models/hal_casual.glb', 'models/hal_lantern.glb', 'models/abin_sur.glb', 'anims/xbot.glb'];
@@ -27,7 +29,7 @@ export async function loadCharacters(track) {
   const [casual, lantern, abin, xbot] = await Promise.all(CORE_SCANS.map((path) =>
     track((onProgress) => loader.loadAsync(assetUrl(path), onProgress))));
   for (const g of [casual, lantern, abin]) prepScan(g);
-  const out = { casual, lantern, abin, kilowog: null, carol: null, hammond: null, atrocitus: null, katma: null, korCrowd: null, sapphire: null, agapo: null, hand: null, mocap: new MocapSource(xbot) };
+  const out = { casual, lantern, abin, kilowog: null, carol: null, hammond: null, atrocitus: null, katma: null, korCrowd: null, sapphire: null, agapo: null, hand: null, faceless: null, arkillo: null, laira: null, walker: null, sayd: null, larfleeze: null, warth: null, mocap: new MocapSource(xbot) };
   const pending = {};
   // the given scans loaded (once each; one that's missing stays null: Kilowog is optional)
   out.more = (names = [], track = (load) => load()) => Promise.all(names.map((name) => track((onProgress) => {
@@ -68,6 +70,15 @@ export const JAW = {
   sapphire: { seam: 1.496, chin: 1.45, front: 0.12, width: 0.02, hinge: [1.523, 0.032] },
   agapo: { seam: 1.677, chin: 1.643, front: 0.112, width: 0.02, hinge: [1.705, 0.03] },
   hand: { seam: 1.563, chin: 1.527, front: 0.108, width: 0.022, hinge: [1.593, 0.02] },
+  // Arkillo's mouth is modelled open, teeth bared: the seam is between his jaws, the lower one dropping a little more
+  arkillo: { seam: 2.3, chin: 2.14, front: 0.45, width: 0.12, hinge: [2.31, 0.12] },
+  // Laira (Part Nine): from her face's profile (the lips' fronts at 1.528 and 1.540, their seam the dip at 1.534)
+  laira: { seam: 1.534, chin: 1.503, front: 0.084, width: 0.019, hinge: [1.562, 0.005] },
+  saint_walker: { seam: 1.671, chin: 1.634, front: 0.114, width: 0.018, hinge: [1.699, 0.04] },
+  sayd: { seam: 1.0345, chin: 0.99, front: 0.088, width: 0.016, hinge: [1.062, 0.012] },
+  // (Larfleeze's mouth is open as made, his teeth bared: only the lower jaw swung, the seam's dark line kept off it by a front
+  // far past his snout; the seam slopes up 3 cm to the corners, so it's at the front's height)
+  larfleeze: { seam: 1.295, chin: 1.225, front: 9, width: 0.06, hinge: [1.35, 0.15] },
 };
 
 // Adds suit glow, a sweep dissolve for the transformation, a tint, an optional hidden bone, and the
@@ -78,6 +89,7 @@ export function makeUniforms({ glow = 0, hideBone = -1, roughMin = 0, jaw = null
     uRoughMin: { value: roughMin },
     uDissolve: { value: 0 }, uDissolveOn: { value: 0 }, uDissolveSign: { value: 1 },
     uGlow: { value: glow }, uTint: { value: new THREE.Color(1, 1, 1) },
+    uGlowCol: { value: new THREE.Color(0.25, 1.0, 0.45) }, // (the suit's light: Part Eight's Parallax turns it to fear's)
     uEdgeColor: { value: new THREE.Color(0.5, 4, 1.4) }, uHideBone: { value: hideBone },
     uJaw: { value: 0 }, uJawOn: { value: jaw ? 1 : 0 },
     uMouth: { value: new THREE.Vector4(jaw?.seam ?? 0, jaw?.chin ?? 0, jaw?.front ?? 0, jaw?.width ?? 0.02) },
@@ -115,6 +127,7 @@ const JAW_FRAGMENT = /* glsl */ `
 
 export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({ glow, hideBone }) } = {}) {
   mat.userData.u = u;
+  u.uGlowCol ??= { value: new THREE.Color(0.25, 1.0, 0.45) }; // (uniforms made before it had one)
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
@@ -130,7 +143,7 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
       .replace('#include <common>', `#include <common>
         varying vec3 vDPos; varying float vHide;
         uniform float uDissolve, uDissolveOn, uDissolveSign, uGlow, uRoughMin, uJaw, uJawOn;
-        uniform vec3 uEdgeColor, uTint;
+        uniform vec3 uEdgeColor, uTint, uGlowCol;
         uniform vec4 uMouth;
         float dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float dNoise(vec3 x) {
@@ -154,7 +167,7 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
         #ifdef USE_MAP
           vec3 gc = texture2D(map, vMapUv).rgb;
           float gm = smoothstep(0.08, 0.3, gc.g - max(gc.r, gc.b) * 1.1) * smoothstep(0.3, 0.65, gc.g);
-          totalEmissiveRadiance += vec3(0.25, 1.0, 0.45) * gm * uGlow;
+          totalEmissiveRadiance += uGlowCol * gm * uGlow;
         #endif
         totalEmissiveRadiance += uEdgeColor * dEdge;`);
   };
@@ -227,18 +240,24 @@ export const createKilowog = (gltf) => createCharacter(gltf, { glow: 0.6, roughM
 // armour. His eyes are lit in the texture: they glow a little (the bright, saturated red texels).
 export function createAtrocitus(gltf) {
   const rig = createCharacter(gltf, { roughMin: 0.4, jaw: JAW.atrocitus });
+  // (`uRage`: the red in him kindled, Part Eight's last shot: what glows burns brighter, and a red light through him)
+  const ru = (rig.ru = { uRage: { value: 0 } });
   for (const m of rig.meshes) {
     const mat = m.material, base = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, r) => {
       base(sh, r);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      Object.assign(sh.uniforms, ru);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRage;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         #ifdef USE_MAP
           vec3 ec = texture2D(map, vMapUv).rgb;
-          totalEmissiveRadiance += vec3(1.6, 0.18, 0.08) * smoothstep(0.25, 0.5, ec.r - max(ec.g, ec.b) * 1.6) * smoothstep(0.5, 0.8, ec.r);
-        #endif`);
+          totalEmissiveRadiance += vec3(1.6, 0.18, 0.08) * smoothstep(0.25, 0.5, ec.r - max(ec.g, ec.b) * 1.6) * smoothstep(0.5, 0.8, ec.r) * (1.0 + uRage * 2.2);
+        #endif
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.9, 0.08, 0.03) * uRage * 0.5;`);
     };
     mat.customProgramCacheKey = () => 'gl-atrocitus';
   }
+  // (his scan came with the Green Lantern's emblem in silver: the Red Lanterns' symbol painted over it, on a black disc)
+  paintEmblem(rig, { centre: [0, 1.735], depth: 0.12, radius: 0.08 });
   return rig;
 }
 
@@ -284,7 +303,7 @@ export function createAgapo(gltf) {
   return rig;
 }
 
-// William Hand (Part Seven's sting, Part Eight), from the user's model (2026-11-22): a dark shirt, jeans, boots.
+// William Hand (Part Seven's sting, Part Ten), from the user's model (2026-11-22): a dark shirt, jeans, boots.
 export function createWilliamHand(gltf) {
   return createCharacter(gltf, { roughMin: 0.55, jaw: JAW.hand });
 }
@@ -523,11 +542,21 @@ const SINESTRO_GLSL = /* glsl */ `
   float sMouW = uMouW * (0.65 + 0.35 * smoothstep(0.0, 0.007, sx)) * (1.0 - smoothstep(0.02, 0.032, sx));
   float sMou = (1.0 - smoothstep(sMouW * 0.35, sMouW, abs(sp.y - sMouY))) * step(sx, 0.032);
   sc = mix(sc, vec3(0.004, 0.003, 0.005), max(sBrow, sMou) * sHairy * sFace);
+  // a Red Lantern's blood (Part Nine): it boils up out of them, a wet smear over the lips and runs of it down the chin,
+  // lit from inside (uBlood)
+  // (a wet line along the lips, fading toward the corners, and a run from each corner wavering down the chin, one longer)
+  float sLipY = uMouY - 0.007, sBelow = sLipY - sp.y;
+  float sLips = (1.0 - smoothstep(0.0025, 0.006, abs(sBelow))) * (1.0 - smoothstep(0.011, 0.023, sx));
+  float sDx = sx - 0.0155 - 0.0018 * sin(sBelow * 380.0 + sp.x * 90.0), sLen = mix(0.014, 0.03, step(0.0, sp.x));
+  float sRun = (1.0 - smoothstep(0.001, 0.0026, abs(sDx))) * step(0.0, sBelow) * (1.0 - smoothstep(sLen * 0.65, sLen, sBelow)) * (1.0 - 0.35 * smoothstep(0.0, sLen, sBelow));
+  float sBl = uBlood * sFace * max(sLips * 0.85, sRun);
+  sc = mix(sc, vec3(0.07, 0.003, 0.002), sBl);
+  sWet = max(sWet, sBl);
   // the Yellow Lantern (Part Six): the uniform's green turned to gold, the rest a deeper black, swept up
   // from his feet as uYellow goes from 0 to 1, the line itself burning as it climbs (sYEdge)
   float sYLine = uYellow * 2.15 - 0.06;
   float sYK = (1.0 - smoothstep(sYLine - 0.04, sYLine, sp.y)) * (1.0 - sSkin) * (1.0 - sHair) * (1.0 - sIn);
-  vec3 sYCol = vec3(1.0, 0.68, 0.05) * (0.22 + 1.5 * sLum);
+  vec3 sYCol = uYCol * (0.22 + 1.5 * sLum);
   sc = mix(sc, mix(sc * vec3(0.42, 0.4, 0.4), sYCol, sGreen), sYK);
   float sYEdge = (1.0 - smoothstep(0.0, 0.03, abs(sp.y - sYLine))) * step(0.001, uYellow) * step(uYellow, 0.995);
   diffuseColor.rgb = sc;
@@ -657,21 +686,26 @@ export function createHammond(gltf) {
 // as a construct, translucent green with a bright rim, a trace of the scan's own light and shade so
 // the face still reads, the formation sweep (uDissolve, sign -1: it builds up from the feet) at its
 // edge. A depth-only pass first, as the constructs have, so only the nearest surface is coloured.
-export function createLightFigure(gltf, { jaw = null } = {}) {
+// (`light`: 'green', or 'orange', a figure of the orange light's: Larfleeze's Orange Lanterns, Part Nine; its colours in
+// `rig.lf` uniforms, `uLfBody` and `uLfRim`, and `rig.lf.uLfK` its brightness)
+export const LIGHTS = { green: { body: [0.05, 0.72, 0.2], rim: [0.16, 1.45, 0.42], edge: [0.6, 4.5, 1.6], lum: [0.3, 0.9] }, orange: { body: [0.78, 0.3, 0.03], rim: [1.6, 0.66, 0.1], edge: [4.5, 2.0, 0.3], lum: [0.62, 0.7] } };
+export function createLightFigure(gltf, { jaw = null, light = 'green' } = {}) {
   const rig = createCharacter(gltf, { jaw });
-  const u = rig.u;
-  u.uEdgeColor.value.set(0.6, 4.5, 1.6);
+  const u = rig.u, L = LIGHTS[light] ?? LIGHTS.green;
+  u.uEdgeColor.value.set(...L.edge);
+  const lf = (rig.lf = { uLfBody: { value: new THREE.Color(...L.body) }, uLfRim: { value: new THREE.Color(...L.rim) }, uLfK: { value: 1 }, uLfLum: { value: new THREE.Vector2(...L.lum) } });
   for (const m of [...rig.meshes]) {
     const mat = m.material, base = mat.onBeforeCompile;
     Object.assign(mat, { transparent: true, depthWrite: false });
     mat.onBeforeCompile = (sh, r) => {
       base(sh, r);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      Object.assign(sh.uniforms, lf);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLfBody, uLfRim;\nuniform float uLfK;\nuniform vec2 uLfLum;').replace('#include <dithering_fragment>', `#include <dithering_fragment>
         {
           float lf = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.0);
           float ll = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-          vec3 lc = vec3(0.05, 0.72, 0.2) * (0.3 + 0.9 * ll) + vec3(0.16, 1.45, 0.42) * lf * 1.2 + uEdgeColor * dEdge;
-          gl_FragColor = vec4(lc, clamp(0.38 + lf * 0.55 + dEdge, 0.0, 1.0));
+          vec3 lc = (uLfBody * (uLfLum.x + uLfLum.y * ll) + uLfRim * lf * 1.2) * uLfK + uEdgeColor * dEdge;
+          gl_FragColor = vec4(lc, clamp((0.38 + lf * 0.55) * min(1.0, uLfK) + dEdge, 0.0, 1.0));
         }`);
     };
     mat.customProgramCacheKey = () => 'gl-light-figure';
@@ -685,6 +719,8 @@ export function createLightFigure(gltf, { jaw = null } = {}) {
     depth.bind(m.skeleton, m.bindMatrix);
     depth.renderOrder = 19;
     depth.frustumCulled = false;
+    // (where the mesh sits in its parent, too: Larfleeze's has a transform of its own, and a depth drawn off it holed him)
+    depth.position.copy(m.position); depth.quaternion.copy(m.quaternion); depth.scale.copy(m.scale);
     m.parent.add(depth);
   }
   return rig;
@@ -766,7 +802,10 @@ export function createSinestro(abinGltf) {
     uPeakY: { value: 1.897 }, uPeakSlope: { value: 0.95 }, uTemple: { value: 0.0 }, uSideY: { value: 1.862 }, uNapeY: { value: 1.775 },
     uNarrow: { value: 0.08 }, uNoseThin: { value: 0.28 }, uHairT: { value: 0.009 }, uHairBack: { value: 0.007 }, uHairRamp: { value: 0.02 }, uGroove: { value: 0.3 },
     uBrowY: { value: 1.822 }, uBrowRise: { value: 0.36 }, uBrowW: { value: 0.0068 }, uMouY: { value: 1.743 }, uMouW: { value: 0.0058 }, uMouDrop: { value: 0.0085 },
-    uYellow: { value: 0 }, // the Yellow Lantern's uniform (yellowLantern)
+    uYellow: { value: 0 }, // the Yellow Lantern's uniform (yellowLantern), or a Red's (redLantern): its colours
+    uYCol: { value: new THREE.Color(1.0, 0.68, 0.05) }, uYGlow: { value: new THREE.Color(1.25, 0.82, 0.1) }, uYEmit: { value: new THREE.Color(1.0, 0.7, 0.08) }, uYEdge: { value: new THREE.Color(3.0, 2.0, 0.3) },
+    uYRough: { value: 0 }, uYMetal: { value: 0 }, // (the swept uniform's sheen: a Red's is duller than the gold)
+    uBlood: { value: 0 }, // a Red Lantern's blood at the mouth
   });
   const decl = Object.keys(su).map((k) => `uniform ${su[k].value.isColor ? 'vec3' : 'float'} ${k};`).join('\n');
   for (const m of rig.meshes) {
@@ -782,18 +821,21 @@ export function createSinestro(abinGltf) {
         .replace('diffuseColor.rgb *= uTint;', `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.52, 0.22, 0.36), vRingless); // (the scan's ring, folded away: the hands' pink)\n${SINESTRO_GLSL}\n        diffuseColor.rgb *= uTint;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SINESTRO_NORMAL}`)
         // (the suit's own light goes gold with it)
-        .replace('vec3 gc = texture2D(map, vMapUv).rgb;', 'totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0, 0.7, 0.08) * dot(totalEmissiveRadiance, vec3(0.4, 0.5, 0.1)), sYK);\n          vec3 gc = texture2D(map, vMapUv).rgb;')
-        .replace('totalEmissiveRadiance += vec3(0.25, 1.0, 0.45) * gm * uGlow;', 'totalEmissiveRadiance += mix(vec3(0.25, 1.0, 0.45), vec3(1.25, 0.82, 0.1), sYK) * gm * uGlow;')
-        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', 'totalEmissiveRadiance += uEdgeColor * dEdge;\n        totalEmissiveRadiance += uIrisCol * sGlow * uEyeGlow + vec3(3.0, 2.0, 0.3) * sYEdge;')
+        .replace('vec3 gc = texture2D(map, vMapUv).rgb;', 'totalEmissiveRadiance = mix(totalEmissiveRadiance, uYEmit * dot(totalEmissiveRadiance, vec3(0.4, 0.5, 0.1)), sYK);\n          vec3 gc = texture2D(map, vMapUv).rgb;')
+        .replace('totalEmissiveRadiance += uGlowCol * gm * uGlow;', 'totalEmissiveRadiance += mix(uGlowCol, uYGlow, sYK) * gm * uGlow;')
+        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', 'totalEmissiveRadiance += uEdgeColor * dEdge;\n        totalEmissiveRadiance += uIrisCol * sGlow * uEyeGlow + uYEdge * sYEdge + vec3(0.5, 0.02, 0.01) * sBl * 0.2;')
         // the scan's occlusion and metalness belong to a bald scalp: none of it under the hair
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n        metalnessFactor *= (1.0 - sHair) * (1.0 - vRingless);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n        metalnessFactor *= (1.0 - sHair) * (1.0 - vRingless) * (1.0 - uYMetal * sYK) * (1.0 - sBl);')
         .replace('#include <aomap_fragment>', '#ifdef USE_AOMAP\n        reflectedLight.indirectDiffuse /= mix(1.0, max((texture2D(aoMap, vAoMapUv).r - 1.0) * aoMapIntensity + 1.0, 0.05), sHair);\n        #endif\n        #include <aomap_fragment>')
         // skin matte like casual Hal's, slicked hair with a soft sheen, the uniform as scanned
-        .replace('roughnessFactor = max(roughnessFactor, uRoughMin);', 'roughnessFactor = mix(mix(mix(max(roughnessFactor, uRoughMin), max(roughnessFactor, 0.62), sSkin), 0.6, sHair), 0.45, sWet);');
+        .replace('roughnessFactor = max(roughnessFactor, uRoughMin);', 'roughnessFactor = mix(mix(mix(max(roughnessFactor, uRoughMin), max(roughnessFactor, 0.62), sSkin), 0.6, sHair), 0.45, sWet);\n        roughnessFactor = mix(roughnessFactor, max(roughnessFactor, uYRough), sYK);');
     };
     mat.customProgramCacheKey = () => 'gl-sinestro';
   }
   rig.root.scale.set(0.96, 1, 0.96); // a shade leaner than Abin Sur
+  // (the scan's chest emblem is the Green Lantern's: in yellow the Sinestro Corps' symbol goes over it, `yellowLantern`;
+  // a Red's puts the Red Lanterns' there, `createRedLantern`)
+  paintEmblem(rig, { centre: [0, 1.43], depth: 0.06, radius: 0.098, map: symbolTexture('fear', 'mask'), light: [0.9, 0.84, 0.62], dark: [0.022, 0.02, 0.014], glow: [0.32, 0.26, 0.05], k: 0 });
   return rig;
 }
 
@@ -801,6 +843,23 @@ export function createSinestro(abinGltf) {
 // his feet as k goes from 0 to 1 (`uYellow`), his suit's glow gold.
 export function yellowLantern(rig, k = 1) {
   rig.su.uYellow.value = k;
+  // (the Sinestro Corps' symbol over the scan's emblem, painted in under the sweep's line as it climbs past the chest)
+  if (rig.emb) { rig.emb.uEmbK.value = k > 0 ? 1 : 0; rig.emb.uEmbLine.value = k * 2.15 - 0.06; }
+}
+
+// A Red Lantern (Part Nine): the same sweep up the uniform in the Red Lantern Corps' colours, its green gone to the
+// red of blood and the rest to black; the blood at the mouth comes with it.
+export function redLantern(rig, k = 1) {
+  const su = rig.su;
+  su.uYCol.value.setRGB(0.3, 0.012, 0.008);
+  su.uYGlow.value.setRGB(1.5, 0.1, 0.04);
+  su.uYRough.value = 0.6;
+  su.uYMetal.value = 0.6;
+  su.uYEmit.value.setRGB(1.0, 0.07, 0.03);
+  su.uYEdge.value.setRGB(3.2, 0.35, 0.12);
+  su.uYellow.value = k;
+  su.uBlood.value = k;
+  if (rig.emb) rig.emb.uEmbLine.value = k * 2.15 - 0.06; // (their symbol, `createRedLantern`, under the line too)
 }
 
 // Korugar's people (Part Five), derived the way Sinestro is (his shader layer on Abin Sur's scan)
@@ -811,7 +870,7 @@ export function yellowLantern(rig, k = 1) {
 const KOR_GARB = /* glsl */ `
   vec3 kc = diffuseColor.rgb;
   float kLum = dot(kc, vec3(0.299, 0.587, 0.114));
-  float kCloth = (1.0 - sSkin) * (1.0 - sHair) * (1.0 - sIn);
+  float kCloth = (1.0 - sSkin) * (1.0 - sHair) * (1.0 - sIn) * (1.0 - sYK); // (a yellow ring's colours, swept up over it: Part Eight's recruits)
   float kPanel = smoothstep(0.1, 0.3, (kc.g - max(kc.r, kc.b)) / max(kc.g, 0.01));
   vec3 kG = mix(uGarb, uGarbPanel, kPanel) * clamp(0.55 + kLum * 2.2, 0.45, 1.3);
   diffuseColor.rgb = mix(kc, kG, kCloth);
@@ -854,6 +913,173 @@ export function createKorugarian(abinGltf, { seed = 1, guard = false } = {}) {
   const k = 0.9 + rnd() * 0.08;
   rig.root.scale.set(0.96 * k, k, 0.96 * k);
   return rig;
+}
+
+// The Corps' rank and file (Part Eight, the Hall), derived the way Sinestro is (his shader layer on Abin Sur's scan) with a
+// seed for each: in the scan's own uniform, its light on; another world's skin (blue, jade, slate, amber, violet, mauve,
+// teal, rust, olive), mostly bald; some with eyes that glow; the face a shade narrower or not; a frame from slight to
+// heavy. Seen across the hall, not up close: they all have Abin Sur's face.
+const CORPS_SKINS = [[0.2, 0.34, 0.72], [0.16, 0.5, 0.32], [0.4, 0.43, 0.5], [0.8, 0.48, 0.16], [0.44, 0.22, 0.62], [0.5, 0.34, 0.5], [0.08, 0.44, 0.5], [0.7, 0.3, 0.2], [0.5, 0.58, 0.18]];
+export function createCorpsman(abinGltf, { seed = 1 } = {}) {
+  const rig = createSinestro(abinGltf);
+  let s = seed * 7717 + 3011;
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const su = rig.su, c = CORPS_SKINS[seed % CORPS_SKINS.length];
+  rig.u.uGlow.value = 0.4;
+  su.uSuit.value.setRGB(0.92, 0.96, 0.94);
+  su.uSkin.value.setRGB(c[0], c[1], c[2]).multiplyScalar(0.85 + rnd() * 0.3);
+  su.uSkinLum.value = 0.3;
+  su.uSkinGamma.value = 0.8;
+  const lit = rnd() < 0.35;
+  if (lit) su.uIrisCol.value.setRGB(0.8, 1.0, 0.9); else su.uIrisCol.value.setRGB(0.12 + rnd() * 0.2, 0.09, 0.07);
+  su.uEyeGlow.value = lit ? 0.35 : 0;
+  su.uMouW.value = 0;
+  su.uNarrow.value = rnd() * 0.1;
+  su.uNoseThin.value = rnd() * 0.25;
+  su.uBrowW.value = 0;
+  su.uBrowRise.value = 0.1 + rnd() * 0.2;
+  su.uTemple.value = 0;
+  if (rnd() < 0.75) { su.uPeakY.value = su.uSideY.value = su.uNapeY.value = 3; su.uHairT.value = su.uHairBack.value = 0; } // (bald all round, as Amon Sur)
+  else su.uPeakY.value = 1.885 + rnd() * 0.03;
+  const k = 0.9 + rnd() * 0.18, w = 0.92 + rnd() * 0.2;
+  rig.root.scale.set(0.96 * k * w, k, 0.96 * k * w);
+  return rig;
+}
+
+// Lanterns from Katma Tui's scan (her uniform: she is one): another skin and hair over hers, `createKatma`'s citizen
+// recolour with the uniform left as it is.
+// Arkillo (Part Eight), the Sinestro Corps' drill sergeant (the comics'), from the user's scan (2026-11-25): 2.6 m of
+// grey hide in the Corps' gold and black. The ring on his left hand and the emblem on his chest lit in their yellow
+// light (by where they are on the body: the gold armour round them is the same colour).
+export function createArkillo(gltf) {
+  const rig = createCharacter(gltf, { roughMin: 0.45, jaw: JAW.arkillo });
+  // (in the bind pose: the emblem's disc at the chest's middle; the ring, on the fingers of the left hand)
+  const au = (rig.au = { uEmb: { value: new THREE.Vector4(0, 1.94, 0.24, 0.1) }, uRing: { value: new THREE.Vector4(0.93, 1.1, 0.19, 0.075) }, uLit: { value: 1 } });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      Object.assign(sh.uniforms, au);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec4 uEmb, uRing;\nuniform float uLit;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        #ifdef USE_MAP
+          vec3 ac = texture2D(map, vMapUv).rgb;
+          float aYel = smoothstep(0.12, 0.3, min(ac.r, ac.g) - ac.b) * smoothstep(0.35, 0.6, ac.r);
+          // the emblem: a disc on the front of the chest (x, y its centre, z the depth it starts at, w its radius)
+          float aEmb = (1.0 - smoothstep(uEmb.w * 0.85, uEmb.w, length(vec2(vDPos.x - uEmb.x, vDPos.y - uEmb.y)))) * step(uEmb.z, vDPos.z);
+          float aRing = 1.0 - smoothstep(uRing.w * 0.8, uRing.w, length(vDPos - uRing.xyz));
+          totalEmissiveRadiance += vec3(1.5, 1.05, 0.2) * (smoothstep(0.3, 0.6, max(ac.r, ac.g)) * aEmb * 0.9 + aYel * aRing * 1.6) * uLit;
+        #endif`);
+    };
+    mat.customProgramCacheKey = () => 'gl-arkillo';
+  }
+  return rig;
+}
+
+// The Sinestro Corps' rank and file (Part Eight), as the Corps' are (`createCorpsman`), in the scan's uniform turned to
+// the Weaponers' colours (`yellowLantern`), the eyes lit with it.
+export function createSinestroCorpsman(abinGltf, { seed = 1 } = {}) {
+  const rig = createCorpsman(abinGltf, { seed });
+  yellowLantern(rig, 1);
+  rig.su.uIrisCol.value.setRGB(1, 0.72, 0.12);
+  rig.su.uEyeGlow.value = 0.6;
+  rig.u.uGlow.value = 0.5;
+  return rig;
+}
+
+// The Red Lantern Corps' rank and file (Part Nine), as the Corps' are (`createCorpsman`), in the Reds' colours
+// (`redLantern`), their eyes lit red and the blood at their mouths. Seen in a fight, not up close: Abin Sur's face
+// again, as the Sinestro Corps have it.
+export function createRedLantern(abinGltf, { seed = 1 } = {}) {
+  const rig = createCorpsman(abinGltf, { seed });
+  redLantern(rig, 1);
+  rig.su.uIrisCol.value.setRGB(1.25, 0.05, 0.02);
+  rig.su.uEyeGlow.value = 1.1;
+  rig.u.uGlow.value = 0.55;
+  // (the Red Lanterns' symbol over the scan's Green Lantern emblem: its paint layer, made with the figure, given theirs)
+  const e = rig.emb;
+  e.uEmbMap.value = symbolTexture('red', 'mask');
+  e.uEmbLight.value.setRGB(0.9, 0.78, 0.74); e.uEmbDark.value.setRGB(0.035, 0.006, 0.005); e.uEmbGlow.value.setRGB(1.5, 0.1, 0.04);
+  e.uEmbK.value = 1;
+  return rig;
+}
+
+export function createCorpswoman(katmaGltf, { skin = [0.4, 0.75, 1.5], hair = [0.8, 0.8, 0.85], scale = 1 } = {}) {
+  const rig = createKatma(katmaGltf, { uniform: true });
+  const kt = rig.kt;
+  kt.uCitizen.value = 1;
+  kt.uSuitK.value.setScalar(1 / 1.4); // (the citizen's recolour multiplies the suit by 1.4: none)
+  kt.uSkinK.value.setRGB(...skin);
+  kt.uHairK.value.setRGB(...hair);
+  rig.root.scale.setScalar(scale);
+  return rig;
+}
+
+// Amon Sur (Part Eight), Abin Sur's son (Johns's "Wanted: Hal Jordan"), derived from his father's scan the way
+// Sinestro is: Abin Sur's face (the likeness is the first thing Hal sees), a shade narrower, bald, no moustache; Ungaran
+// rose skin; eyes that don't glow. No Lantern's uniform: the scan's recoloured as Korugar's guards' is, a hunter's black
+// with gunmetal panels, the emblem gone dark. When the yellow ring finds him its colours sweep up him (`yellowLantern`)
+// and the black gives way to them as the line climbs; his eyes take its light (`amonYellowEyes`).
+const AMON_GARB = /* glsl */ `
+  vec3 kc = diffuseColor.rgb;
+  float kLum = dot(kc, vec3(0.299, 0.587, 0.114));
+  float kCloth = (1.0 - sSkin) * (1.0 - sHair) * (1.0 - sIn) * (1.0 - sYK);
+  float kPanel = smoothstep(0.1, 0.3, (kc.g - max(kc.r, kc.b)) / max(kc.g, 0.01));
+  // the Corps' emblem on the chest painted out into the black round it (its relief is the scan's: only its colour goes)
+  float kEmb = (1.0 - smoothstep(uEmb.z, uEmb.z + 0.02, length(vec2(sp.x, sp.y - uEmb.y)))) * smoothstep(0.0, 0.04, sp.z - uEmb.x);
+  kPanel *= 1.0 - kEmb;
+  kLum = mix(kLum, 0.1, kEmb);
+  vec3 kG = mix(uGarb, uGarbPanel, kPanel) * clamp(0.55 + kLum * 2.2, 0.45, 1.3);
+  diffuseColor.rgb = mix(kc, kG, kCloth);
+`;
+export function createAmonSur(abinGltf) {
+  const rig = createSinestro(abinGltf);
+  const su = rig.su;
+  rig.u.uGlow.value = 0;
+  su.uSkin.value.setRGB(0.6, 0.2, 0.36);
+  su.uSkinLum.value = 0.3;
+  su.uSkinGamma.value = 0.85;
+  su.uIrisCol.value.setRGB(0.2, 0.1, 0.12);
+  su.uEyeGlow.value = 0;
+  su.uMouW.value = 0;
+  su.uNarrow.value = 0.03;
+  su.uNoseThin.value = 0.08;
+  // bald all round, as his father (Sinestro's hairline at the back and sides left a black cap on the crown), and
+  // none of Sinestro's painted brows
+  su.uPeakY.value = 3; su.uSideY.value = 3; su.uNapeY.value = 3;
+  su.uHairT.value = 0; su.uHairBack.value = 0;
+  su.uTemple.value = 0;
+  su.uBrowW.value = 0;
+  su.uBrowRise.value = 0.12;
+  // (uEmb: the emblem's disc in the bind pose, x the chest's depth it starts at, y its centre's height, z its radius)
+  const ku = (rig.ku = { uGarb: { value: new THREE.Color(0.025, 0.026, 0.03) }, uGarbPanel: { value: new THREE.Color(0.1, 0.105, 0.115) }, uEmb: { value: new THREE.Vector3(0.06, 1.43, 0.085) }, uChestN: { value: new THREE.Vector3(0, 0, 1) } });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      Object.assign(sh.uniforms, ku);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uGarb, uGarbPanel, uEmb, uChestN;')
+        .replace('diffuseColor.rgb *= uTint;', `${AMON_GARB}\n        diffuseColor.rgb *= uTint;`)
+        // and its relief lit as the flat of the chest (uChestN: the chest's facing in view space, `amonFrame`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mix(normal, uChestN, kEmb * 0.85));')
+        .replace('#include <lights_physical_fragment>', 'roughnessFactor = mix(roughnessFactor, 0.7, kCloth); metalnessFactor *= 1.0 - kCloth * 0.8;\n        #include <lights_physical_fragment>');
+    };
+    mat.customProgramCacheKey = () => 'gl-amon';
+  }
+  rig.root.scale.set(0.95, 0.98, 0.95); // (a shade smaller than his father)
+  return rig;
+}
+// each frame: the chest's facing in the camera's view, for the emblem's flattened light
+export function amonFrame(rig, camera) {
+  const n = rig.ku.uChestN.value, y = rig.root.rotation.y;
+  n.set(Math.sin(y), 0.1, Math.cos(y)).normalize().transformDirection(camera.matrixWorldInverse);
+}
+// his eyes taking the yellow ring's light (k 0..1)
+export function amonYellowEyes(rig, k) {
+  rig.su.uIrisCol.value.setRGB(0.2 + 0.8 * k, 0.1 + 0.55 * k, 0.12 - 0.07 * k);
+  rig.su.uEyeGlow.value = 0.6 * k;
 }
 
 // Katma Tui (Part Five), from the user's scan (2026-11-12): 1.76 m, pink Korugarian skin, short
@@ -903,6 +1129,263 @@ export function createKatma(gltf, { uniform = false, citizen = false, seed = 1 }
     mat.customProgramCacheKey = () => 'gl-katma';
   }
   if (citizen) { const k = 0.93 + rnd() * 0.06; rig.root.scale.set(k, k, k); }
+  return rig;
+}
+
+// Laira of Jaydia (Part Nine: the user's model, 2026-11-28) in the Corps' uniform: its green trim lit as a Lantern's is;
+// `red` (0 to 1) turns the uniform the Red Lanterns' (her green gone to blood red, her light with it) for the chapters
+// after a red ring chooses her. Her mouth isn't measured yet (no JAW: she doesn't speak till her chapters).
+const LAIRA_GREEN = new THREE.Color(0.25, 1.0, 0.45), LAIRA_RED = new THREE.Color(1.2, 0.06, 0.03);
+// (her emblem's disc in the bind pose: its centre's height, the depth it starts at, its radius; measured on renders)
+const LAIRA_EMBLEM = [1.412, 0.0, 0.047];
+// `grey` (0 to 1): the ring taken, the uniform's light out (its green to a dead charcoal, its glow gone), for the trial's end
+// and the way home.
+export function createLaira(gltf, { red = 0, grey = 0 } = {}) {
+  const rig = createCharacter(gltf, { glow: 0.55, roughMin: 0.45, jaw: JAW.laira });
+  const lr = (rig.lr = { uRed: { value: red }, uGrey: { value: grey } });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      Object.assign(sh.uniforms, lr);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uRed, uGrey;')
+        .replace('diffuseColor.rgb *= uTint;', `
+        {
+          vec3 lc = diffuseColor.rgb;
+          float lLum = dot(lc, vec3(0.299, 0.587, 0.114));
+          float lGreen = smoothstep(0.05, 0.2, (lc.g - max(lc.r, lc.b)) / max(lc.g, 0.01));
+          // (the Red Lanterns': the Corps' green to blood red, keeping its shading; its darks nearer black)
+          vec3 red = vec3(lLum * 2.2, lLum * 0.14, lLum * 0.09);
+          vec3 dead = vec3(lLum * 0.55 + 0.02);
+          diffuseColor.rgb = mix(mix(lc, red, lGreen * uRed), dead, lGreen * uGrey * (1.0 - uRed));
+        }
+        diffuseColor.rgb *= uTint;`);
+    };
+    mat.customProgramCacheKey = () => 'gl-laira';
+  }
+  // (and in red, the Red Lanterns' symbol over the Corps' on her chest)
+  paintEmblem(rig, { centre: [0, LAIRA_EMBLEM[0]], depth: LAIRA_EMBLEM[1], radius: LAIRA_EMBLEM[2], k: red });
+  rig.setRed = (k) => { lr.uRed.value = k; rig.u.uGlowCol.value.lerpColors(LAIRA_GREEN, LAIRA_RED, k); rig.emb.uEmbK.value = k; rig.u.uGlow.value = 0.55 * Math.max(k, 1 - lr.uGrey.value); };
+  rig.setGrey = (k) => { lr.uGrey.value = k; rig.setRed(lr.uRed.value); };
+  rig.setRed(red);
+  return rig;
+}
+
+// Scar (Part Nine, `vega`): the Guardian the Anti-Monitor wounded, who'll speak for the Guardians against Larfleeze; a woman,
+// so from Sayd's scan (the user's, the one Guardian woman we have), in the Hall's red where Sayd's robe is pale (below her
+// chin: her eyes stay white), and the scar down the left of her face, from the brow across the eye to the jaw. `rig.sc`
+// holds the scar's place in the bind pose (`uScarA`, `uScarB`, x y z) and its width.
+export function createScar(gltf) {
+  const rig = createCharacter(gltf, { glow: 0, roughMin: 0.45, jaw: JAW.sayd });
+  const sc = (rig.sc = { uScarA: { value: new THREE.Vector3(0.028, 1.17, 0.05) }, uScarB: { value: new THREE.Vector3(0.05, 1.035, 0.05) }, uScarW: { value: 0.005 }, uRobeTop: { value: 0.985 } });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      Object.assign(sh.uniforms, sc);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uScarA, uScarB;\nuniform float uScarW, uRobeTop;\nvarying float vScarHand;')
+        .replace('diffuseColor.rgb *= uTint;', `
+        {
+          vec3 sc = diffuseColor.rgb;
+          float sLum = dot(sc, vec3(0.299, 0.587, 0.114)), sMax = max(sc.r, max(sc.g, sc.b));
+          float sSat = sMax > 0.001 ? (sMax - min(sc.r, min(sc.g, sc.b))) / sMax : 0.0;
+          // (the robe: its pale cloth to the Hall's red, shading kept, below the chin)
+          float robe = (1.0 - smoothstep(0.24, 0.4, sSat)) * smoothstep(0.03, 0.1, sLum) * (1.0 - smoothstep(uRobeTop - 0.02, uRobeTop, vDPos.y)) * (1.0 - smoothstep(0.2, 0.6, vScarHand));
+          diffuseColor.rgb = mix(sc, vec3(0.4, 0.035, 0.028) * (0.25 + sLum * 0.95), robe);
+          // (the scar: a ragged line on the face's front, dark and raw at its middle, a pale raised edge)
+          vec2 sab = uScarB.xy - uScarA.xy, sap = vDPos.xy - uScarA.xy;
+          float sh = clamp(dot(sap, sab) / dot(sab, sab), 0.0, 1.0);
+          float sd = length(sap - sab * sh) + 0.0009 * sin(sh * 23.0) + 0.0005 * sin(sh * 61.0 + 1.7);
+          float sIn = smoothstep(uScarA.z - 0.012, uScarA.z, vDPos.z) * step(0.0, vDPos.x) * smoothstep(0.0, 0.08, sh) * smoothstep(1.0, 0.9, sh);
+          float sw = uScarW * (0.7 + 0.5 * sin(sh * 3.14159));
+          float core = (1.0 - smoothstep(sw * 0.45, sw, sd)) * sIn, rim = (1.0 - smoothstep(sw, sw * 1.9, sd)) * sIn - core;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.38, 0.42), core * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.18 + vec3(0.03, 0.02, 0.025), max(rim, 0.0) * 0.6);
+        }
+        diffuseColor.rgb *= uTint;`);
+    };
+    // (the hands' weights to the fragment: bones 7 and 10 are the hands in our rig, as the Guardians' sleeves use them)
+    const fb = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      fb(sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vScarHand;').replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        vScarHand = dot(skinWeight, vec4(equal(skinIndex, vec4(7.0)))) + dot(skinWeight, vec4(equal(skinIndex, vec4(10.0))));`);
+    };
+    mat.customProgramCacheKey = () => 'gl-scar';
+  }
+  return rig;
+}
+
+// The Red Lantern Corps' symbol (the comics', traced from Hal's chest in a Red Lantern panel, 2026-11-29: the user's "should
+// match the actual red lantern symbol", not the Green Lantern's in red): a ring; inside it two bars from its foot to its
+// crown, each stepped out halfway up (the lantern's frame broken), and a smaller ring low between them. Unit coordinates,
+// y up, drawn at (cx, cy) with radius R.
+const RL_BAR = [[-0.72, 0.68], [-0.56, 0.8], [-0.5, 0.1], [-0.33, -0.1], [-0.15, -0.95], [-0.34, -0.92], [-0.46, -0.24], [-0.68, -0.02]];
+export function drawRedLanternSymbol(g, cx, cy, R, colour) {
+  const P = (x, y) => [cx + x * R, cy - y * R];
+  g.save();
+  g.fillStyle = g.strokeStyle = colour;
+  g.lineWidth = R * 0.08;
+  g.beginPath(); g.arc(cx, cy, R * 0.96, 0, Math.PI * 2); g.stroke();
+  const [ix, iy] = P(0, -0.29);
+  g.lineWidth = R * 0.13;
+  g.beginPath(); g.arc(ix, iy, R * 0.31, 0, Math.PI * 2); g.stroke();
+  for (const s of [1, -1]) {
+    g.beginPath();
+    RL_BAR.forEach(([x, y], i) => { const [px, py] = P(s * x, y); if (i) g.lineTo(px, py); else g.moveTo(px, py); });
+    g.closePath(); g.fill();
+  }
+  g.restore();
+}
+// The Sinestro Corps' symbol (the comics', from the Corps' chests in Sinestro Corps Secret Files #1 and Green Lantern
+// #10, 2026-11-29): drawn in black on a pale disc. A black ring round it; a black disc in its middle; and between them
+// four black pieces, a short block above, a wedge below pointing in at the disc, a crescent either side, the pale between
+// them all. Drawn here as its pale parts (`colour`) on whatever's under them: the black is what's left.
+export function drawSinestroSymbol(g, cx, cy, R, colour) {
+  const deg = Math.PI / 180, r1 = 0.55 * R, r2 = 0.76 * R;
+  // (angles from the top, clockwise, as the canvas draws: 0 up)
+  const at = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+  const ink = g.fillStyle;
+  const sector = (a0, a1) => {
+    g.beginPath();
+    for (let i = 0; i <= 24; i++) { const [x, y] = at(a0 + ((a1 - a0) * i) / 24, r2); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+    for (let i = 24; i >= 0; i--) { const [x, y] = at(a0 + ((a1 - a0) * i) / 24, r1); g.lineTo(x, y); }
+    g.closePath(); g.fill();
+  };
+  g.save();
+  g.fillStyle = colour;
+  g.beginPath(); g.arc(cx, cy, R * 0.85, 0, Math.PI * 2); g.fill();
+  g.fillStyle = ink;
+  g.beginPath(); g.arc(cx, cy, R * 0.46, 0, Math.PI * 2); g.fill();
+  sector(-12 * deg, 12 * deg); // the block above
+  sector(22 * deg, 150 * deg); // the crescents
+  sector(-150 * deg, -22 * deg);
+  // the wedge below: its point at the disc, its foot on the pale ring
+  g.beginPath();
+  g.moveTo(...at(Math.PI, r1 - 0.04 * R));
+  for (let i = 0; i <= 12; i++) g.lineTo(...at(Math.PI - 20 * deg + (40 * deg * i) / 12, r2));
+  g.closePath(); g.fill();
+  g.restore();
+}
+// The Blue Lantern Corps' symbol (the comics', from Brother Warth's chest in Green Lantern vol. 4 #36, 2026-11-29): drawn
+// white on a black disc, a white rim round it. Inside, a white ring round a black centre; a white bracket either side of
+// it; above it and below, a white bar on a stem out of the ring, the lantern's handle and its base. Drawn here as its
+// white parts (`colour`) on whatever's under them.
+export function drawBlueLanternSymbol(g, cx, cy, R, colour) {
+  const deg = Math.PI / 180, at = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+  const band = (r0, r1, a0, a1) => {
+    g.beginPath();
+    for (let i = 0; i <= 24; i++) { const [x, y] = at(a0 + ((a1 - a0) * i) / 24, r1); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+    for (let i = 24; i >= 0; i--) { const [x, y] = at(a0 + ((a1 - a0) * i) / 24, r0); g.lineTo(x, y); }
+    g.closePath(); g.fill();
+  };
+  g.save();
+  g.fillStyle = g.strokeStyle = colour;
+  g.lineWidth = R * 0.08;
+  g.beginPath(); g.arc(cx, cy, R * 0.95, 0, Math.PI * 2); g.stroke(); // (the rim)
+  band(0.3 * R, 0.45 * R, 0, Math.PI * 2); // the ring round the centre
+  band(0.56 * R, 0.72 * R, 38 * deg, 142 * deg); // the brackets
+  band(0.56 * R, 0.72 * R, -142 * deg, -38 * deg);
+  for (const a of [0, Math.PI]) {
+    band(0.64 * R, 0.8 * R, a - 26 * deg, a + 26 * deg); // the bars
+    band(0.44 * R, 0.65 * R, a - 7 * deg, a + 7 * deg); // their stems
+  }
+  g.restore();
+}
+// The Orange Lantern Corps' symbol (Larfleeze's, from his shoulder on the comics' covers and the Corps' chests, 2026-11-29): a
+// pale disc drawn over in dark lines. A rim; a ring round the middle; spokes from it out to the rim; and at the top a V, two
+// lines from the rim meeting on the ring. Drawn as the pale disc (`colour`) and then its lines in `dark` (what's under it).
+export function drawOrangeLanternSymbol(g, cx, cy, R, colour, dark = '#000') {
+  const deg = Math.PI / 180, at = (a, r) => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+  g.save();
+  g.fillStyle = colour;
+  g.beginPath(); g.arc(cx, cy, R * 0.95, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = dark;
+  g.lineCap = 'round';
+  g.lineWidth = R * 0.09;
+  g.beginPath(); g.arc(cx, cy, R * 0.9, 0, Math.PI * 2); g.stroke(); // (the rim)
+  g.lineWidth = R * 0.085;
+  g.beginPath(); g.arc(cx, cy, R * 0.3, 0, Math.PI * 2); g.stroke(); // (the ring in the middle)
+  g.lineWidth = R * 0.075;
+  for (const a of [78, 146, 214, 282]) { const [x0, y0] = at(a * deg, R * 0.34), [x1, y1] = at(a * deg, R * 0.88); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+  // the V: two lines down from the rim, meeting on the ring's top
+  const [vx, vy] = at(0, R * 0.3), [ax, ay] = at(-30 * deg, R * 0.88), [bx, by] = at(30 * deg, R * 0.88);
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(vx, vy); g.lineTo(bx, by); g.stroke();
+  g.restore();
+}
+// as a ring's face (its colour and its light) and as a mask (the symbol white on black, for painting it on a chest):
+// the Red Lanterns' (`red`), the Sinestro Corps' (`fear`), the Blue Lanterns' (`blue`) or the Orange Lanterns' (`orange`)
+const symbolCache = {};
+export function redSymbolTexture(kind = 'face', size = 256) { return symbolTexture('red', kind, size); }
+export function symbolTexture(corps = 'red', kind = 'face', size = 256) {
+  const key = `${corps}-${kind}`;
+  if (symbolCache[key]) return symbolCache[key];
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const bg = kind === 'face' ? { red: '#2a0402', fear: '#1e1402', blue: '#020a1e', orange: '#2a1000' }[corps] : '#000';
+  g.fillStyle = bg;
+  g.fillRect(0, 0, size, size);
+  ({ red: drawRedLanternSymbol, fear: drawSinestroSymbol, blue: drawBlueLanternSymbol, orange: drawOrangeLanternSymbol }[corps])(g, size / 2, size / 2, size * 0.47, kind === 'face' ? { red: '#ffd9cf', fear: '#fff2c4', blue: '#dcecff', orange: '#ffe2c0' }[corps] : '#fff', bg);
+  const t = new THREE.CanvasTexture(c);
+  if (kind === 'face') {
+    t.colorSpace = THREE.SRGBColorSpace;
+    // (on the ring's crown, upright along the finger: the cap's own mapping lays it on its side)
+    t.center.set(0.5, 0.5);
+    t.rotation = Math.PI / 2;
+  }
+  t.anisotropy = 4;
+  return (symbolCache[key] = t);
+}
+
+// A Corps' symbol painted over a scan's chest emblem (the Tripo scans all came with the Green Lantern's, Atrocitus's too).
+// In the bind pose a disc on the front of the chest (`centre` its x and y, `depth` the z it starts at, `radius`): the scan's
+// emblem inside it painted out to the disc's dark, its relief lit as the flat of the chest (the chest's facing, carried
+// from the vertex shader by each vertex's own skinning), and the symbol (`map`, white on black) in `light`, glowing `glow`.
+// `rig.emb.uEmbK` fades it (Laira's, with her red).
+export function paintEmblem(rig, { centre = [0, 1.43], depth = 0.06, radius = 0.098, map = redSymbolTexture('mask'), light = [0.9, 0.78, 0.74], dark = [0.035, 0.006, 0.005], glow = [1.5, 0.1, 0.04], k = 1 } = {}) {
+  const eu = (rig.emb = {
+    uEmbC: { value: new THREE.Vector3(centre[0], centre[1], depth) }, uEmbR: { value: radius }, uEmbMap: { value: map },
+    uEmbLight: { value: new THREE.Color(...light) }, uEmbDark: { value: new THREE.Color(...dark) }, uEmbGlow: { value: new THREE.Color(...glow) }, uEmbK: { value: k },
+    uEmbLine: { value: 99 }, // (a height in the bind pose it's painted under: a sweep's line climbing it, `yellowLantern`)
+  });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      Object.assign(sh.uniforms, eu);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vEmbN;')
+        .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+        #ifdef USE_SKINNING
+          vEmbN = normalize(normalMatrix * (skinMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+        #else
+          vEmbN = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
+        #endif`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vEmbN;\nuniform vec3 uEmbC, uEmbLight, uEmbDark, uEmbGlow;\nuniform float uEmbR, uEmbK, uEmbLine;\nuniform sampler2D uEmbMap;')
+        .replace('diffuseColor.rgb *= uTint;', `vec2 eD = (vDPos.xy - uEmbC.xy) / uEmbR;
+        float eIn = (1.0 - smoothstep(0.97, 1.05, length(eD))) * smoothstep(0.0, 0.012, vDPos.z - uEmbC.z) * uEmbK * (1.0 - smoothstep(uEmbLine - 0.04, uEmbLine, vDPos.y));
+        float eSym = texture2D(uEmbMap, eD * 0.5 + 0.5).r * eIn;
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uEmbDark, uEmbLight, eSym), eIn);
+        diffuseColor.rgb *= uTint;`)
+        .replace('#include <emissivemap_fragment>', `normal = normalize(mix(normal, normalize(vEmbN), eIn));
+        roughnessFactor = mix(roughnessFactor, 0.8, eIn); metalnessFactor = mix(metalnessFactor, 0.0, eIn);
+        #include <emissivemap_fragment>`)
+        // (and the scan's occlusion, which drew the old emblem's relief in the room's light, taken back off inside the disc)
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        #ifdef USE_AOMAP
+          float eAo = max((texture2D(aoMap, vAoMapUv).r - 1.0) * aoMapIntensity + 1.0, 0.05);
+          reflectedLight.indirectDiffuse /= mix(1.0, eAo, eIn);
+          reflectedLight.indirectSpecular /= mix(1.0, max(computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), eAo, material.roughness), 0.05), eIn);
+        #endif
+        reflectedLight.indirectSpecular *= 1.0 - 0.6 * eIn * (1.0 - eSym); // (the disc a matte black: the room's light off it, not a grey sheen)`)
+        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', 'totalEmissiveRadiance *= 1.0 - eIn;\n        totalEmissiveRadiance += uEmbGlow * eSym;\n        totalEmissiveRadiance += uEdgeColor * dEdge;');
+    };
+    mat.customProgramCacheKey = () => `${key?.() ?? ''}-emb`;
+  }
   return rig;
 }
 
@@ -968,5 +1451,64 @@ export function createLantern() {
   light.position.y = 0.22;
   group.add(light);
   group.userData = { glass, light };
+  return group;
+}
+
+// The Orange Lantern's power battery, Larfleeze's (Part Nine's Okaara): ours, after the comics' ornate one he carries in
+// his arms. A globe of orange light caged by eight ribs that come up out of a clawed foot and close into a crown of
+// spikes over it, a carrying ring on top, his Corps' symbol on a boss on its front (+Z). 0.92 m tall; `userData`: the
+// glass and light (`glow(k)` sets both), the foot's centre at the origin.
+export function createOrangeBattery() {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const group = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x8a4810, metalness: 0.85, roughness: 0.34, emissive: 0x3a1402, emissiveIntensity: 0.7 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a1406, metalness: 0.8, roughness: 0.45 });
+  const lathe = (pts, mat, seg = 48) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), mat); m.castShadow = true; group.add(m); return m; };
+  // the foot: a stepped round base, and the claws gripping out from under it
+  lathe([[0, 0], [0.2, 0], [0.22, 0.025], [0.19, 0.05], [0.15, 0.06], [0.13, 0.1], [0.11, 0.13], [0.12, 0.16], [0.16, 0.18], [0.17, 0.2], [0, 0.2]], metal);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, claw = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.16, 8).rotateZ(-Math.PI / 2 - 0.5), dark);
+    claw.position.set(Math.cos(a) * 0.2, 0.03, Math.sin(a) * 0.2);
+    claw.rotation.y = -a;
+    group.add(claw);
+  }
+  // the globe of light, and its glow
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(0.2, 40, 24), new THREE.MeshStandardMaterial({ color: 0xffb060, emissive: 0xff7a10, emissiveIntensity: 1.25, transparent: true, opacity: 0.88, roughness: 0.15 }));
+  glass.position.y = 0.42;
+  group.add(glass);
+  // the ribs: up from the foot, out round the globe, in over it to the crown
+  const rib = new THREE.CatmullRomCurve3([V(0.16, 0.19, 0), V(0.23, 0.3, 0), V(0.245, 0.42, 0), V(0.22, 0.55, 0), V(0.12, 0.65, 0), V(0.05, 0.69, 0)]);
+  const ribGeo = new THREE.TubeGeometry(rib, 24, 0.014, 8);
+  for (let i = 0; i < 8; i++) {
+    const m = new THREE.Mesh(ribGeo, metal);
+    m.rotation.y = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    m.castShadow = true;
+    group.add(m);
+  }
+  // a band round its middle, and the crown: a collar with eight spikes up and out, a lid, the ring
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.012, 8, 64).rotateX(Math.PI / 2), metal);
+  band.position.y = 0.42;
+  group.add(band);
+  lathe([[0.04, 0.66], [0.11, 0.68], [0.12, 0.71], [0.08, 0.74], [0.05, 0.8], [0.02, 0.83], [0, 0.83]], metal);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, s = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.13, 6), dark);
+    s.position.set(Math.cos(a) * 0.1, 0.75, Math.sin(a) * 0.1);
+    s.rotation.set(0, 0, 0);
+    s.lookAt(s.position.clone().add(V(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5)));
+    s.rotateX(Math.PI / 2);
+    group.add(s);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.011, 10, 40), metal);
+  ring.position.y = 0.89;
+  group.add(ring);
+  // the boss on its front, the symbol in it
+  const face = symbolTexture('orange', 'face');
+  const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.03, 40).rotateX(Math.PI / 2), [metal, new THREE.MeshStandardMaterial({ color: 0xffffff, map: face, emissive: 0xffa040, emissiveMap: face, emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.4 }), metal]);
+  boss.position.set(0, 0.42, 0.235);
+  group.add(boss);
+  const light = new THREE.PointLight(0xff8a30, 2.2, 9, 2);
+  light.position.y = 0.42;
+  group.add(light);
+  group.userData = { glass, light, glow: (k) => { glass.material.emissiveIntensity = 1.25 * k; light.intensity = 2.2 * k; } };
   return group;
 }

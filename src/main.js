@@ -11,7 +11,7 @@ import { PerfHud } from './ui/PerfHud.js';
 import { assetUrl, trackAssets } from './engine/Assets.js';
 import { loadCharacters, CORE_SCAN_COUNT, PART_SCANS } from './characters/Characters.js';
 import { Story, chapterMenu } from './story/Story.js';
-import { Save, CorpsSave, CoastSave, PrisonerSave, ProbationSave, ExileSave, SapphireSave, RoamSave, PARTS, partOf, takeResume, latestCheckpoint, freeRoamOpen, moveFreeRoam } from './engine/Save.js';
+import { Save, CorpsSave, CoastSave, PrisonerSave, ProbationSave, ExileSave, SapphireSave, FearSave, RageSave, RoamSave, PARTS, partOf, takeResume, latestCheckpoint, freeRoamOpen, moveFreeRoam } from './engine/Save.js';
 
 const POSTERS = ['airforce', 'jets', 'testpilot', 'flightseat', 'sidewall', 'squadron', 'whitejet'];
 // the loading screen's stages after the title, [key, what it says, its share of the bar] (the shares
@@ -33,6 +33,30 @@ LOAD_PLANS.queen = LOAD_PLANS.zamaron;
 LOAD_PLANS.return = LOAD_PLANS.wheel = LOAD_PLANS.pier;
 LOAD_PLANS.hangar = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['scene', 'Building the valley', 4], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.hand = [['code', 'Loading chapter files', 1], ['props', 'Loading the room', 2], ['scene', 'Building the room', 1], ['shaders', 'Getting the light right', 1]];
+// Part Eight: the field on the Monday, and the hunt from it into town
+LOAD_PLANS.monday = LOAD_PLANS.hunted = LOAD_PLANS.world;
+LOAD_PLANS.amon = [['code', 'Loading chapter files', 1], ['shaders', 'Getting the light right', 2]]; // (the lake: built in a moment)
+LOAD_PLANS.rings = [['code', 'Loading chapter files', 1], ['oa', 'Building Oa and the Hall', 2], ['shaders', 'Getting the light right', 3]]; // (the lake, and Oa with the Corps in it)
+LOAD_PLANS.capture = [['code', 'Loading chapter files', 1], ['props', 'Loading Qward', 1], ['qward', 'Building the forge', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.siege = [['code', 'Loading chapter files', 1], ['parallax', 'Loading what sleeps in the battery', 2], ['oa', 'Building the battery’s crown', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.parallax = [['code', 'Loading chapter files', 1], ['props', 'Loading the memory', 1], ['dream', 'Building the airfield', 1], ['oa', 'Building Oa’s crown', 2], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.invasion = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['city', 'Building the city', 4], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.rematch = LOAD_PLANS.invasion;
+LOAD_PLANS.laws = [['code', 'Loading chapter files', 1], ['oa', 'Building Oa and the Sciencells', 3], ['shaders', 'Getting the light right', 3]];
+// Part Nine: the cold open in Coast City (the cat), the way to Korugar
+LOAD_PLANS.stray = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['city', 'Building the city', 4], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.remnants = [['code', 'Loading chapter files', 1], ['props', 'Loading Varva', 1], ['scene', 'Building the steppe', 2], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.verdict = [['code', 'Loading chapter files', 1], ['oa', 'Building Oa and the Hall', 3], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.redring = [['code', 'Loading chapter files', 1], ['props', 'Loading Ysmault', 1], ['scene', 'Building the lake of blood', 2], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.vega = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['oa', 'Building Oa and the Hall', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.okaara = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['okaara', 'Building Okaara', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.avarice = LOAD_PLANS.okaara;
+LOAD_PLANS.ryut = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['ryut', 'Building Ryut', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.interlude = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['scene', 'Building the valley', 4], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.hope = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym', 1], ['scene', 'Building Odym', 2], ['oa', 'Building Oa and the Hall', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.bloodlake = [['code', 'Loading chapter files', 1], ['props', 'Loading Ysmault', 1], ['scene', 'Building the lake of blood', 2], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.odym = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym', 1], ['scene', 'Building the plateau', 2], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.convoy = [['code', 'Loading chapter files', 1], ['props', 'Loading the lane', 1], ['scene', 'Building the convoy', 2], ['shaders', 'Getting the light right', 2]];
 // each part's code, loaded when it's chosen (Part Six's brings the whole valley and its town with it)
 const PART_CODE = {
   corps: () => import('./story/Corps.js').then((m) => m.Corps),
@@ -41,6 +65,8 @@ const PART_CODE = {
   probation: () => import('./story/Probation.js').then((m) => m.Probation),
   exile: () => import('./story/Roam.js').then((m) => m.Roam),
   sapphire: () => import('./story/Sapphire.js').then((m) => m.Sapphire),
+  fear: () => import('./story/Fear.js').then((m) => m.Fear),
+  rage: () => import('./story/Rage.js').then((m) => m.Rage),
   roam: () => import('./story/Roam.js').then((m) => m.FreeRoam), // (free roam: its own, every part's after Six)
 };
 
@@ -135,7 +161,7 @@ export async function boot() {
 
 // Title card: Begin, or Continue (the checkpoint played last, in whichever part) / Parts / Chapters
 // / New game once there's a save; Part Two once Part One is finished, Part Three once Part Two is, and
-// so on to Part Seven. A restart from the pause menu reloads the page and lands here with the
+// so on to Part Nine. A restart from the pause menu reloads the page and lands here with the
 // checkpoint to resume. Resolves with { part, id }.
 async function titleFlow(ui) {
   const resume = takeResume();
@@ -147,7 +173,7 @@ async function titleFlow(ui) {
     return r;
   }
   for (;;) {
-    const save = Save.load(), corps = CorpsSave.load(), coast = CoastSave.load(), prisoner = PrisonerSave.load(), probation = ProbationSave.load(), exile = ExileSave.load(), sapphire = SapphireSave.load();
+    const save = Save.load(), corps = CorpsSave.load(), coast = CoastSave.load(), prisoner = PrisonerSave.load(), probation = ProbationSave.load(), exile = ExileSave.load(), sapphire = SapphireSave.load(), fear = FearSave.load(), rage = RageSave.load();
     // Part One's end card went on to Part Two before `free` was saved, so those saves still read
     // "The ring's power" (the user, 2026-11-18: "stuck at the ring's power chapter"). Part One is done.
     if (save.checkpoint === 'powers' && corps.reached.length && !save.reached.includes('free')) Save.update((d) => { d.checkpoint = 'free'; d.reached.push('free'); });
@@ -159,6 +185,8 @@ async function titleFlow(ui) {
       ...(prisoner.reached.includes('trial') || probation.reached.length ? [ProbationSave] : []),
       ...(probation.reached.includes('report') || exile.reached.length ? [ExileSave] : []),
       ...(exile.reached.includes('yellow') || sapphire.reached.length ? [SapphireSave] : []),
+      ...(sapphire.reached.includes('hand') || fear.reached.length ? [FearSave] : []),
+      ...(fear.reached.includes('laws') || rage.reached.length ? [RageSave] : []),
     ];
     const short = (p) => p.label.split(' · ')[0], last = short(parts.at(-1)).replace('Part ', '');
     const latest = latestCheckpoint();

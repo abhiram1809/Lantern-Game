@@ -15,7 +15,16 @@ export const CONSTRUCTS = [
   { id: 'wall', name: 'Wall', kind: 'defense', cost: 10, range: [2.5, 20], life: 20, desc: 'A barrier raised where you aim. Holds for 20 s.' },
   { id: 'shield', name: 'Shield', kind: 'defense', cost: 2, drain: 3, desc: 'Held in front of you while the button is down.' },
 ];
-export const constructInfo = (id) => CONSTRUCTS.find((c) => c.id === id);
+// The ring's second tier, on 3 (the user, 2026-11-27), each opened at its `level` (story/Life.js). The Energy Blast:
+// the ring's light poured out raw, a beam held on the button: it hits hard (`damage` a tick, `rate` ticks a second, at
+// the first thing in its way) and it burns out fast, the charge (`drain` %/s while it pours, `cost` to light it) and
+// the ring (`burn` s of it held and the ring has to cool, `cool` s from burned out to lit again). Costs fall with the
+// level like every construct's.
+export const TIER2 = [
+  { id: 'blast', name: 'Energy Blast', kind: 'attack', tier: 2, level: 10, cost: 5, drain: 15, damage: 16, rate: 10, burn: 2.3, cool: 1.6, range: [2, 55],
+    desc: 'The ring’s light poured out raw: a beam held on the button that tears through whatever it meets. Hits hard, drinks the charge and burns the ring out in a couple of seconds; let it cool. Reaches 55 m.' },
+];
+export const constructInfo = (id) => CONSTRUCTS.find((c) => c.id === id) ?? TIER2.find((c) => c.id === id);
 export const KINDS = { attack: 'Attack', defense: 'Defense', utility: 'Utility' };
 
 const NOISE = /* glsl */ `
@@ -118,6 +127,13 @@ export const FEAR = { color: new THREE.Color(0.75, 0.46, 0.02), rim: new THREE.C
 export function fearLight(group) {
   for (const u of [group.userData.u, group.userData.ou]) { u.uColor.value.copy(FEAR.color); u.uRim.value.copy(FEAR.rim); }
   if (group.userData.trailU) group.userData.trailU.uTrail.value.set(1.2, 0.75, 0.08);
+  return group;
+}
+// rage's light (Part Nine): the Red Lanterns' constructs, the colour of their blood
+export const RAGE = { color: new THREE.Color(0.7, 0.03, 0.015), rim: new THREE.Color(1.6, 0.14, 0.05), spark: [[5, 0.6, 0.2, 1], [1.2, 0.05, 0.02, 0]], light: 0xff2810 };
+export function rageLight(group) {
+  for (const u of [group.userData.u, group.userData.ou]) { u.uColor.value.copy(RAGE.color); u.uRim.value.copy(RAGE.rim); }
+  if (group.userData.trailU) group.userData.trailU.uTrail.value.set(1.2, 0.08, 0.03);
   return group;
 }
 const GHOST = new THREE.Color(0.4, 1.3, 0.95), BAD = new THREE.Color(1.5, 0.3, 0.16);
@@ -466,7 +482,72 @@ export function createBeam(radius = 0.035) {
   };
   return mesh;
 }
-const _Y = new THREE.Vector3(0, 1, 0);
+const _Y = new THREE.Vector3(0, 1, 0), _X = new THREE.Vector3(1, 0, 0);
+
+// The Energy Blast's beam (TIER2): a ribbon from the ring to where it lands, turned about its own line to face the
+// camera (a cylinder lit by its angle to the eye fades seen from behind Hal, where the player sees it from), a hot
+// core in a wider glow with the light running down it; `uHeat` thins it and makes it stutter as the ring burns out.
+// `span(a, b, camera)` lays it out each frame; `uWidth` its half-width at full.
+const BLAST_SEG = 32;
+export function createBlastBeam() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((BLAST_SEG + 1) * 2 * 3), 3));
+  const uv = new Float32Array((BLAST_SEG + 1) * 2 * 2), idx = [];
+  for (let i = 0; i <= BLAST_SEG; i++) {
+    uv.set([i / BLAST_SEG, 0, i / BLAST_SEG, 1], i * 4);
+    if (i < BLAST_SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const u = { uTime: { value: 0 }, uOpacity: { value: 0 }, uHeat: { value: 0 }, uLen: { value: 1 } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uOpacity, uHeat, uLen;
+      varying vec2 vUv;
+      float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+      float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+      void main() {
+        float along = vUv.x * uLen, x = vUv.y * 2.0 - 1.0;
+        // the light running out along it, and the edge wavering
+        float flow = n1(along * 1.3 - uTime * 26.0) * 0.6 + n1(along * 3.7 - uTime * 41.0) * 0.4;
+        float edge = x + (n1(along * 2.2 + uTime * 17.0) - 0.5) * 0.18;
+        float core = exp(-edge * edge * 24.0), glow = exp(-edge * edge * 4.0);
+        // burning out: it stutters (whole stretches of it dim) and the core thins
+        float stut = 1.0 - uHeat * uHeat * 0.75 * step(0.55, n1(along * 0.6 - uTime * 30.0));
+        // soft at the ring and where it lands
+        float ends = smoothstep(0.0, 0.35, along) * (1.0 - smoothstep(uLen - 0.25, uLen, along));
+        vec3 col = vec3(0.2, 0.95, 0.42) * glow * (0.5 + 0.5 * flow) + vec3(0.55, 1.15, 0.72) * core * (0.75 + 0.25 * flow) * (1.0 - 0.5 * uHeat);
+        gl_FragColor = vec4(col * ends * stut * uOpacity, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 23;
+  mesh.frustumCulled = false;
+  mesh.userData.u = u;
+  mesh.userData.uWidth = 0.26;
+  const _d = new THREE.Vector3(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _t = new THREE.Vector3();
+  mesh.userData.span = (a, b, camera, width = mesh.userData.uWidth) => {
+    const pos = geo.attributes.position, len = Math.max(1e-3, _d.subVectors(b, a).length());
+    _d.divideScalar(len);
+    u.uLen.value = len;
+    for (let i = 0; i <= BLAST_SEG; i++) {
+      const k = i / BLAST_SEG;
+      _p.copy(a).addScaledVector(_d, len * k);
+      // across: square to the line and to the eye (the eye's side of each point, so it never shows edge-on); seen end
+      // on, along the camera's own line (the player's view down it), any square to the line will do
+      _s.crossVectors(_d, _t.subVectors(camera.position, _p));
+      if (_s.lengthSq() < 1e-6 * Math.max(1e-6, _t.lengthSq())) _s.crossVectors(_d, Math.abs(_d.y) < 0.9 ? _Y : _X);
+      _s.normalize();
+      const w = width * (0.55 + 0.45 * Math.min(1, k * 6)); // (narrower where it leaves the ring)
+      pos.setXYZ(i * 2, _p.x - _s.x * w, _p.y - _s.y * w, _p.z - _s.z * w);
+      pos.setXYZ(i * 2 + 1, _p.x + _s.x * w, _p.y + _s.y * w, _p.z + _s.z * w);
+    }
+    pos.needsUpdate = true;
+  };
+  return mesh;
+}
 
 // Random points on a geometry's surface (for formation sparks), in its local space.
 export function surfaceSamples(geometry, n = 200) {

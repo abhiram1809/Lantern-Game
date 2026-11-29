@@ -41,6 +41,9 @@ export const PREP = [
   { name: 'port', src: sf('34d0475889c945708f070959cbf0df58') },
   { name: 'tumbler', src: sf('0ce3b89790954c499f9dc67f3e3a621f') },
   { name: 'groceries', src: ph('long_life_food') },
+  // (Part Nine's cold open: the bag the cat's thrown off the bridge in, and the tin of fish he's lured with)
+  { name: 'trashbag', src: ph('trashbag') },
+  { name: 'tuna', src: ph('russian_food_cans_01'), keep: /can_fish/ },
   { name: 'cigarettes', src: ph('cigarette_pack') },
   { name: 'croissant', src: ph('croissant') },
   { name: 'buns', src: ph('hamburger_buns') },
@@ -58,6 +61,19 @@ export const PREP = [
   { name: 'lemon', src: ph('lemon') },
   { name: 'onion', src: ph('yellow_onion') },
   { name: 'medtape', src: ph('medical_tape') },
+  // (Part Nine's Odym: its grove, its undergrowth, its rocks and the spires its plateau stands on)
+  { name: 'quiver_tree', src: ph('quiver_tree_01') },
+  { name: 'quiver_tree_b', src: ph('quiver_tree_02') },
+  { name: 'fern', src: ph('fern_02') },
+  { name: 'shrub', src: ph('shrub_02') },
+  { name: 'calathea', src: ph('calathea_orbifolia_01') },
+  { name: 'moss_rocks', src: ph('rock_moss_set_01') },
+  { name: 'boulder', src: ph('boulder_01') },
+  { name: 'mountainside', src: ph('mountainside') },
+  // (Part Nine's lake of blood on Ysmault: its dead trees, a fallen trunk, dry branches)
+  { name: 'dead_trunk', src: ph('dead_quiver_trunk') },
+  { name: 'fallen_trunk', src: ph('dead_tree_trunk_02') },
+  { name: 'dry_branches', src: ph('dry_branches_medium_01') },
 ];
 
 const mat4 = (n) => new THREE.Matrix4().fromArray(n.getWorldMatrix());

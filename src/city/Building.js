@@ -308,7 +308,7 @@ export function label(ctx, F, a0, a1, y0, h, sg, out = 0) {
   const px = Math.min(160, (ctx.signs.size - 4) / (a1 - a0)); // texels per metre (fewer for a sign wider than a page: the hospital's on its roof)
   // (a sign drawn once is used wherever it comes up again: Signs.js SignPages; `ctx.signUses`, the block's, counts it)
   const ck = [sg.text, sg.sub, sg.style, sg.font, sg.weight, sg.bg, sg.fg, sg.accent, sg.vertical, Math.round((a1 - a0) * 20), Math.round(h * 20)].join('|');
-  const r = ctx.signs.sign(ck, (a1 - a0) * px, h * px, lit, (g, w, hh) => drawSign(g, w, hh, sg), ctx.signUses), key = r.key;
+  const r = ctx.signs.sign(ck, (a1 - a0) * px, h * px, lit, (g, w, hh) => drawSign(g, w, hh, sg), ctx.signUses, sg), key = r.key; // (painted by a worker: `sg` is drawSign's)
   const depth = sg.style === 'letters' ? 0.005 : 0.08;
   if (sg.style !== 'letters') ctx.batch.add('paint', box(a0 - 0.03, y0 - 0.03, out, a1 + 0.03, y1 + 0.03, out + depth), F, sg.edge ?? 0x2a2420);
   const face = new THREE.PlaneGeometry(a1 - a0, h);

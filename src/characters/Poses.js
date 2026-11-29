@@ -113,6 +113,22 @@ export function flight(state) {
   };
 }
 
+// A Red Lantern's flight (Part Nine): its hunch while it hangs there, flat out as it goes (`state.k`), panting
+export function rageFlight(state) {
+  return (out, t) => {
+    const k = state.k ?? 0, still = 1 - k;
+    blendInto(out, POSES.rageHover, POSES.flyFast, k);
+    const pant = Math.sin(t * 6.2);
+    out.cx += 0.035 * pant * still;
+    out.nx -= 0.02 * pant * still;
+    out.eL += 0.08 * Math.sin(t * 2.3) * still;
+    out.eR += 0.08 * Math.sin(t * 2.1 + 1.1) * still;
+    out.kL += 0.06 * Math.sin(t * 1.7) * still;
+    out.lRx += 0.04 * Math.sin(t * 7.3) * k;
+    return breathe(out, t, 1 - 0.6 * k);
+  };
+}
+
 // Coming down out of the air: in the suit the ring lets him down upright, legs together and hanging,
 // arms a little out, and brings the legs under him as the ground comes up (`state.brace` 0..1); out
 // of it (or falling hard) the arms go up and out and the legs fold (`state.flail` 0..1). On the way
@@ -260,6 +276,13 @@ export const POSES = {
     sx: -0.04, cx: -0.07, nx: -0.03, kx: -0.06,
     aL: [0.42, -0.88, 0.1], eL: 0.42, aR: [-0.42, -0.88, 0.1], eR: 0.42,
     lLx: -0.12, kL: 0.32, lRx: 0.1, kR: 0.52, lLz: 0.04, lRz: -0.04, fL: 0.55, fR: 0.5,
+  }),
+  // A Red Lantern hanging in the air (Part Nine): hunched over its rage, head pushed forward, arms out in front and
+  // bent with the hands turned down like claws, knees drawn up under it
+  rageHover: makePose({
+    sx: 0.2, cx: 0.2, nx: -0.34, kx: -0.12,
+    aL: [0.34, -0.5, 0.8], eL: 1.05, wL: 0.45, aR: [-0.3, -0.56, 0.78], eR: 0.95, wR: 0.4,
+    lLx: -0.52, kL: 0.95, lRx: -0.3, kR: 1.1, lLz: 0.06, lRz: -0.06, fL: 0.45, fR: 0.5,
   }),
   // Flying flat out: ring fist leading (along the body, overhead), free arm back along the side,
   // head lifted to look ahead, legs trailing with one knee bent.

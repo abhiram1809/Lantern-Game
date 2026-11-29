@@ -571,7 +571,8 @@ export class Corps extends Story {
     if (this.guardians) return this.guardians;
     const { oa } = this, halHead = this.headOf(this.player.rig);
     this.guardians = HALL_PILLARS.map((p, i) => {
-      const g = createGuardian(this.assets.characters.abin, this.mocap, { seed: i === 3 ? 0 : i + 1, hairCount: i === 3 ? 2200 : 1500 });
+      // (the fifth is Ganthet: his own head and hair)
+      const g = createGuardian(this.assets.characters.abin, this.mocap, { seed: i === 3 ? 0 : i + 1, hairCount: i === 3 ? 2200 : i === 4 ? 5000 : 1500, ganthet: i === 4 });
       g.root.position.set(p.x, p.top, p.z);
       g.root.rotation.y = p.yaw;
       oa.scene.add(g.root);

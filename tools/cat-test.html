@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Dev-only: Dex-Starr's procedural movement on a floor (characters/Cat.js), for judging the gait and the poses in
+     close-up. window.run({ speed, turn, secs, pose }) steps him; window.shots(prefix, views) saves stills through the
+     dev server's /__shot (SHOT_DIR); window.strip(prefix, n, dt) saves a run of frames from one view. -->
+<html>
+<head><meta charset="utf-8"><title>Cat test</title>
+<style>body { margin: 0; background: #1c1c1e; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Cat, loadCat } from '/src/characters/Cat.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const W = 640, H = 400;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a2b2e);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(2, 4, 3);
+sun.castShadow = true;
+sun.shadow.camera.left = sun.shadow.camera.bottom = -2; sun.shadow.camera.right = sun.shadow.camera.top = 2;
+sun.shadow.mapSize.set(1024, 1024);
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xdde6ff, 0x554433, 0.6));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x55524c, roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+// a grid of lines on the floor, 10 cm, to read foot slide against
+const grid = new THREE.GridHelper(40, 400, 0x777777, 0x666666);
+grid.position.y = 0.001;
+scene.add(grid);
+const cat = new Cat(await loadCat());
+scene.add(cat.root);
+cat.place(new THREE.Vector3(0, 0, 0), 0);
+window.cat = cat;
+const cam = new THREE.PerspectiveCamera(35, W / H, 0.02, 100);
+renderer.setSize(W * 2, H * 2);
+// views: [yaw, pitch, distance, look height] about the cat
+const VIEWS = [[Math.PI / 2, 0.08, 1.4, 0.18], [0.7, 0.25, 1.3, 0.18], [0, 0.1, 1.2, 0.2], [Math.PI * 0.85, 0.3, 1.4, 0.18]];
+window.render = (views = VIEWS) => {
+  renderer.setScissorTest(true);
+  views.forEach(([yw, pt, d, lh], i) => {
+    const x = (i % 2) * W, y = (1 - Math.floor(i / 2)) * H;
+    renderer.setViewport(x, y, W, H); renderer.setScissor(x, y, W, H);
+    const c = cat.root.position;
+    cam.position.set(c.x + Math.sin(yw) * Math.cos(pt) * d, lh + Math.sin(pt) * d, c.z + Math.cos(yw) * Math.cos(pt) * d);
+    cam.lookAt(c.x, lh, c.z);
+    sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(2, 4, 3));
+    renderer.render(scene, cam);
+  });
+  renderer.setScissorTest(false);
+};
+window.save = (name) => fetch(`/__shot?name=${name}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+// step him: `speed` m/s straight ahead (turning at `turn` rad/s), for `secs`, with `pose` wanted
+window.run = ({ speed = 0, turn = 0, secs = 1, pose = {}, dt = 1 / 60 } = {}) => {
+  Object.assign(cat.want, { sit: 0, crouch: 0, arch: 0, fly: 0, eat: 0 }, pose);
+  for (let t = 0; t < secs; t += dt) {
+    cat.heading += turn * dt;
+    cat.vel.set(Math.sin(cat.heading) * speed, 0, Math.cos(cat.heading) * speed);
+    cat.update(dt);
+  }
+};
+window.shots = async (name, views) => { render(views); await save(name); };
+// a strip of frames from one view: n frames dt apart, each a quarter of the sheet
+window.strip = async (name, { speed = 0.6, turn = 0, n = 4, dt = 0.12, view = VIEWS[0], pose = {} } = {}) => {
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    run({ speed, turn, secs: dt, pose });
+    renderer.setScissorTest(true);
+    const x = (i % 2) * W, y = (1 - Math.floor(i / 2) % 2) * H;
+    renderer.setViewport(x, y, W, H); renderer.setScissor(x, y, W, H);
+    const [yw, pt, d, lh] = view, c = cat.root.position;
+    cam.position.set(c.x + Math.sin(yw) * Math.cos(pt) * d, lh + Math.sin(pt) * d, c.z + Math.cos(yw) * Math.cos(pt) * d);
+    cam.lookAt(c.x, lh, c.z);
+    sun.target.position.copy(c); sun.position.copy(c).add(new THREE.Vector3(2, 4, 3));
+    renderer.render(scene, cam);
+    if (i % 4 === 3) { renderer.setScissorTest(false); await save(`${name}_${Math.floor(i / 4)}`); }
+  }
+  renderer.setScissorTest(false);
+};
+// a sheet of any views: each [camera position, target, fov] in the world (2 by 2)
+window.views = async (name, list, { w = W, h = H } = {}) => {
+  renderer.setSize(w * 2, h * 2);
+  renderer.setScissorTest(true);
+  list.forEach(([pos, look, fov = 35], i) => {
+    const x = (i % 2) * w, y = (1 - Math.floor(i / 2)) * h;
+    renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h);
+    cam.aspect = w / h; cam.fov = fov; cam.updateProjectionMatrix();
+    cam.position.set(...pos); cam.lookAt(...look);
+    sun.target.position.copy(cat.root.position); sun.position.copy(cat.root.position).add(new THREE.Vector3(2, 4, 3));
+    renderer.render(scene, cam);
+  });
+  renderer.setScissorTest(false);
+  await save(name);
+  renderer.setSize(W * 2, H * 2);
+};
+window.THREE = THREE; window.scene = scene; window.grid = grid; window.sun = sun;
+// Hal beside him, for scale (his casual scan, standing)
+window.addHal = async (at = [0.7, 0, 0.1]) => {
+  const { createHal } = await import('/src/characters/Characters.js');
+  const { Animator } = await import('/src/characters/Rig.js');
+  const { still, POSES } = await import('/src/characters/Poses.js');
+  const g = await new GLTFLoader().loadAsync('/models/hal_casual.glb');
+  const rig = createHal(g); rig.root.position.set(...at); rig.root.rotation.y = -0.4; scene.add(rig.root);
+  const a = new Animator(rig); a.play(still(POSES.stand, 0), 0); for (let i = 0; i < 20; i++) a.update(1 / 30);
+  rig.root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+  window.hal = rig; return rig;
+};
+window.ready = true;
+</script>
+</body>
+</html>

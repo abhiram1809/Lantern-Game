@@ -25,4 +25,5 @@ export default defineConfig({
   plugins: [shots()],
   server: { port: 5173, strictPort: true },
   build: { chunkSizeWarningLimit: 6000 },
+  worker: { format: 'es' }, // (city/CityWorker.js imports the city's layout modules and three)
 });

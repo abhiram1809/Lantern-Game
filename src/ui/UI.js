@@ -10,7 +10,7 @@ export const toGlyphs = (s) => [...s].map((c) => {
 const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const SPEAKERS = { hal: 'Hal Jordan', abin: 'Abin Sur', light: '', dad: 'Martin Jordan', kid: 'Young Hal', thought: '', kilowog: 'Kilowog', sinestro: 'Sinestro', guardian: 'The Guardians', carol: 'Carol Ferris', sapphire: 'Star Sapphire', zamaron: 'The Zamarons', warden: 'A Star Sapphire', warden2: 'A Star Sapphire', keeper: 'A Star Sapphire', keeper2: 'A Star Sapphire', agapo: 'Aga’po', gem: '', carolThought: '', hand: 'William Hand', handDad: 'His father', vendor: 'The hot dog man', tom: 'Tom Kalmaku', landlord: 'Sal Delgado', pilot: 'Viper One-One', hammond: 'Hector Hammond', tech: 'Air Force technician', tech2: 'Air Force technician', atrocitus: 'Atrocitus', katma: 'Katma Tui', radio: 'KCST 1040', caller: 'Caller', korugar: 'Korugarian', korugarf: 'Korugarian', guard: 'A guard', crowd: 'The crowd', weaponer: 'A Weaponer of Qward', rosie: 'Rosie', cook: 'Dot', clerk: 'Ray', sami: 'Sami', townm1: 'A passer-by', townm2: 'A passer-by', townm3: 'A passer-by', townf1: 'A passer-by', townf2: 'A passer-by', townf3: 'A passer-by', citykid: 'A kid' };
+const SPEAKERS = { warth: 'Brother Warth', walker: 'Saint Walker', sayd: 'Sayd', dexter: '', thug1: 'A man', thug2: 'His friend', rring: '', bring: '', larfleeze: 'Larfleeze', scar: 'Scar', gretti: 'Gretti', olight: 'The orange light', ophidian: 'Ophidian', ash: 'Ash', saarek: 'Saarek', laira: 'Laira', hannu: 'Hannu', amon: 'Amon Sur', hal: 'Hal Jordan', abin: 'Abin Sur', light: '', dad: 'Martin Jordan', kid: 'Young Hal', thought: '', kilowog: 'Kilowog', arkillo: 'Arkillo', parallax: 'Parallax', rookie: 'A rookie', rookief: 'A rookie', sinestro: 'Sinestro', guardian: 'The Guardians', ganthet: 'Ganthet', carol: 'Carol Ferris', sapphire: 'Star Sapphire', zamaron: 'The Zamarons', warden: 'A Star Sapphire', warden2: 'A Star Sapphire', keeper: 'A Star Sapphire', keeper2: 'A Star Sapphire', agapo: 'Aga’po', gem: '', carolThought: '', hand: 'William Hand', handDad: 'His father', vendor: 'The hot dog man', tom: 'Tom Kalmaku', landlord: 'Sal Delgado', pilot: 'Viper One-One', hammond: 'Hector Hammond', tech: 'Air Force technician', tech2: 'Air Force technician', atrocitus: 'Atrocitus', katma: 'Katma Tui', radio: 'KCST 1040', caller: 'Caller', korugar: 'Korugarian', korugarf: 'Korugarian', guard: 'A guard', crowd: 'The crowd', weaponer: 'A Weaponer of Qward', rosie: 'Rosie', cook: 'Dot', clerk: 'Ray', sami: 'Sami', townm1: 'A passer-by', townm2: 'A passer-by', townm3: 'A passer-by', townf1: 'A passer-by', townf2: 'A passer-by', townf3: 'A passer-by', citykid: 'A kid' };
 const ADVANCE = ['Space', 'Enter', 'Click', 'KeyE'];
 // what the loading screen says while it waits (the controls and what there is to find)
 const LOAD_TIPS = [
@@ -273,18 +273,29 @@ export class UI {
     text.textContent = english;
   }
 
-  choice(question, options) {
+  // A story's choice, big in the middle of the screen: a click on an option, or its key (the first letter, or with
+  // `numbers` 1, 2...). `kicker` a small line over the question; `scrim` darkens the scene behind it (over a lit
+  // set); `delay` s before it takes an answer (a key or a click left over from skipping the line before it picked
+  // for the player: the Hall's, played with Enter).
+  choice(question, options, { numbers = false, kicker = '', scrim = false, delay = 0 } = {}) {
     const { choice, question: q, options: box, keys } = this.el;
     q.textContent = question;
+    choice.dataset.kicker = kicker;
+    choice.classList.toggle('scrim', scrim);
+    choice.classList.toggle('long', question.length > 14);
     box.innerHTML = '';
-    keys.textContent = options.map((o) => `${o[0]} — ${o}`).join('   ·   ');
-    choice.classList.add('show');
+    const keyOf = (label, i) => (numbers ? `${i + 1}` : label[0].toUpperCase());
+    keys.textContent = options.map((o, i) => `${keyOf(o, i)} — ${o}`).join('   ·   ');
+    choice.classList.add('show', 'arming');
     this.input.setLook(false);
     return new Promise((resolve) => {
-      let stop;
+      let stop, t = 0, done = false;
       const pick = (i) => {
+        if (done || t < delay) return;
+        done = true;
         stop();
         choice.classList.remove('show');
+        box.innerHTML = ''; // (its buttons out of the way: left in, they took clicks in the middle of the screen)
         this.audio.bell(i === 0 ? 523 : 659, 0.12, 1.6);
         resolve(i);
       };
@@ -294,8 +305,9 @@ export class UI {
         b.addEventListener('click', () => pick(i));
         box.appendChild(b);
       });
-      stop = onFrame(() => {
-        options.forEach((label, i) => { if (this.input.hit(`Key${label[0].toUpperCase()}`)) pick(i); });
+      stop = onFrame((dt) => {
+        if ((t += dt) >= delay) choice.classList.remove('arming');
+        options.forEach((label, i) => { const k = keyOf(label, i); if (this.input.hit(numbers ? `Digit${k}` : `Key${k}`, ...(numbers ? [`Numpad${k}`] : []))) pick(i); });
       });
     });
   }

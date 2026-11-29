@@ -131,6 +131,44 @@ const MODELS = [
   // A-pose, facing +X, in a dark shirt with its sleeves rolled, dark jeans and boots.
   // His hands hang close to his hips, so the arm band found nothing to fit: the arms are given (measured).
   { name: 'william_hand', src: 'assets/raw/William-Hand.glb', facing: 1, tris: 90000, height: 1.8, rig: { arms: [[0.185, 1.415, -0.015], [0.36, 1.19, -0.058], [0.475, 0.993, 0.026]] } },
+  // Part Eight (the user's models, 2026-11-25): the Faceless Hunter from Saturn, and Arkillo of the Sinestro Corps
+  // (their arms measured off the front and side views: the fitted axis missed both, the hunter's bracers taking his
+  // arms out of the search and Arkillo's pauldrons and forearm plates pulling his half a metre in front of him)
+  { name: 'faceless_hunter', src: 'assets/raw/Faceless-Hunter.glb', facing: 1, tris: 90000, height: 2.0, rig: { arms: [[0.26, 1.55, -0.05], [0.39, 1.3, -0.06], [0.5, 1.055, 0.01]] } },
+  // (and his hands with their claws bound to the hands: hanging beside his thighs, the claws took the thighs' weights and
+  // stretched into spikes when he raised an arm)
+  // (and his chin given: his open mouth stopped the search at the upper teeth, his lower jaw went to the neck)
+  { name: 'arkillo', src: 'assets/raw/Arkillo.glb', facing: 1, tris: 90000, height: 2.6, rig: { arms: [[0.52, 1.97, -0.09], [0.65, 1.62, -0.14], [0.83, 1.3, 0.0]],
+    chin: [2.185, 0.38], jawBack: 0.05, headFill: true, neckColumn: true,
+    bind: [{ bone: 'hand_L', box: [0.6, 0.72, -0.5, 1.2, 1.27, 0.55] }, { bone: 'hand_R', box: [-1.2, 0.72, -0.5, -0.6, 1.27, 0.55] }] } },
+  // Part Nine (the user's models, 2026-11-28/29), each one figure in an A-pose facing +X, 4.8 M triangles: Laira of
+  // Jaydia in the Corps' uniform (purple skin, a long red ponytail, heels), Saint Walker of Astonia in the Blue
+  // Lanterns' (a long tail of his head curled over his left shoulder) and Larfleeze in the Orange Lanterns' (a crest
+  // of spikes and horns, tusks, clawed hands, bare clawed feet). Each built from its committed copy, `-2m` (2 M triangles,
+  // tools/shrink-raw.mjs: the originals are 32 to 35 MB, over the 25 MB a file may be, and git-ignored). The fit found no arm on any of them (the arm band came
+  // up empty and every arm stayed on the chest), so the arms are given, measured off GRID renders; so are the necks
+  // (the ponytail, the head's tail and the crest made the narrowest slice the eyes) and Larfleeze's chin (his head
+  // sits out in front of his shoulders).
+  { name: 'laira', src: 'assets/raw/Laira-2m.glb', facing: 1, tris: 90000, height: 1.78, rig: { neckMid: 0.83, arms: [[0.17, 1.41, -0.03], [0.255, 1.17, -0.03], [0.305, 1.01, -0.005]] } },
+  { name: 'saint_walker', src: 'assets/raw/Saint-Walker-2m.glb', facing: 1, tris: 90000, height: 1.95, rig: { neckMid: 0.805, arms: [[0.21, 1.47, -0.03], [0.34, 1.24, -0.02], [0.455, 1.04, 0.03]] } },
+  // Sayd, a Guardian, exiled with Ganthet (from `Sayd-Correct.glb`: `Sayd.glb` is a copy of Larfleeze's): one figure facing +X
+  // in her own white robe to the floor, wide sleeves, a high collar, about 1.3 m as the Guardians are. Her arms inside the
+  // sleeves are given, and their chains made wider to take the sleeves (wider still, they took the robe's sides: an arm
+  // raised far still drags its sleeve's hem, so her gestures stay small).
+  { name: 'sayd', src: 'assets/raw/Sayd-2m.glb', facing: 1, tris: 90000, height: 1.3, rig: { neckMid: 0.75, armRadius: 2.2, arms: [[0.16, 0.85, -0.03], [0.28, 0.71, -0.04], [0.37, 0.56, -0.04]] } },
+  // Brother Warth (the user's model, 2026-11-29, Tripo; 4.8 M triangles, cut to the committed 2 M copy): the Blue Lantern
+  // who meets Hal and Walker on the way to Ysmault. An elephant's head on a heavy body, A-pose, facing +X.
+  // (his trunk hangs in front of his chest and his tusks curl out over it: both bound to the head, which the chest's
+  // weights had; the sash's side panels to the hips, which the hands' had, so they tore when an arm came up; his arms
+  // are thicker than the rig's reach, and their undersides stayed with the chest, a sheet under a raised arm: `armRadius`)
+  { name: 'warth', src: 'assets/raw/Brother-Warth-2m.glb', facing: 1, tris: 90000, height: 2.35,
+    rig: { armMinX: 0.13, armRadius: 1.7, bind: [{ bone: 'head', box: [-0.13, 1.27, 0.2, 0.13, 1.95, 0.7] }, { bone: 'head', box: [-0.36, 1.62, 0.16, 0.36, 1.95, 0.7] },
+      { bone: 'hips', box: [0.36, 0.5, -0.45, 0.52, 0.98, 0.45] }, { bone: 'hips', box: [-0.52, 0.5, -0.45, -0.36, 0.98, 0.45] },
+      { bone: 'head', box: [0.17, 1.9, -0.2, 0.46, 2.25, 0.22] }, { bone: 'head', box: [-0.46, 1.9, -0.2, -0.17, 2.25, 0.22] }] } },
+  { name: 'larfleeze', src: 'assets/raw/Larfleeze-2m.glb', facing: 1, tris: 90000, height: 1.7, rig: { neckMid: 0.79, chin: [1.24, 0.28], jawBack: 0.08, arms: [[0.22, 1.25, -0.03], [0.37, 0.98, -0.02], [0.485, 0.76, 0.04]],
+    // (his hands bound to the hands, as Arkillo's: hanging by his thighs, the claws took the thighs' weights)
+    bind: [{ bone: 'hand_L', box: [0.31, 0.38, -0.25, 0.75, 0.75, 0.35] }, { bone: 'hand_R', box: [-0.75, 0.38, -0.25, -0.31, 0.75, 0.35] },
+      { bone: 'head', box: [-0.16, 1.12, 0.16, 0.16, 1.36, 0.5] }] } },
 ];
 
 await MeshoptDecoder.ready;

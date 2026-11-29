@@ -27,6 +27,16 @@ export const PRESETS = {
   korugar: { top: 0x2c2f52, horizon: 0xe2a978, bottom: 0x3a2c2a, sun: 0xfff1cc, sunDir: [0.62, 0.24, -0.58], sunSize: 0.0042, glow: 1.5, cloud: 0.3, cloudColor: 0x7c5c60, cloudLit: 0xffd6a4, stars: 0.0 },
   // Zamaron (Part Seven): a long rose evening under a pale sun, the zenith already violet and starred
   zamaron: { top: 0x140828, horizon: 0xc27aa6, bottom: 0x3a1c30, sun: 0x9a8290, sunDir: [0.52, 0.2, -0.83], sunSize: 0.0022, glow: 0.95, cloud: 0.36, cloudColor: 0x7a3e6e, cloudLit: 0xffc4e4, stars: 0.5 },
+  // Varva, Sector 786 (Part Nine's `remnants`): a cold dusk, the sky a deep teal over an amber band, the sun low in the west
+  varva: { top: 0x0d2230, horizon: 0xc8905a, bottom: 0x2a2018, sun: 0xffb87a, sunDir: [-0.9, 0.1, -0.25], sunSize: 0.0018, glow: 1.4, cloud: 0.34, cloudColor: 0x5a4a48, cloudLit: 0xf2b27a, stars: 0.25 },
+  // Odym, Sector 1 (Part Nine's `odym`): a clear high morning over the clouds, the sky deep blue overhead and pale at the edge
+  odym: { top: 0x2a68b8, horizon: 0xd6ecf4, bottom: 0xa9c4d6, sun: 0xfff4de, sunDir: [0.42, 0.62, -0.66], sunSize: 0.0018, glow: 1.0, cloud: 0.26, cloudColor: 0xdbe6f0, cloudLit: 0xffffff, stars: 0.0 },
+  // Okaara, the Vega system (Part Nine's `okaara`): a dry hazed afternoon, amber dust low down and a steel-blue zenith,
+  // Vega's blue-white sun high in the south-west
+  okaara: { top: 0x26466e, horizon: 0xd8a86e, bottom: 0x4a3018, sun: 0xeef4ff, sunDir: [-0.5, 0.62, 0.42], sunSize: 0.0034, glow: 1.2, cloud: 0.22, cloudColor: 0xa47a52, cloudLit: 0xfff0d8, stars: 0.0 },
+  // Ryut, Sector 666 (Part Nine's sting): a dead world's night that isn't quite, the sky black over a dull violet-grey
+  // band, a small white sun far off and cold
+  ryut: { top: 0x020203, horizon: 0x2a2630, bottom: 0x09080a, sun: 0xd8dce8, sunDir: [0.55, 0.18, -0.8], sunSize: 0.0012, glow: 0.7, cloud: 0.4, cloudColor: 0x0a090c, cloudLit: 0x3a3644, stars: 0.6 },
   sunset: { top: 0x3a5d8a, horizon: 0xffb070, bottom: 0x6b4a32, sun: 0xffd6a0, sunDir: [0.0, 0.08, -1], sunSize: 0.002, glow: 2.2, cloud: 0.35, cloudColor: 0xd08a6a, cloudLit: 0xffe0b0, stars: 0.0 },
 };
 

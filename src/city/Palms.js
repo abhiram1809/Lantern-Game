@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { piece, prop } from '../props/Props.js';
 
 export const PALM_KINDS = [/^Palm_tree_001/, /^Palm_tree_002/];
-const NEAR = 90, BACK = 8; // (a tree drawn whole goes to its cards a little further out than it came in: no flicker on the line)
+const NEAR = 110, BACK = 8; // (a tree drawn whole goes to its cards a little further out than it came in: no flicker on the line)
 const VIEWS = 8, COLS = 4, CW = 256, CH = 384; // the sides it's painted from, and each view's cell in the picture (four by three: the top's is the ninth)
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
 

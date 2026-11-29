@@ -26,7 +26,7 @@ import { homeSteps } from './HalsHome.js';
 
 // How far the block's things are drawn (city/Lod.js): the walls, roofs, glass and signs from anywhere
 // (from the air they're the town), the trim and the street's small things only near
-export const DRAW = { detail: 220, street: 200, small: 55, far: Infinity }; // (small: 90 drew every meter and bin down the street) // (from the street the block's 380 m long: at 160 m a parking meter is a few pixels)
+export const DRAW = { detail: 220, street: 200, small: 75, far: Infinity }; // (small: 55 till the user saw them come in as he walked, 2026-11-28) // (small: 90 drew every meter and bin down the street) // (from the street the block's 380 m long: at 160 m a parking meter is a few pixels)
 const FAR_KEYS = new Set(['stucco', 'pbrick', 'brick', 'roofing', 'roofTile', 'glass', 'sign', 'signLit', 'pavement', 'roadpaint']);
 const STREET = new Set(['car', 'palm', 'lamp', 'busstop', 'dumpster']);
 const ROOM = new Set(['interior', 'booth', 'stool', 'jukebox', 'espresso', 'cooler', 'wallshelf', 'atm', 'magrack', 'oldregister']); // inside: seen through the glass
@@ -301,7 +301,7 @@ export function* blockSteps(f, origin, lod = null, drawn = new Set()) {
     };
     for (const { o, kind } of ctx.objects) {
       const r = new THREE.Box3().setFromObject(o).getSize(V(0, 0, 0)).length() / 2;
-      const dist = kind === 'wallshelf' || kind === 'cooler' ? 45 : ROOM.has(kind) ? 50 : kind === 'small' ? 35 : STREET.has(kind) ? DRAW.street : kind === 'decal' && r > 2 ? DRAW.detail : DRAW.small;
+      const dist = kind === 'wallshelf' || kind === 'cooler' ? 60 : ROOM.has(kind) ? 65 : kind === 'small' ? 50 : STREET.has(kind) ? DRAW.street : kind === 'decal' && r > 2 ? DRAW.detail : DRAW.small;
       // (shadows only near: the shadow map draws every caster again, and was half the frame)
       // (none from what's small or indoors: the sun hardly reaches it, and each was a draw call more)
       const shadow = STREET.has(kind) || r > 2 ? 70 : ROOM.has(kind) || kind === 'small' || kind === 'wallshelf' || kind === 'cooler' ? 0 : kind === 'plant' ? 15 : 35;
@@ -342,7 +342,7 @@ export function* blockSteps(f, origin, lod = null, drawn = new Set()) {
         if (!m.isMesh || Array.isArray(m.material)) return;
         // (the push bars wore the kit's metal, coloured in its vertices, and had no colours: drawn black)
         const bars = m.material.vertexColors && !m.geometry.attributes.color, mat = frames.has(m.material) || bars ? doorMetal : m.material, key = `door|${m.geometry.uuid}|${mat.uuid}`;
-        const e = inst.get(key) ?? inst.set(key, { geo: m.geometry, mat, list: [], dist: 60, shadow: 0, cast: false }).get(key);
+        const e = inst.get(key) ?? inst.set(key, { geo: m.geometry, mat, list: [], dist: 75, shadow: 0, cast: false }).get(key);
         const entry = { M: new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), pos: new THREE.Vector3().setFromMatrixPosition(m.matrixWorld), gone: false, set: null, color: bars ? BAR : mat === doorMetal ? m.material.color : null };
         e.list.push(entry);
         d.parts.push({ entry, e, rel: new THREE.Matrix4().multiplyMatrices(pinv, m.matrixWorld) });
@@ -364,7 +364,7 @@ export function* blockSteps(f, origin, lod = null, drawn = new Set()) {
     }
     // (a parked car its own 54 parts only within 4 m: its merged copy is made again when it's dented or
     // a pane goes, and it doesn't move; traffic keeps its spinning wheels to 15 m)
-    for (const car of ctx.cars ?? []) { lod.addCar(car, DRAW.street, smash.items.find((i) => i.object === car), { near: 4, far: 16 }); drawn.add(car); }
+    for (const car of ctx.cars ?? []) { lod.addCar(car, DRAW.street, smash.items.find((i) => i.object === car), { near: 6, low: 16, far: 32 }); drawn.add(car); }
     for (const m of goods) { m.castShadow = false; lod.add(m, 50, { box: new THREE.Box3().setFromObject(m), shadow: 0 }); } // (shelves of goods cast no shadow worth drawing)
     lod.add(night.group, DRAW.detail, { box: new THREE.Box3().setFromObject(night.group) });
   }

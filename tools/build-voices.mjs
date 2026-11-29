@@ -78,6 +78,15 @@ const CHARACTERS = {
       ['reverb', { rt: 0.7, pre: 0.01, wet: 0.08, damp: 0.35 }]],
     tail: 0.3,
   },
+  // Arkillo (Part Eight), the Sinestro Corps' drill sergeant: Kilowog's size, a reptile's rasp in it
+  arkillo: {
+    desc: 'Arkillo: huge reptilian alien drill sergeant, a rasping, contemptuous growl',
+    voice: { mix: [['am_fenrir', 0.6], ['am_onyx', 0.4]] }, speed: 0.92, f0: 60, formant: 0.74,
+    fx: [['hp', 35], ['octave', 0.5, 0.36, 0], ['growl', 29, 0.36], ['sat', 3.0, 0.6], ['lowshelf', 130, 5],
+      ['peak', 3300, 3, 1.2], ['highshelf', 5200, 2], ['peak', 650, -2, 1], ['comp', { thr: -20, ratio: 4, att: 0.003, rel: 0.09 }],
+      ['reverb', { rt: 0.9, pre: 0.012, wet: 0.1, damp: 0.4 }]],
+    tail: 0.3,
+  },
   guardian: {
     desc: 'The Guardians: ancient, calm, many-voiced',
     voice: 'bm_fable', speed: 0.88, f0: 120, formant: 0.96,
@@ -85,6 +94,14 @@ const CHARACTERS = {
       ['lowshelf', 180, 2], ['highshelf', 6000, -3], ['comp', { thr: -20, ratio: 2.5 }],
       ['reverb', { rt: 3.0, pre: 0.035, wet: 0.24, damp: 0.45, er: 0.2 }]],
     tail: 0.9,
+  },
+  // Ganthet (Part Eight), one Guardian speaking for himself: their voice with the chorus thinned to his own
+  ganthet: {
+    desc: 'Ganthet: one of the Guardians alone, older and gentler, the chorus thinned to a single voice',
+    base: 'guardian', speed: 0.9, f0: 126,
+    fx: [['hp', 50], ['octave', 0.5, 0.12, 0.006], ['lowshelf', 180, 2], ['highshelf', 6000, -3], ['comp', { thr: -20, ratio: 2.5 }],
+      ['reverb', { rt: 2.6, pre: 0.03, wet: 0.2, damp: 0.45, er: 0.2 }]],
+    tail: 0.8,
   },
   carol: {
     desc: 'Carol Ferris: American executive, confident, clipped when angry',
@@ -129,6 +146,20 @@ const CHARACTERS = {
     level: -5,
   },
   // William Hand (Part Seven's sting): quiet, flat, careful, in a tiled room under a house
+  amon: {
+    desc: 'Amon Sur: Abin Sur’s son, his father’s voice younger and harder; bitter, controlled, the strain showing',
+    voice: 'bm_lewis', speed: 0.95, f0: 103, formant: 0.97,
+    fx: [['hp', 60], ['lowshelf', 160, 1.5], ['peak', 2400, 1.5, 1], ['lp', 7600], ['comp', { thr: -20, ratio: 2.8 }],
+      ['reverb', { rt: 1.0, pre: 0.02, wet: 0.08, damp: 0.45 }]],
+    tail: 0.3,
+  },
+  yring: {
+    desc: 'A yellow power ring: the green ring’s readout, lower and colder, a second voice an octave under it',
+    voice: 'bf_emma', speed: 0.96, f0: 0, formant: 1.0,
+    fx: [['hp', 180], ['octave', 0.5, 0.35, 0], ['lp', 6200], ['comb', 3.4, 0.4, 0.25], ['sat', 1.5, 0.25], ['peak', 2200, 2, 1],
+      ['comp', { thr: -22, ratio: 4 }], ['reverb', { rt: 0.5, pre: 0.006, wet: 0.1, damp: 0.5 }]],
+    tail: 0.25,
+  },
   hand: {
     desc: 'William Hand: young man, quiet, flat, unhurried, faintly tender to things that are dead',
     voice: 'am_echo', speed: 0.88, f0: 104, formant: 0.97,
@@ -293,6 +324,29 @@ const CHARACTERS = {
   townf2: { desc: 'A Coast City woman, forties, dry', voice: 'af_jessica', speed: 1.0, f0: 196, formant: 0.99, fx: [['hp', 90], ['comp', { thr: -18, ratio: 2.5 }]] },
   townf3: { desc: 'A Coast City woman, fifties, gentle, worried', voice: 'af_nova', speed: 0.97, f0: 188, formant: 0.98, fx: [['hp', 90], ['comp', { thr: -18, ratio: 2.5 }]] },
   citykid: { desc: 'A kid of nine on the street', voice: 'af_bella', speed: 1.06, f0: 265, formant: 1.15, fx: [['hp', 120], ['comp', { thr: -20, ratio: 2.5 }]] },
+  // Parallax (Part Eight): the fear entity out of the battery; vast and slow and close at once, a second voice an
+  // octave under it and another a fifth under that, a rasp in it, the room it speaks in very large
+  parallax: {
+    desc: 'Parallax: the fear entity, ancient and hungry, intimate and vast at once; it speaks slowly, almost kindly',
+    voice: { mix: [['am_onyx', 0.55], ['bm_george', 0.45]] }, speed: 0.82, f0: 76, formant: 0.82,
+    fx: [['hp', 38], ['octave', 0.5, 0.42, 0], ['octave', 0.667, 0.18, 0.009], ['octave', 1.01, 0.16, 0.017], ['growl', 31, 0.14],
+      ['sat', 1.8, 0.3], ['lowshelf', 120, 4], ['highshelf', 5200, -3], ['comp', { thr: -21, ratio: 3 }],
+      ['reverb', { rt: 3.6, pre: 0.04, wet: 0.28, damp: 0.5, er: 0.22 }]],
+    tail: 1.1,
+  },
+  // two of Kilowog's rookies on Oa (Part Eight): young, keen, frightened
+  rookie: {
+    desc: 'A Green Lantern rookie: young, keen, alien, frightened and trying not to show it',
+    voice: 'am_puck', speed: 1.04, f0: 130, formant: 1.03,
+    fx: [['hp', 80], ['comp', { thr: -19, ratio: 3 }], ['reverb', { rt: 0.6, pre: 0.01, wet: 0.06, damp: 0.45 }]],
+    tail: 0.2,
+  },
+  rookief: {
+    desc: 'A Green Lantern rookie: a young woman, quick, steady under fire',
+    voice: 'bf_lily', speed: 1.02, f0: 205, formant: 1.02,
+    fx: [['hp', 90], ['comp', { thr: -19, ratio: 3 }], ['reverb', { rt: 0.6, pre: 0.01, wet: 0.06, damp: 0.45 }]],
+    tail: 0.2,
+  },
   korugar: {
     desc: 'A Korugarian man: careful, quiet, alien-accented English through the ring',
     voice: 'bm_daniel', speed: 0.94, f0: 104, formant: 0.95,
@@ -323,6 +377,124 @@ const CHARACTERS = {
     fx: [['hp', 80], ['octave', 1.03, 0.5, 0.019], ['octave', 0.97, 0.5, 0.031], ['octave', 1.06, 0.35, 0.047], ['octave', 2, 0.12, 0.011],
       ['lowshelf', 200, 2], ['comp', { thr: -22, ratio: 3 }], ['reverb', { rt: 2.4, pre: 0.04, wet: 0.3, damp: 0.5, er: 0.25 }]],
     tail: 0.8,
+  },
+  // Part Nine's cold open (story/Stray.js): Dexter's thoughts, the two men on the street, the red ring
+  dexter: {
+    desc: 'Dexter, a stray cat, his inner voice: small, soft and close, slow, a little strange',
+    voice: 'af_nicole', speed: 0.9, f0: 236, formant: 1.08,
+    fx: [['hp', 120], ['lp', 6500, 0.6], ['highshelf', 3500, -2], ['comp', { thr: -22, ratio: 2.5 }]],
+    level: -5,
+  },
+  thug1: {
+    desc: 'A man on the street at two in the morning, thirties, low, unhurried, coaxing; cruel under it',
+    voice: 'am_eric', speed: 0.98, f0: 104, formant: 0.97,
+    fx: [['hp', 70], ['comp', { thr: -18, ratio: 2.8 }], ['reverb', { rt: 0.6, pre: 0.01, wet: 0.07, damp: 0.55 }]],
+    tail: 0.15,
+  },
+  thug2: {
+    desc: 'His friend, younger, quick, aggrieved, a whine in it',
+    voice: 'am_puck', speed: 1.06, f0: 124, formant: 1.0,
+    fx: [['hp', 80], ['comp', { thr: -18, ratio: 2.8 }], ['reverb', { rt: 0.6, pre: 0.01, wet: 0.07, damp: 0.55 }]],
+    tail: 0.15,
+  },
+  // Part Nine: Laira of Jayd (a warrior, quiet, every word bitten off; a little of somewhere else in her voice) and
+  // Hannu of Ovacron Six (big, slow, kind)
+  laira: {
+    desc: 'Laira of Jayd: a Green Lantern, a warrior; quiet, level, every word bitten off, grief turned hard',
+    voice: 'af_alloy', speed: 0.95, f0: 182, formant: 0.98,
+    fx: [['hp', 90], ['peak', 2400, 1.5, 1], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 0.45, pre: 0.01, wet: 0.07, damp: 0.5 }]],
+    tail: 0.15,
+  },
+  hannu: {
+    desc: 'Hannu of Ovacron Six: a huge Green Lantern, slow and gentle, deep',
+    voice: 'am_michael', speed: 0.9, f0: 86, formant: 0.88,
+    fx: [['hp', 50], ['lowshelf', 160, 3], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 0.4, pre: 0.01, wet: 0.06, damp: 0.5 }]],
+    tail: 0.2,
+  },
+  // Part Nine's Odym: Saint Walker (the Blue Lantern of Sector 1: a monk's calm, warm, unhurried, a little of his light's
+  // shimmer round it) and Sayd (a Guardian who left Oa with Ganthet: soft, old, sure; their voice, one woman's)
+  walker: {
+    desc: 'Saint Walker: the Blue Lantern of Sector One; gentle, unhurried, warm, a monk’s calm',
+    voice: 'bm_george', speed: 0.9, f0: 108, formant: 0.97,
+    fx: [['hp', 60], ['octave', 2.0, 0.05, 0.012], ['lowshelf', 200, 1.5], ['comp', { thr: -20, ratio: 2.5 }], ['reverb', { rt: 1.4, pre: 0.02, wet: 0.12, damp: 0.5 }]],
+    tail: 0.4,
+  },
+  // Brother Warth (Part Nine's lake of blood): a huge Blue Lantern with an elephant's head; slow, deep, gentle, dry
+  warth: {
+    desc: 'Brother Warth: a huge Blue Lantern with an elephant’s head; slow, very deep, gentle, a dry humour',
+    voice: 'bm_lewis', speed: 0.86, f0: 78, formant: 0.84,
+    fx: [['hp', 45], ['lowshelf', 150, 3.5], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 0.9, pre: 0.015, wet: 0.09, damp: 0.5 }]],
+    tail: 0.3,
+  },
+  sayd: {
+    desc: 'Sayd: a Guardian who left Oa with Ganthet; soft, ancient, kind, certain',
+    voice: 'bf_emma', speed: 0.88, f0: 188, formant: 1.0,
+    fx: [['hp', 70], ['octave', 0.5, 0.08, 0.006], ['highshelf', 6000, -2], ['comp', { thr: -20, ratio: 2.5 }], ['reverb', { rt: 2.4, pre: 0.03, wet: 0.18, damp: 0.45, er: 0.2 }]],
+    tail: 0.7,
+  },
+  rring: {
+    desc: 'A red power ring: the green ring’s readout gone low and rough, a growl under it',
+    voice: 'bf_emma', speed: 0.9, f0: 0, formant: 0.96,
+    fx: [['hp', 140], ['octave', 0.5, 0.5, 0], ['growl', 38, 0.14], ['lp', 5200], ['sat', 2.2, 0.35], ['peak', 1800, 2.5, 1],
+      ['comp', { thr: -22, ratio: 4 }], ['reverb', { rt: 0.7, pre: 0.008, wet: 0.14, damp: 0.5 }]],
+    tail: 0.35,
+  },
+  larfleeze: {
+    desc: 'Larfleeze: an ancient alien hoarder, greedy and childish, a rasping hiss, quick, wheedling then snapping',
+    voice: { mix: [['am_puck', 0.6], ['am_fenrir', 0.4]] }, speed: 1.04, f0: 128, formant: 0.9,
+    fx: [['hp', 70], ['growl', 34, 0.16], ['sat', 2.2, 0.4], ['peak', 2600, 2, 1], ['comp', { thr: -20, ratio: 3 }],
+      ['reverb', { rt: 0.9, pre: 0.01, wet: 0.12, damp: 0.5 }]],
+    tail: 0.3,
+  },
+  scar: {
+    desc: 'Scar: a Guardian, a woman; cold, level, measured, the Guardians\' chorus round her voice',
+    voice: 'bf_alice', speed: 0.88, f0: 168, formant: 0.98,
+    fx: [['hp', 60], ['octave', 0.5, 0.16, 0.006], ['octave', 1.01, 0.22, 0.013], ['highshelf', 6000, -2], ['comp', { thr: -20, ratio: 2.5 }],
+      ['reverb', { rt: 2.2, pre: 0.03, wet: 0.2, damp: 0.45, er: 0.2 }]],
+    tail: 0.7,
+  },
+  bring: {
+    desc: 'A blue power ring: the green ring’s readout softer and warmer, a shimmer and some air round it',
+    voice: 'bf_emma', speed: 0.93, f0: 0, formant: 1.02,
+    fx: [['hp', 150], ['lp', 7800], ['comb', 2.2, 0.3, 0.2], ['peak', 3200, 1.5, 1], ['comp', { thr: -22, ratio: 3 }],
+      ['reverb', { rt: 1.2, pre: 0.012, wet: 0.17, damp: 0.4 }]],
+    tail: 0.45,
+  },
+  // Part Nine's Okaara: Gretti, the Green Lantern of Sector 2828 (old, dry, a guard who has waited a long time), and the
+  // orange light in Larfleeze's battery (a low wheedling voice, close, many under it)
+  gretti: {
+    desc: 'Gretti: the Green Lantern of Sector 2828, an old alien guard, dry, weathered, patient',
+    voice: 'am_eric', speed: 0.94, f0: 98, formant: 0.92,
+    fx: [['hp', 60], ['peak', 1800, 1.5, 1], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 0.5, pre: 0.01, wet: 0.07, damp: 0.5 }]],
+    tail: 0.2,
+  },
+  olight: {
+    desc: 'The orange light of avarice, in its battery: low, close, coaxing, many voices whispering under it',
+    voice: { mix: [['am_onyx', 0.6], ['bf_isabella', 0.4]] }, speed: 0.86, f0: 0, formant: 0.92,
+    fx: [['hp', 80], ['octave', 0.5, 0.35, 0.008], ['octave', 1.5, 0.12, 0.017], ['lp', 6200], ['comp', { thr: -24, ratio: 3 }],
+      ['reverb', { rt: 2.0, pre: 0.02, wet: 0.22, damp: 0.45, er: 0.2 }]],
+    tail: 0.7,
+  },
+  // Part Nine's sting: Ash of Sector 658 (a hunter, rough, short with it) and Saarek (who hears the dead: soft, far off)
+  ash: {
+    desc: 'Ash: a Green Lantern of Sector 658, a tattooed alien hunter; rough, terse, wary',
+    voice: 'am_adam', speed: 1.0, f0: 104, formant: 0.95,
+    fx: [['hp', 70], ['sat', 1.6, 0.25], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.1, pre: 0.02, wet: 0.1, damp: 0.5 }]],
+    tail: 0.25,
+  },
+  saarek: {
+    desc: 'Saarek: a Green Lantern who can speak with the dead; quiet, measured, far away, strange',
+    voice: 'bm_daniel', speed: 0.9, f0: 120, formant: 1.02,
+    fx: [['hp', 80], ['highshelf', 6000, -2], ['comp', { thr: -20, ratio: 2.5 }], ['reverb', { rt: 1.6, pre: 0.02, wet: 0.16, damp: 0.45 }]],
+    tail: 0.4,
+  },
+  // (Ophidian, the light's own voice once it names itself: the orange light's, as it was)
+  ophidian: {
+    desc: 'Ophidian, the entity of avarice in the orange battery: low, close, coaxing, many voices whispering under it',
+    voice: { mix: [['am_onyx', 0.6], ['bf_isabella', 0.4]] }, speed: 0.86, f0: 0, formant: 0.92,
+    fx: [['hp', 80], ['octave', 0.5, 0.35, 0.008], ['octave', 1.5, 0.12, 0.017], ['lp', 6200], ['comp', { thr: -24, ratio: 3 }],
+      ['reverb', { rt: 2.0, pre: 0.02, wet: 0.22, damp: 0.45, er: 0.2 }]],
+    tail: 0.7,
   },
   tech2: {
     desc: 'A second technician (his thoughts, overheard)',

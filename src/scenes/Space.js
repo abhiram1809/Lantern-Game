@@ -46,6 +46,7 @@ export const OA = { radius: 190, center: new THREE.Vector3(0, -60, -760) };
 export const YSMAULT = { radius: 170, center: new THREE.Vector3(30, -50, -700) };
 export const KORUGAR = { radius: 185, center: new THREE.Vector3(-20, -55, -720) };
 export const ZAMARON = { radius: 180, center: new THREE.Vector3(10, -50, -710) };
+export const OKAARA = { radius: 175, center: new THREE.Vector3(-10, -45, -715) };
 
 export class Space {
   constructor() {
@@ -497,6 +498,54 @@ export class Space {
     // its sun: pale, rose-white
     const sun = new THREE.Mesh(new THREE.SphereGeometry(64, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.25, 1.4) }));
     sun.position.copy(this.zSun).multiplyScalar(3300);
+    g.add(sun);
+    this.scene.add(g);
+  }
+
+  // Okaara (Part Nine's second act): Larfleeze's world in the Vega system, built on its own (scenes/Vega.js; not yet in the
+  // travel tables). Ours, after the comics' hoard: a dry ochre world gone rust and umber, dark ridges, its plains strewn
+  // with what he's taken, glinting gold where they catch Vega's blue-white light; on the night side, an orange glow out of
+  // its great vaults; a dusty orange haze at the limb.
+  buildOkaara() {
+    const g = (this.okaara = new THREE.Group());
+    this.oSun = new THREE.Vector3(-0.55, 0.5, 0.45).normalize(); // (behind the way in, high to the left: the near face lit)
+    const surface = new THREE.ShaderMaterial({
+      uniforms: { uSun: { value: this.oSun }, uTime: this.time },
+      vertexShader: VERT,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uSun; uniform float uTime;
+        varying vec3 vObj, vN, vW;
+        ${NOISE3}
+        void main() {
+          vec3 d = normalize(vObj), N = normalize(vN), Vw = normalize(cameraPosition - vW);
+          float h = fbm3(d * 2.8 + 3.0), r = fbm3(d * 9.5 + 1.0), m = fbm3(d * 31.0 + 7.0);
+          vec3 dust = mix(vec3(0.34, 0.16, 0.06), vec3(0.5, 0.27, 0.1), r);
+          vec3 ridge = vec3(0.16, 0.09, 0.05) + m * 0.05;
+          vec3 col = mix(dust, ridge, smoothstep(0.58, 0.7, h));
+          col = mix(col, vec3(0.3, 0.14, 0.06), smoothstep(0.35, 0.25, h) * 0.6); // (the old sea beds, rust)
+          col *= 0.85 + m * 0.3;
+          // the hoard: drifts of what he's taken across the plains, glinting where they catch the light
+          float hoard = smoothstep(0.52, 0.66, fbm3(d * 7.0 + 11.0)) * (1.0 - smoothstep(0.58, 0.7, h));
+          col = mix(col, vec3(0.55, 0.4, 0.12), hoard * 0.6);
+          float lit = max(dot(N, uSun), 0.0);
+          vec3 day = col * (0.04 + 1.1 * lit) * vec3(0.92, 0.95, 1.05);
+          vec3 H = normalize(uSun + Vw);
+          float glint = step(0.9, h3(floor(d * 1100.0))) * pow(max(dot(N, H), 0.0), 36.0) * hoard;
+          day += vec3(1.6, 1.2, 0.5) * glint * 2.2;
+          // the night side: the vaults' orange light, and veins of it
+          float vault = pow(max(dot(d, normalize(vec3(-0.2, 0.3, 0.93))), 0.0), 80.0);
+          float vein = (1.0 - smoothstep(0.0, 0.016, abs(fbm3(d * 5.5 + 6.0) - 0.5))) * hoard;
+          vec3 night = (vec3(1.4, 0.55, 0.05) * vein * 0.25 + vec3(2.0, 0.8, 0.1) * vault * 1.2) * smoothstep(0.08, -0.2, dot(N, uSun));
+          gl_FragColor = vec4(day + night, 1.0);
+        }`,
+    });
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(OKAARA.radius, 160, 96), surface);
+    planet.position.copy(OKAARA.center);
+    g.add(planet);
+    g.add(this.atmosphere(OKAARA.center, OKAARA.radius * 1.03, this.oSun, new THREE.Color(0.9, 0.55, 0.25), new THREE.Color(0.8, 0.35, 0.08), 1 / 1.03));
+    // Vega: a big blue-white star, far brighter than Sol
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.45, 1.8) }));
+    sun.position.copy(this.oSun).multiplyScalar(3400);
     g.add(sun);
     this.scene.add(g);
   }

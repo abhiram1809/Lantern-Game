@@ -6,7 +6,7 @@ import { MocapClip } from '../characters/Mocap.js';
 import { flight } from '../characters/Poses.js';
 import { BodyLanguage } from '../characters/BodyLanguage.js';
 import { createSinestro } from '../characters/Characters.js';
-import { Blade, constructMesh, fistGeometry, shieldGeometry, swordGeometry, fearLight, shapeOf, FEAR } from '../powers/Constructs.js';
+import { Blade, constructMesh, fistGeometry, shieldGeometry, swordGeometry, wallGeometry, fearLight, shapeOf, FEAR } from '../powers/Constructs.js';
 import { prop, hasProp } from '../props/Props.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -36,9 +36,12 @@ const SPIKE = { speed: 32, damage: 8, count: 5 };
 const LUNGE = { wind: 0.55, quick: 0.28, damage: 22, range: 11 };
 const POISE = 70; // damage inside one of his attacks that breaks him out of it: more than the gun alone (his answers can't be)
 const HEALTH = 520, YIELD = 0.35; // he calls it off at 35%
-const COMMITTED = new Set(['lunge', 'volley', 'slam', 'dodge', 'fearJet']); // (while these run he can't guard)
+const COMMITTED = new Set(['lunge', 'volley', 'slam', 'dodge', 'fearJet', 'vice', 'rain']); // (while these run he can't guard)
 const EXPOSE = 1.5; // a parried blow throws him wide open this long
 const LANDS = { exposed: 1.35, reeling: 1, open: 0.6, turned: 0.15 }; // how much of a blow gets through (see `stance`)
+// (Part Eight's rematch, with `extra`: two walls closed on Hal from either side, and blades dropped on him one after another)
+const VICE = { wind: 0.95, close: 0.2, gap: 4.6, ahead: 2.2, damage: 26, block: 7 };
+const RAIN = { count: 6, every: 0.32, hang: 0.6, drop: 0.14, damage: 10, reach: 1.35, up: 13 };
 
 // Sinestro, sparring with Hal on Kilowog's range. Out of the fight he stands (mocap idle, hands
 // behind his back) and talks with his ring hand (BodyLanguage). In the fight he flies (a dynamic
@@ -58,11 +61,14 @@ const LANDS = { exposed: 1.35, reeling: 1, open: 0.6, turned: 0.15 }; // how muc
 // same. His volley and his slam are open to a lesser blow, and damage enough inside one breaks him
 // out of it. A held shield he works round to its side, or drops the fist on.
 export class Sinestro {
-  constructor({ scene, physics, powers, player, audio, director, mocap, abin, ring, attachRing, arena = 40, blocks = [], health = HEALTH, yieldAt = YIELD, centre = null }) {
-    Object.assign(this, { scene, physics, powers, player, audio, director, arena, blocks, yieldAt });
+  // (`rig`: another figure fighting as he does, made already: Part Eight's Amon Sur)
+  // (`rig`: someone else fighting his way, Amon Sur in Part Eight; `harm`: how hard what he lands hurts)
+  // (`extra`: the vice and the rain as well, Part Eight's rematch)
+  constructor({ scene, physics, powers, player, audio, director, mocap, abin, ring, attachRing, arena = 40, blocks = [], health = HEALTH, yieldAt = YIELD, centre = null, rig: given = null, harm = 1, extra = false }) {
+    Object.assign(this, { scene, physics, powers, player, audio, director, arena, blocks, yieldAt, harm, extra });
     this.centre = centre ?? new THREE.Vector3(); // (the middle of the arena)
     this.sparkCol = [[1.2, 5, 2, 1], [0.1, 1.2, 0.4, 0]];
-    const rig = (this.rig = createSinestro(abin));
+    const rig = (this.rig = given ?? createSinestro(abin));
     this.object = new THREE.Group();
     this.pivot = new THREE.Group();
     this.pivot.position.y = PIVOT;
@@ -110,6 +116,7 @@ export class Sinestro {
     this.mark = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.4, 1.0), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.mark.renderOrder = 23;
     scene.add(this.mark);
+    if (extra) this.buildExtra();
     this.light = new THREE.PointLight(0x55ff88, 0, 5, 2);
     scene.add(this.light);
     this.hand = new THREE.Vector3();
@@ -366,6 +373,8 @@ export class Sinestro {
     if (a?.kind === 'volley') for (const sp of a.made) if (!sp.flying) sp.mesh.removeFromParent();
     this.mark.material.opacity = 0;
     this.fist.visible = false;
+    if (this.walls) for (const w of this.walls) w.visible = false;
+    if (this.rain) for (const b of this.rain) { if (!b.falling) { b.mesh.visible = false; b.mark.material.opacity = 0; } }
   }
 
   // ------------------------------------------------------------------------------------ update
@@ -466,7 +475,8 @@ export class Sinestro {
       _c.subVectors(this.object.position, hal).setY(0).normalize();
       if (_b.dot(_c) > 0.45) { if (phase2 || this.reads.shield > 2.5) this.begin('slam'); else this.cool = 0.25; return; }
     }
-    if (this.jet && (phase2 ? r < 0.3 : r < 0.12) && this.clock - (this.lastJet ?? -99) > 9) this.begin('fearJet');
+    if (this.extra && this.clock - (this.lastExtra ?? -99) > (phase2 ? 6 : 9) && r < (phase2 ? 0.4 : 0.25)) this.begin(Math.random() < 0.5 ? 'vice' : 'rain');
+    else if (this.jet && (phase2 ? r < 0.3 : r < 0.12) && this.clock - (this.lastJet ?? -99) > 9) this.begin('fearJet');
     else if (phase2 && r < 0.25) this.begin('slam');
     else if (d < LUNGE.range && r < 0.65) this.begin('lunge');
     else this.begin('volley');
@@ -504,6 +514,18 @@ export class Sinestro {
       this.pointAt(true);
       a.at = this.player.position.clone();
       this.onQuip?.('slam');
+    } else if (kind === 'vice' || kind === 'rain') {
+      this.pointAt(true);
+      this.lastExtra = this.clock;
+      a.at = this.player.position.clone();
+      // (the vice's walls close across the line from him to Hal, so the camera behind Hal sees them come)
+      const to = _b.subVectors(this.player.position, this.object.position).setY(0);
+      if (to.lengthSq() < 1e-4) to.set(0, 0, 1);
+      to.normalize();
+      a.side = V(-to.z, 0, to.x);
+      a.n = 0;
+      if (kind === 'vice') { this.audio.constructForm(0.7); this.audio.tone({ type: 'sawtooth', freq: 70, to: 260, attack: 0.8, peak: 0.05, dur: 1.0, wet: 0.5 }); }
+      this.onQuip?.(kind);
     } else if (kind === 'fearJet') {
       // high off to one side of Hal, nose on him; the engine's scream before you see it
       this.pointAt(true);
@@ -558,7 +580,7 @@ export class Sinestro {
               this.rb.applyImpulse({ x: away.x * 3 * m, y: 0.5 * m, z: away.z * 3 * m }, true);
               return;
             }
-            P.damage(LUNGE.damage * (a.armour ? 1.3 : 1), me); this.audio.swordHit(1); this.onHurtHal?.();
+            P.damage(this.harm * LUNGE.damage * (a.armour ? 1.3 : 1), me); this.audio.swordHit(1); this.onHurtHal?.();
           }
         }
         if (a.t > 0.3) { a.phase = 'recover'; a.t = 0; }
@@ -633,8 +655,8 @@ export class Sinestro {
           a.struck = true;
           const guard = P.guardHit(jet.position, jet.position.clone());
           if (guard === 'parry') { this.audio.explosion(0.5); P.dustFx(jet.position.clone(), 30, 3); this.expose(jet.position.clone()); this.onQuip?.('parried'); return; }
-          if (guard === 'block') { P.damage(6, jet.position); this.audio.explosion(0.45); this.director.shake(0.5, 0.4); }
-          else { P.damage(30, jet.position); this.player.dash?.(a.dir.clone().setY(0).normalize(), 6, 0.3); this.onHurtHal?.(); this.director.shake(0.9, 0.6); }
+          if (guard === 'block') { P.damage(this.harm * 6, jet.position); this.audio.explosion(0.45); this.director.shake(0.5, 0.4); }
+          else { P.damage(this.harm * 30, jet.position); this.player.dash?.(a.dir.clone().setY(0).normalize(), 6, 0.3); this.onHurtHal?.(); this.director.shake(0.9, 0.6); }
         }
         if (s1 >= a.len + 4 || jet.position.y < 0.3) {
           a.phase = 'recover'; a.t = 0;
@@ -643,14 +665,16 @@ export class Sinestro {
           this.director.shake(0.6, 0.5);
           P.dustFx(at, 50, 5);
           this.physics.burst(at, 7, 6, 3, 1);
-          if (!a.struck && Math.hypot(hal.x - at.x, hal.z - at.z) < 4 && Math.abs(hal.y - at.y) < 3) { P.damage(18, at); this.onHurtHal?.(); }
+          if (!a.struck && Math.hypot(hal.x - at.x, hal.z - at.z) < 4 && Math.abs(hal.y - at.y) < 3) { P.damage(this.harm * 18, at); this.onHurtHal?.(); }
         }
       } else if (a.phase === 'recover') {
         this.mark.material.opacity = Math.max(0, 0.9 - a.t * 3);
         jet.userData.set('uForm', Math.max(0, 1 - a.t / 0.35));
         if (a.t > 0.6) { this.endAction(); this.cool = 1.4 + Math.random(); }
       }
-    } else if (a.kind === 'slam') {
+    } else if (a.kind === 'vice') this.runVice(a, dt);
+    else if (a.kind === 'rain') this.runRain(a, dt);
+    else if (a.kind === 'slam') {
       // he marks the spot under Hal, then a giant fist comes down on it
       if (a.phase === 'wind') {
         a.at.lerp(_a.copy(hal), Math.min(1, dt * 3));
@@ -671,13 +695,107 @@ export class Sinestro {
           P.dustFx(a.at, 40, 4);
           this.physics.burst(a.at, 6, 5, 3, 1);
           const dh = Math.hypot(hal.x - a.at.x, hal.z - a.at.z);
-          if (dh < 3.1 && Math.abs(hal.y - a.at.y) < 2.5) { P.damage(22, a.at.clone().setY(a.at.y + 3)); this.onHurtHal?.(); }
+          if (dh < 3.1 && Math.abs(hal.y - a.at.y) < 2.5) { P.damage(this.harm * 22, a.at.clone().setY(a.at.y + 3)); this.onHurtHal?.(); }
         }
       } else if (a.phase === 'recover') {
         this.mark.material.opacity = Math.max(0, 0.9 - a.t * 3);
         this.fist.userData.set('uForm', Math.max(0, 1 - a.t / 0.4));
         if (a.t > 0.6) { this.endAction(); this.cool = 1.6 + Math.random(); }
       }
+    }
+  }
+
+  // ---- the rematch's two (`extra`)
+  buildExtra() {
+    const yellow = (m) => { fearLight(m); m.userData.set('uForm', 0); m.visible = false; this.scene.add(m); return m; };
+    this.walls = [0, 1].map(() => yellow(constructMesh(wallGeometry().scale(1.35, 1.6, 1.2), { uPattern: 1, uScale: 0.22, outline: 0.03 })));
+    const blade = new THREE.OctahedronGeometry(1, 0).scale(0.26, 1.9, 0.26); // (a spear of his light, point down)
+    this.rain = Array.from({ length: RAIN.count }, () => {
+      const mark = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.45, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.5, 0.25), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      mark.renderOrder = 23;
+      this.scene.add(mark);
+      return { mesh: yellow(constructMesh(blade, { uPattern: 0, outline: 0.02 })), mark, t: -1, falling: false };
+    });
+  }
+
+  // The vice: a wall of his light forms either side of Hal, tracking him, then they close. A shield raised to either
+  // takes it (raised as they meet, they break and he's thrown open); out from between them in time, they miss.
+  runVice(a, dt) {
+    const hal = this.player.position, P = this.powers, [A, B] = this.walls;
+    const base = (this.player.flying ? hal.y - 1.6 : 0);
+    if (a.phase === 'wind') {
+      a.at.lerp(_a.copy(hal), Math.min(1, dt * 2.2));
+      const k = Math.min(1, a.t / 0.5);
+      // (a little ahead of him, toward Sinestro, their length along the line between them: from behind Hal, where
+      // the camera is, both are in sight as they form)
+      const ahead = _b.set(-a.side.z, 0, a.side.x).multiplyScalar(VICE.ahead); // (toward Sinestro)
+      for (const [w, sg] of [[A, 1], [B, -1]]) {
+        w.visible = true;
+        w.userData.set('uForm', 0.35 + 0.65 * k);
+        w.position.copy(a.at).addScaledVector(a.side, sg * VICE.gap).add(ahead).setY(base);
+        w.quaternion.setFromUnitVectors(_Zf, _c.copy(a.side).multiplyScalar(-sg));
+      }
+      if (a.t > VICE.wind) { a.phase = 'close'; a.t = 0; this.audio.whoosh(0.4, 0.9); }
+    } else if (a.phase === 'close') {
+      const k = Math.min(1, a.t / VICE.close), gap = VICE.gap + (0.75 - VICE.gap) * k * k, ahead = _a.set(-a.side.z, 0, a.side.x).multiplyScalar(VICE.ahead * (1 - k));
+      for (const [w, sg] of [[A, 1], [B, -1]]) w.position.copy(a.at).addScaledVector(a.side, sg * gap).add(ahead).setY(base);
+      if (k >= 1) {
+        a.phase = 'recover'; a.t = 0;
+        // caught between them: across within their meeting, along within their width, and at their height
+        _b.subVectors(hal, a.at);
+        const across = Math.abs(_b.dot(a.side)), along = Math.abs(_b.x * a.side.z - _b.z * a.side.x), up = hal.y + 1 - base;
+        const caught = across < 2.0 && along < 3.4 && up > -0.5 && up < 4.8;
+        this.audio.explosion(0.4);
+        this.director.shake(0.5, 0.4);
+        if (caught) {
+          const fa = A.position.clone().setY(hal.y + 1.1), fb = B.position.clone().setY(hal.y + 1.1);
+          const guard = P.guardHit(fa) ?? P.guardHit(fb);
+          if (guard === 'parry') { for (const w of this.walls) P.dustFx?.(w.position.clone().setY(hal.y + 1), 24, 2.5); this.expose(hal.clone()); this.onQuip?.('parried'); return; }
+          if (guard === 'block') P.damage(this.harm * VICE.block, fa);
+          else { P.damage(this.harm * VICE.damage, fa); this.onHurtHal?.(); this.director.shake(0.9, 0.5); }
+        }
+      }
+    } else if (a.phase === 'recover') {
+      for (const w of this.walls) w.userData.set('uForm', Math.max(0, 1 - a.t / 0.35));
+      if (a.t > 0.5) { this.endAction(); this.cool = 1.2 + Math.random() * 0.8; }
+    }
+  }
+
+  // The rain: blades of his light, one after another over where Hal is, each falling where its mark is: keep moving
+  // (a shield over his head is no use against it: it's for one who stands still)
+  runRain(a, dt) {
+    const hal = this.player.position;
+    while (a.n < RAIN.count && a.t > 0.25 + a.n * RAIN.every) {
+      const b = this.rain[a.n++];
+      b.at = hal.clone().setY(this.player.flying ? hal.y - 1.0 : 0.05);
+      b.t = 0;
+      b.falling = true;
+      b.struck = false;
+      b.mesh.visible = true;
+      this.audio.constructForm(0.35);
+    }
+    if (a.n >= RAIN.count && a.t > 0.25 + RAIN.count * RAIN.every + RAIN.hang + RAIN.drop + 0.4) { this.endAction(); this.cool = 1.0 + Math.random() * 0.8; }
+  }
+
+  // each blade on its own clock (they outlive the action that threw them by a moment)
+  updateRain(dt, t) {
+    const hal = this.player.position, P = this.powers;
+    for (const b of this.rain) {
+      if (!b.falling) continue;
+      b.t += dt;
+      const fall = clamp((b.t - RAIN.hang) / RAIN.drop);
+      b.mesh.position.copy(b.at).y += RAIN.up * (1 - fall * fall) + 1.0;
+      b.mesh.userData.set('uForm', Math.min(1, b.t / 0.25) * (b.t > RAIN.hang + RAIN.drop + 0.35 ? Math.max(0, 1 - (b.t - RAIN.hang - RAIN.drop - 0.35) / 0.3) : 1));
+      b.mesh.userData.set('uTime', t);
+      b.mark.position.copy(b.at).y += 0.04;
+      b.mark.material.opacity = b.t < RAIN.hang + RAIN.drop ? Math.min(0.9, b.t * 3) * (0.6 + 0.4 * Math.sin(b.t * 22)) : Math.max(0, 0.9 - (b.t - RAIN.hang - RAIN.drop) * 3);
+      if (fall >= 1 && !b.struck) {
+        b.struck = true;
+        P.dustFx?.(b.at.clone(), 18, 2);
+        this.audio.impact?.(0.5);
+        if (Math.hypot(hal.x - b.at.x, hal.z - b.at.z) < RAIN.reach && hal.y - b.at.y > -1.2 && hal.y - b.at.y < 2.6) { P.damage(this.harm * RAIN.damage, b.at.clone().setY(hal.y + 1.2)); this.onHurtHal?.(); }
+      }
+      if (b.t > RAIN.hang + RAIN.drop + 0.7) { b.falling = false; b.mesh.visible = false; b.mark.material.opacity = 0; }
     }
   }
 
@@ -750,7 +868,7 @@ export class Sinestro {
             }
             if (!P.shield.blocks(s.prev)) P.shield.ripple(at);
           }
-          else if (h === player.collider?.handle) { P.damage(SPIKE.damage, s.prev); this.onHurtHal?.(); }
+          else if (h === player.collider?.handle) { P.damage(this.harm * SPIKE.damage, s.prev); this.onHurtHal?.(); }
           P.sparks.emit(14, (q, v) => { q[0] = at.x; q[1] = at.y; q[2] = at.z; v[0] = (Math.random() - 0.5) * 4; v[1] = Math.random() * 3; v[2] = (Math.random() - 0.5) * 4; }, { life: 0.35, size: [0.05, 0], color: this.sparkCol });
           done = true;
         }
@@ -771,6 +889,7 @@ export class Sinestro {
   }
 
   updateConstructs(dt, t) {
+    if (this.extra) { this.updateRain(dt, t); for (const w of this.walls) if (w.visible) w.userData.set('uTime', t); }
     // the blade in his right hand (forming, held, dissolving)
     if (this.blade.form > 0.001) {
       this.rig.bonePosition('hand_R', this.hand);
@@ -815,7 +934,7 @@ export class Sinestro {
     this.powers.watchers.delete(this);
     for (const s of this.spikes) s.mesh.removeFromParent();
     this.blade.dispose();
-    for (const o of [this.object, this.shield, this.fist, this.mark, this.light, this.jet]) o?.removeFromParent();
+    for (const o of [this.object, this.shield, this.fist, this.mark, this.light, this.jet, ...(this.walls ?? []), ...(this.rain ?? []).flatMap((b) => [b.mesh, b.mark])]) o?.removeFromParent();
     this.powers.removeTarget(this.tg);
     this.physics.world.removeRigidBody(this.rb);
     this.physics.dynamics = this.physics.dynamics.filter((d) => d.body !== this.rb);

@@ -426,6 +426,16 @@ export class CrashSite {
     return { body, mesh, mat };
   }
 
+  // Weeks on (Part Eight): the fires burnt out (their lights kept, at nothing: a light taken away recompiles every
+  // material), no sparks off the hull, its core down to a faint glow, the debris cold.
+  cold() {
+    this.isCold = true;
+    this.fireRest = 0;
+    for (const f of this.fires) f.intensity = 0;
+    this.glowBoost = -1.05;
+    for (const m of this.hotDebris) m.emissiveIntensity = 0.0;
+  }
+
   // Secondary blast from the wreck: debris flies, fires flare.
   explode(center = new THREE.Vector3(6.5, 0.6, -3), strength = 7) {
     this.physics.burst(center, strength, 9, 4.5, 2);
@@ -454,7 +464,7 @@ export class CrashSite {
       f.update(dt, t, camera, renderer);
       wu.setLight(i, f.light.position, _fire, f.light.intensity * 0.16);
     });
-    if (Math.random() < dt * 0.7) {
+    if (!this.isCold && Math.random() < dt * 0.7) {
       const c = this.sparkPoint;
       this.sparks.emit(14, (p, v) => {
         p[0] = c.x; p[1] = c.y; p[2] = c.z;
@@ -463,7 +473,7 @@ export class CrashSite {
     }
     this.sparks.update(dt, t, camera, renderer);
     this.shipGlow.emissiveIntensity = 1.2 + Math.sin(t * 9) * 0.3 + (Math.random() < 0.03 ? -1 : 0) + (this.glowBoost ?? 0);
-    for (const m of this.hotDebris) m.emissiveIntensity = Math.max(0.08, m.emissiveIntensity - dt * 0.01);
+    for (const m of this.hotDebris) m.emissiveIntensity = this.isCold ? 0 : Math.max(0.08, m.emissiveIntensity - dt * 0.01);
     for (const fn of this.updaters) fn(dt, t);
   }
 

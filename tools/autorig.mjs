@@ -49,6 +49,8 @@ export const RIG_DEFAULTS = {
                     // for the left arm (mirrored for the right), or { L: [...], R: [...] } with x
                     // signed; z is the middle of the limb there. For a figure posed off any A- or
                     // T-pose (the Thunderers' archer, crouched with his bow drawn)
+  chin: null,       // [y, z] of the chin in metres, given outright: an open mouth stops the search down the face's
+                    // front at the upper teeth (Arkillo), and the lower jaw went to the neck
   bind: [],         // [{ bone, box: [x0, y0, z0, x1, y1, z1] }] in metres: what's inside is left out of
                     // every landmark and weighted wholly to `bone` (wings to the chest, a flail to the
                     // hand that holds it)
@@ -328,6 +330,7 @@ export function autoRig(pos, idx, H, opts = {}) {
       if (z < noseZ - 0.05 * k) break;
       chinY = y; chinZ = z;
     }
+    if (o.chin) [chinY, chinZ] = o.chin;
     const backY = chinY + o.jawBack * H;
     const jawY = (z) => backY + (chinY - backY) * Math.min(1, Math.max(0, (z - neckBack) / (chinZ - neckBack)));
     const headW = (c) => {

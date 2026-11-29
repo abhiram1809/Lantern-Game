@@ -5,7 +5,7 @@ import { SapphireSave, RoamSave } from '../engine/Save.js';
 import { Roam } from './Roam.js';
 import { CAROL_IN, HANGAR_MOUTH } from './Exile.js';
 import { loadProps, prop, hasProp } from '../props/Props.js';
-import { FERRIS_PROPS, LOT, coastX } from '../scenes/Ferris.js';
+import { FERRIS_PROPS, LOT, coastX, loadCity } from '../scenes/Ferris.js';
 import { createRing, createSapphire, createStarSapphire, createKorugarian, createKatma, createAgapo, createWilliamHand } from '../characters/Characters.js';
 import { makePose, still, POSES } from '../characters/Poses.js';
 import { Animator } from '../characters/Rig.js';
@@ -89,7 +89,7 @@ const RAPTURE = makePose({
 // #16, 1962; Geoff Johns's "Mystery of the Star Sapphire", Green Lantern vol. 4 #18-20, 2007): a violet
 // gem comes looking for a woman who loves hard enough, and takes her. Ours: he asks her to dinner and she
 // sets her terms; the pier at night, the ring quiet in his pocket; and the violet light.
-// Black Hand, who took Atrocitus's machine from the building site, is this part's sting and Part Eight's story.
+// Black Hand, who took Atrocitus's machine from the building site, is this part's sting and Part Ten's story.
 export class Sapphire extends Roam {
   get save() { return SapphireSave; }
 
@@ -114,7 +114,7 @@ export class Sapphire extends Roam {
     const { ui, player } = this;
     // (off Earth: no valley to build, only the place itself, which its chapter builds)
     const away = id === 'trail' || id === 'zamaron' || id === 'queen' || id === 'predator', room = id === 'hand';
-    await loadProps(away ? (id === 'trail' ? WAKE_PROPS : ZAMARON_PROPS) : room ? MORTUARY_PROPS : FERRIS_PROPS, (k) => ui.loadStage('props', k));
+    await (away || room ? loadProps(away ? (id === 'trail' ? WAKE_PROPS : ZAMARON_PROPS) : MORTUARY_PROPS, (k) => ui.loadStage('props', k)) : loadCity(FERRIS_PROPS, (k) => ui.loadStage('props', k)));
     if (!away && !room) await this.setupFerrisAsync(); // (in slices, under the loading screen)
     else this.engine.gradeUniforms.uFlash.value = 1; // (each begins out of the flash of arriving)
     ui.clock(this.save.info(id).clock);
@@ -2486,7 +2486,7 @@ export class Sapphire extends Roam {
     // (played on from Zamaron, the valley and the waterfront aren't built yet: under a loading screen)
     if (!this.ferrisScene || !this.pierReady) {
       ui.loadStart('Part Seven · The way home', [['props', 'Loading Coast City', 3], ['scene', 'Building the valley', 4], ['city', 'Building the waterfront', 3], ['shaders', 'Getting the light right', 3]]);
-      await loadProps(FERRIS_PROPS, (k) => ui.loadStage('props', k));
+      await loadCity(FERRIS_PROPS, (k) => ui.loadStage('props', k));
       await this.setupFerrisAsync();
       await this.prepPier();
     }
@@ -3189,7 +3189,7 @@ export class Sapphire extends Roam {
     const { ui, director, audio, player, powers } = this;
     this.takeControl();
     ui.objective(null);
-    if (!this.ferrisScene) { ui.loadStart('Part Seven · The morning after', [['props', 'Loading Coast City', 3], ['scene', 'Building the valley', 4], ['shaders', 'Getting the light right', 2]]); await loadProps(FERRIS_PROPS, (k) => ui.loadStage('props', k)); await this.setupFerrisAsync(); }
+    if (!this.ferrisScene) { ui.loadStart('Part Seven · The morning after', [['props', 'Loading Coast City', 3], ['scene', 'Building the valley', 4], ['shaders', 'Getting the light right', 2]]); await loadCity(FERRIS_PROPS, (k) => ui.loadStage('props', k)); await this.setupFerrisAsync(); }
     const f = this.setupFerris(), cock = this.cockpitOf(f);
     ui.clock(this.save.info('hangar').clock);
     f.day?.();
@@ -3470,10 +3470,10 @@ export class Sapphire extends Roam {
     }, ease.linear).then(() => { for (const o of motes) { o.sp.removeFromParent(); o.sp.material.dispose(); } });
   }
 
-  // The end of Part Seven (Part Eight, Black Hand's, is still to come)
+  // The end of Part Seven (Black Hand's story is Part Ten's)
   async partSevenEnd() {
     const { ui } = this;
-    const pick = await ui.screen({ kicker: 'Part Seven · Sapphire', title: 'THE END', subtitle: 'of Part Seven', body: 'Carol came home herself, the gem hers, and nobody’s queen. Zamaron is on the star chart now. And under a funeral home in Coast City, William Hand has found a use for what Atrocitus left behind. Part Eight, his story, is still to come.', buttons: ['Free roam', 'Quit to title'] });
+    const pick = await ui.screen({ kicker: 'Part Seven · Sapphire', title: 'THE END', subtitle: 'of Part Seven', body: 'Carol came home herself, the gem hers, and nobody’s queen. Zamaron is on the star chart now. And under a funeral home in Coast City, William Hand has found a use for what Atrocitus left behind. His story is still to come. Part Eight begins on Monday, with Carol, in Hangar Two.', buttons: ['Free roam', 'Quit to title'] });
     if (pick === 0) { RoamSave.resumeAfterReload('world'); await new Promise(() => {}); return; }
     location.hash = '';
     location.reload();

@@ -196,6 +196,8 @@ export function shoreKind(id, x, z) {
 // ------------------------------------------------------------------------------------------------ the baked grids
 let T = null;
 export const terrainReady = () => !!T;
+// (or baked in a worker, begun before it's wanted, and its grids taken as they come: city/Ahead.js)
+export const adoptTerrain = (t) => { if (t && !T) T = t; return T; };
 // built a stage at a time (city/Slice.js), or all at once by the first that needs it
 export function* bakeTerrain() {
   if (T) return T;

@@ -4,7 +4,7 @@ import { Physics } from '../engine/Physics.js';
 import { createSky, skyColor } from '../fx/Sky.js';
 import { Particles } from '../fx/Particles.js';
 import { noiseTexture, pbrMaterial } from '../fx/Textures.js';
-import { prop, piece, meshes, boundsIn, hasProp } from '../props/Props.js';
+import { prop, piece, meshes, boundsIn, hasProp, loadProps } from '../props/Props.js';
 import { Smash } from '../props/Smash.js';
 import { makeCar } from '../props/Car.js';
 import { blockSteps, BLOCK_PROPS } from '../city/HalsBlock.js';
@@ -22,6 +22,8 @@ import { BRIDGE, MEMORIAL, coastAt, highwayDistance } from '../city/Layout.js';
 import { bakeTerrain, terrainTextures, TERRAIN_GLSL, sdfAt, zoneAt, terrainY, hillsY, bankY, kindAt, WATER_Y, COARSE, W_BANK } from '../city/Terrain.js';
 import { ReliefTiles } from '../city/Relief.js';
 import { cityWater, quayWalls, quayColliders, WATER_AREA } from '../city/Water.js';
+import { beginCity, terrainIn } from '../city/Ahead.js';
+import { signsPainted } from '../city/Signs.js';
 // The ground's colliders round the city (Ferris.roadGround; the lot's frame): a heightfield every 4 m over the city and
 // its waters (the beds under them), another up the river into the valley, every 2 m over the hills
 const CITY_FIELD = { x0: -2200, x1: 1952, z0: -2100, z1: 4400, step: 4 };
@@ -95,6 +97,12 @@ const LOOSE = {
   stand: { kind: 'breaks', strong: 16, mass: 350 }, toolbox: { mass: 140 }, drums: { mass: 240 }, cones: { mass: 20, stuff: 'plastic', glass: false },
   tug: { kind: 'car', mass: 1600 }, forklift: { kind: 'car', mass: 2600 }, fueltruck: { kind: 'car', mass: 9000, give: 8 },
 };
+// The city's props loaded (with any others asked for), and meanwhile, in workers, what its build can have ahead of
+// them: the terrain and Highway 1 (city/Ahead.js). Every chapter that builds the city loads through this.
+export function loadCity(names = FERRIS_PROPS, onProgress = null) {
+  beginCity();
+  return loadProps(names, onProgress);
+}
 export const FERRIS_PROPS = ['phoenix', 'fairheaven', 'negotiator', 'sialia', 'fairheaven_sw', 'prototype', 'palms', 'apartment', 'stand', 'fueltruck', 'tug', 'cones', 'toolbox', 'drums', 'forklift',
   'office1', 'office2', 'office3', 'office4', 'office5', 'office6', 'cityprops', 'busstop', 'billboard', 'booth', 'f104', ...BLOCK_PROPS]; // (the F-104: the offices' model of it)
 // the street kit's pieces (cityprops), by part name
@@ -156,7 +164,14 @@ export class Ferris {
 
   build() { runSteps(this.steps()); return this; }
   // built a stage at a time, the browser let in between (in one frame it held the page 1.7 s)
-  async buildAsync(onProgress) { await sliced(this.steps(), 24, { key: 'ferris', expect: 900, onProgress }); return this; }
+  async buildAsync(onProgress) {
+    beginCity(); // (if loadCity didn't: the highway's still the worker's while the rest is built)
+    await terrainIn(); // (the terrain's grids, baked in a worker while the props loaded)
+    this.sliced = true; // (in slices: what's still coming from a worker can be waited for, city/Ahead.js)
+    await sliced(this.steps(), 24, { key: 'ferris', expect: 900, onProgress });
+    await signsPainted(); // (the shops' signs, painted by workers while the town was built: city/Signs.js)
+    return this;
+  }
 
   *steps() {
     const s = this.scene;
@@ -186,22 +201,26 @@ export class Ferris {
     this.blockOn = hasProp('ac_units'); // Hal's block is built (city/HalsBlock.js): what stood on its stretch steps aside
     this.cityOn = this.blockOn; // (and the rest of the city round it, streamed: city/Stream.js; free roam's)
     // the lie of the land: where the water is, the shores, the hills (city/Terrain.js), baked once for everything
+    // (the names on the yields: where each part begins, for the load's profile, engine/Slice.js)
+    yield 'terrain';
     yield* bakeTerrain();
     this.buildLight();
     this.buildGround();
-    yield;
+    yield 'relief';
     s.add(yield* this.desertRelief.build());
     // the city's ground (city/Ground.js: Stream.js puts it in the scene)
+    yield 'cityGround';
     if (this.cityOn) yield* buildCityGround();
+    yield 'field';
     this.buildRunway();
     this.buildHangars();
-    yield;
+    yield 'office';
     this.buildTower();
     this.buildOffice();
-    yield;
+    yield 'road';
     this.buildRoad();
     this.buildMesas();
-    yield;
+    yield 'apron';
     this.jet = prop('prototype');
     this.jet.position.copy(JET_SPOT);
     this.jet.rotation.y = Math.PI / 2;
@@ -209,20 +228,22 @@ export class Ferris {
     this.jetBodies = this.solid(this.jet, JET_PARTS);
     this.buildApronProps();
     this.buildStaffLot();
-    yield;
+    yield 'lots';
     this.buildApartmentLot();
-    yield;
+    yield 'buildCity';
     // Hal's block (src/city): the boulevard from his lot to the crossing, built to the open world's
     // standard; buildCity leaves that stretch to it
     this.buildCity();
-    yield;
+    yield 'halsBlock';
     // things far from the camera aren't drawn (city/Lod.js): the block's own tiers, and everything else
-    // Smash holds by its size (a bin from 160 m, a car from 260, a shed from 600; buildings always)
+    // Smash holds by its size (a bin from 75 m, a crate from 200, a car from 260, a shed from 600; buildings always)
     this.lod = new Lod(s); // (its far cars batched into the scene: city/Lod.js FarCars)
     const drawn = new Set();
     if (this.blockOn) this.block = yield* blockSteps(this, LOT, this.lod, drawn);
     // (with the blocks round Hal's lot built now: every chapter that starts there opens on them, not on their boxes)
-    if (this.cityOn) { this.city = new CityStream(this); yield* this.city.steps(); yield* this.city.fill(0, 0, 200); }
+    yield 'cityStream';
+    if (this.cityOn) { this.city = new CityStream(this); yield* this.city.steps(); yield 'cityFill'; yield* this.city.fill(0, 0, 200); }
+    yield 'cars';
     // Hal's home's trees and bushes (city/HalsHome.js) in the city's tree field
     if (this.city && this.block) for (const t of this.block.homeTrees) this.city.trees.add(t.kind, t.x + LOT.x, t.y, t.z + LOT.z, t.h, t.w, undefined, t.tint);
     // Hal's car: sun-faded maroon, the driver's door in primer
@@ -235,9 +256,9 @@ export class Ferris {
     s.add(this.exhaust.points);
     for (const it of this.smash.items) {
       if (drawn.has(it.object) || !it.object.children.length && !it.object.isMesh) continue;
-      if (it.kind === 'car') { this.lod.addCar(it.object, 260, it, { near: 4, far: 16 }); continue; } // (parked: merged beyond 4 m, batched beyond 16)
+      if (it.kind === 'car') { this.lod.addCar(it.object, 260, it, { near: 6, low: 16, far: 32 }); continue; } // (parked: merged beyond 6 m, simplified beyond 16, batched beyond 32)
       const r = it.radius ?? 1;
-      this.lod.add(it.object, r < 1.2 ? 55 : r < 4 ? 160 : r < 12 ? 600 : Infinity, { moves: it.kind !== 'solid', shadow: r < 1.2 ? 25 : r < 4 ? 60 : r < 12 ? 120 : Infinity });
+      this.lod.add(it.object, r < 1.2 ? 75 : r < 4 ? 200 : r < 12 ? 600 : Infinity, { moves: it.kind !== 'solid', shadow: r < 1.2 ? 25 : r < 4 ? 60 : r < 12 ? 120 : Infinity });
     }
     // the prototypes: the one on the apron (it flies: measured where it is), the airframe in Hangar Two
     const onApron = (o) => { for (let a = o; a; a = a.parent) if (a === this.jet) return true; return false; };

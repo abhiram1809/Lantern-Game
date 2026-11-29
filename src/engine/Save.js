@@ -114,6 +114,42 @@ export const SAPPHIRE_CHECKPOINTS = [
   { id: 'hand', label: 'Black Hand', clock: '2:12 AM' },
 ];
 
+// Part Eight, "Fear" (the user's pick, 2026-11-25: the Sinestro Corps, Black Hand left for Part Ten): the Monday he's
+// rehired, a price on his head from Abin Sur's son (Johns's "Wanted: Hal Jordan", Green Lantern vol. 4 #14-17), then
+// the Sinestro Corps (the "Sinestro Corps War", 2007). Only the chapters built so far are listed: each is added here
+// as it's built (the chapter menu and `run` walk this list).
+export const FEAR_CHECKPOINTS = [
+  { id: 'monday', label: 'Monday', clock: '8:56 AM' },
+  { id: 'hunted', label: 'Wanted', clock: '9:24 AM' },
+  { id: 'amon', label: 'Abin Sur’s son', clock: 'THE LAKE · 11:52 PM' },
+  { id: 'rings', label: 'Every Lantern', clock: 'THE LAKE · 12:06 AM' },
+  { id: 'capture', label: 'Qward', clock: 'QWARD · THE ANTIMATTER UNIVERSE' },
+  { id: 'siege', label: 'The siege of Oa', clock: 'OA · THE CENTRAL BATTERY' },
+  { id: 'parallax', label: 'Inside', clock: 'THE AIRFIELD · SUNSET' },
+  { id: 'invasion', label: 'Coast City', clock: 'COAST CITY · 1:12 AM' },
+  { id: 'rematch', label: 'Sinestro', clock: 'CIVIC PLAZA · 1:48 AM' },
+  { id: 'laws', label: 'The new laws', clock: 'OA · THE SCIENCELLS' },
+];
+
+// Part Nine, "Rage" (the user's pick, 2026-11-28, from my pitch the same day): Geoff Johns's "Rage of the Red Lanterns"
+// (Green Lantern vol. 4 #26-28, Final Crisis: Rage of the Red Lanterns, #36-38), then "Agent Orange" (#39-42). Built out of
+// order (the convoy first: it needs none of the models still to come), and listed as each is built.
+export const RAGE_CHECKPOINTS = [
+  { id: 'stray', label: 'Dexter', clock: 'COAST CITY · 1:40 AM' },
+  { id: 'remnants', label: 'Varva', clock: 'VARVA · SECTOR 786 · DUSK' },
+  { id: 'verdict', label: 'The verdict', clock: 'OA · THE HALL OF THE GUARDIANS' },
+  { id: 'convoy', label: 'The transfer', clock: 'SECTOR 1417 · THE TRANSFER' },
+  { id: 'odym', label: 'Odym', clock: 'ODYM · SECTOR 1' },
+  { id: 'bloodlake', label: 'The lake of blood', clock: 'YSMAULT · SECTOR 666' },
+  { id: 'redring', label: 'The red ring', clock: 'YSMAULT · THE LAKE OF BLOOD' },
+  { id: 'hope', label: 'The blue ring', clock: 'ODYM · SECTOR 1' },
+  { id: 'interlude', label: 'Two rings', clock: 'FERRIS AIRCRAFT · 6:55 AM' },
+  { id: 'vega', label: 'Vega', clock: 'OA · THE HALL OF THE GUARDIANS' },
+  { id: 'okaara', label: 'Okaara', clock: 'OKAARA · THE VEGA SYSTEM' },
+  { id: 'avarice', label: 'Agent Orange', clock: 'OKAARA · LARFLEEZE’S PALACE' },
+  { id: 'ryut', label: 'Sector 666', clock: 'RYUT · SECTOR 666' },
+];
+
 function readCookie(key) {
   const m = document.cookie.match(new RegExp(`(?:^|; )${key}=([^;]*)`));
   return m ? decodeURIComponent(m[1]) : null;
@@ -196,8 +232,10 @@ export const PrisonerSave = createSave({ part: 'prisoner', key: 'gl_prisoner_v1'
 export const ProbationSave = createSave({ part: 'probation', key: 'gl_probation_v1', checkpoints: PROBATION_CHECKPOINTS, label: 'Part Five · Probation', first: 'rent' });
 export const ExileSave = createSave({ part: 'exile', key: 'gl_exile_v1', checkpoints: EXILE_CHECKPOINTS, label: 'Part Six · Exile', first: 'dawn' });
 export const SapphireSave = createSave({ part: 'sapphire', key: 'gl_sapphire_v1', checkpoints: SAPPHIRE_CHECKPOINTS, label: 'Part Seven · Sapphire', first: 'ask' });
+export const FearSave = createSave({ part: 'fear', key: 'gl_fear_v1', checkpoints: FEAR_CHECKPOINTS, label: 'Part Eight · Fear', first: 'monday' });
+export const RageSave = createSave({ part: 'rage', key: 'gl_rage_v1', checkpoints: RAGE_CHECKPOINTS, label: 'Part Nine · Rage', first: 'stray' });
 export const RoamSave = createSave({ part: 'roam', key: 'gl_roam_v1', checkpoints: ROAM_CHECKPOINTS, label: 'Free roam', first: 'world' });
-export const PARTS = { awakening: Save, corps: CorpsSave, coast: CoastSave, prisoner: PrisonerSave, probation: ProbationSave, exile: ExileSave, sapphire: SapphireSave, roam: RoamSave };
+export const PARTS = { awakening: Save, corps: CorpsSave, coast: CoastSave, prisoner: PrisonerSave, probation: ProbationSave, exile: ExileSave, sapphire: SapphireSave, fear: FearSave, rage: RageSave, roam: RoamSave };
 
 // Free roam is open once Part Six is finished.
 export const freeRoamOpen = () => ExileSave.load().reached.includes('yellow') || RoamSave.load().reached.length > 0;

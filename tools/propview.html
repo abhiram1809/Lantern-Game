@@ -33,12 +33,14 @@ let current = null;
 // views: [yaw, pitch, zoom] about the model's centre (yaw 0 looks at its front, +Z)
 const VIEWS = [[0.6, 0.25, 1], [0, 0.05, 1], [Math.PI / 2, 0.05, 1], [Math.PI, 0.2, 1], [-2.3, 0.45, 1], [0.9, 0.15, 0.45]];
 
-window.view = async (src, { views = VIEWS, focus = null, hide = null, yaw = 0 } = {}) => {
+// (`pose(scene)`: called on the loaded model before it's drawn, to move its parts)
+window.view = async (src, { views = VIEWS, focus = null, hide = null, yaw = 0, pose = null } = {}) => {
   if (current) scene.remove(current);
   const gltf = await loader.loadAsync(src);
   current = gltf.scene;
   current.rotation.y = yaw;
   scene.add(current);
+  pose?.(current);
   current.updateMatrixWorld(true);
   const lines = [];
   current.traverse((o) => {

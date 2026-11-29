@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STATS, levelOf, money } from '../story/Life.js';
+import { STATS, levelOf, money, levelGrowth, TIER2_LEVEL } from '../story/Life.js';
 import { APPS } from './Phone.js';
 import { prop, hasProp, loadProps } from '../props/Props.js';
 import { PARTS } from '../engine/Save.js';
@@ -123,7 +123,7 @@ export class InventoryUI {
     return (this.reachedSet = set);
   }
 
-  // ---------------------------------------------------------------- drawing it
+    // ---------------------------------------------------------------- drawing it
   render() {
     const s = this.story, life = s.life, powers = s.powers;
     this.reachedSet = null;
@@ -153,6 +153,8 @@ export class InventoryUI {
       const rows = [
         ['Public opinion', `${Math.round(life.opinion)} · ${life.mood}`],
         ['XP', `${life.d.xp} · level ${lv.level}, ${lv.into}/${lv.need} to the next`],
+        ['Level ' + lv.level + ' (over base Hal)', levelLine(lv.level)],
+        ['Second tier (3)', lv.level >= TIER2_LEVEL ? 'Energy Blast' : `opens at level ${TIER2_LEVEL}`],
         ['Constructs (total)', `${life.count('constructs')} made`],
         ['Utility', `focus ${st.focus}, willpower ${st.willpower} of ${10}`],
         ['Attack', `power ${st.power} of 10`],
@@ -280,4 +282,9 @@ export class InventoryUI {
   }
 }
 
+// what his level alone has made of the ring (story/Life.js levelGrowth), before any point
+function levelLine(level) {
+  const L = levelGrowth(level), up = (k) => `+${Math.round((k - 1) * 100)}%`;
+  return level > 1 ? `costs −${Math.round((1 - L.cost) * 100)}%, blows ${up(L.damage)}, health ${up(L.health)}, flight ${up(L.fly)}` : 'base Hal: every level adds to it';
+}
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

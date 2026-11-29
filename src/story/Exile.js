@@ -6,10 +6,10 @@ import { voyage } from './Voyage.js';
 import { POSES, still } from '../characters/Poses.js';
 import { Animator } from '../characters/Rig.js';
 import { Locomotion } from '../characters/Mocap.js';
-import { createKorugarian, createKatma, createRing, yellowLantern } from '../characters/Characters.js';
+import { createKorugarian, createKatma, createRing, yellowLantern, redSymbolTexture, symbolTexture } from '../characters/Characters.js';
 import { createBubble } from '../fx/GreenLight.js';
 import { glowTexture } from '../fx/Textures.js';
-import { FERRIS_PROPS } from '../scenes/Ferris.js';
+import { FERRIS_PROPS, loadCity } from '../scenes/Ferris.js';
 import { HALL, DAIS_TOP } from '../scenes/Hall.js';
 import { BALCONY, FORECOURT, PEDESTAL_TOP, CROWD_FRONT } from '../scenes/Korugar.js';
 import { loadProps } from '../props/Props.js';
@@ -51,7 +51,7 @@ export class Exile extends Probation {
 
   async prepare(id) {
     const { ui, player } = this;
-    await loadProps(FERRIS_PROPS, (k) => this.ui.loadStage('props', k));
+    await loadCity(FERRIS_PROPS, (k) => this.ui.loadStage('props', k));
     if (id === 'dawn') await this.setupFerrisAsync(); // (in slices, under the loading screen)
     ui.clock(this.save.info(id).clock);
     this.ring = createRing();
@@ -1619,14 +1619,45 @@ const _Y = new THREE.Vector3(0, 1, 0), _Zf = new THREE.Vector3(0, 0, 1), _qr = n
 const FALLEN = [{ x: 0, z: 8, r: 2.4 }, { x: 0, z: 12.5, r: 2.4 }, { x: 0, z: 17, r: 2.4 }];
 
 // A Lantern's ring in the yellow light: the Weaponers' ring for Sinestro (the same shape: ours).
-function fearRing(ring) {
+// a Blue Lantern's ring (Part Nine: Saint Walker's): the metal pale blue-steel, its face the Blue Lanterns' symbol lit blue
+export function blueRing(ring) {
+  const [metal, face] = ring.userData.materials;
+  metal.color.set(0x9fc0ec); metal.emissive.set(0x2a5cc0);
+  face.map = face.emissiveMap = symbolTexture('blue', 'face');
+  face.emissive.set(0x7ab8ff);
+  face.needsUpdate = true;
+  return ring;
+}
+// the Orange Lanterns' (Larfleeze's, Part Nine): its metal orange, its face their symbol
+export function orangeRing(ring) {
+  const [metal, face] = ring.userData.materials;
+  metal.color.set(0xff9a30); metal.emissive.set(0xd85a00);
+  face.map = face.emissiveMap = symbolTexture('orange', 'face');
+  face.emissive.set(0xffa040);
+  face.needsUpdate = true;
+  return ring;
+}
+export function fearRing(ring) {
   const [metal, face] = ring.userData.materials;
   metal.color.set(0xffc230); metal.emissive.set(0xffa010);
+  // (its face the Sinestro Corps' own symbol)
+  face.map = face.emissiveMap = symbolTexture('fear', 'face');
   face.emissive.set(0xffd060);
+  face.needsUpdate = true;
+  return ring;
+}
+// a Red Lantern's ring (Part Nine): the red of its light
+export function redRing(ring) {
+  const [metal, face] = ring.userData.materials;
+  metal.color.set(0xb01808); metal.emissive.set(0xa00a04);
+  // (its face the Red Lanterns' own symbol, not the Green Lantern's in red)
+  face.map = face.emissiveMap = redSymbolTexture('face');
+  face.emissive.set(0xff3a20);
+  face.needsUpdate = true;
   return ring;
 }
 // a glow that travels with it (its own is a few millimetres across)
-function fearGlow(ring) {
+export function fearGlow(ring) {
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(undefined, 'rgba(255,255,255,0.3)'), color: new THREE.Color(2.4, 1.6, 0.25), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   const light = new THREE.PointLight(0xffb030, 0, 4, 2);
   ring.add(sprite, light);

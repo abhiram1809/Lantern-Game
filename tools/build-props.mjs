@@ -264,6 +264,74 @@ export const PROPS = [
   // skeleton and clips, kept whole (the rig's control widgets dropped); fifteen metres, nose to tail
   { name: 'predator', src: 'assets/props/predator.glb', forward: '+z', length: 15, tex: 1024, drop: /Shape|^Circle_0$/,
     title: 'Prowler Dragon Variant Rig', author: 'DM-913 (SuperKapoo913)', uid: '7ee71aaf323d426bbbdf28d73d55bbd9' },
+  // Part Nine's cold open: the trash bag Dex-Starr's thrown off the Bay Bridge in, the tin of fish he's lured with (Poly
+  // Haven's, CC0: authors from its asset info, 2026-11-29)
+  // Stel (Part Nine, `vega`), the robot Lantern of Sector 3009, lying branded on the Hall's dais: isramtz's robot, cut down;
+  // its one plain material (spec-gloss, which three no longer reads) is the game's own paint (story/Vega.js)
+  { name: 'stel', tris: 70000, error: 0.003, src: 'assets/props/stel.glb', forward: '+z', height: 3.0, tex: 512,
+    title: 'Robot', author: 'isramtz', uid: 'e3a4ce61214e494b99a8e32d1a56419c' },
+  // Part Nine's sting on Ryut: the hands out of the ground, made from CohiTrippy's skeletal arm (licence and author read on
+  // its Sketchfab page by an agent, 2026-11-29), scaled up in the game
+  { name: 'bone_arm', src: 'assets/props/bone_arm.glb', forward: '+x', scale: 1, origin: 'centre', tex: 1024, near: 1.5, title: 'Skeleton arm', author: 'CohiTrippy', uid: 'd106d3a0a91a4e11a4db07f72441e27d' },
+  // Part Nine's Okaara, Larfleeze's hoard (2026-11-29: found, licences and authors read from their sources, by an agent;
+  // Poly Haven's CC0, the museums' scans CC0 (`cc0`), the rest CC BY), cut down for being drawn by the hundred
+  { name: 'coins_wide', tris: 6000, error: 0.01, src: 'assets/props/coins_wide.glb', forward: '+z', length: 0.75, tex: 512, near: 1.5, title: 'Pile Of Coins', author: 'SebastianSosnowski', uid: '57696781b083431685ff74889156d371' },
+  { name: 'roman_coins', tris: 3000, error: 0.01, src: 'assets/props/roman_coins.glb', forward: '+z', length: 0.4, tex: 512, near: 1.5, title: 'Roman Coins', author: 'denis_cliofas', uid: 'ea59329cf7204686b0b4a6badd70754d' },
+  { name: 'coins_stacks', tris: 3000, error: 0.01, src: 'assets/props/coins_stacks.glb', forward: '+z', height: 0.14, tex: 512, near: 1.0, title: 'Pile of Coins (4)', author: 'SebastianSosnowski', uid: 'd7036943cf8047519481e985fc999418' },
+  { name: 'treasure_chest', tris: 6000, error: 0.01, src: 'assets/props/treasure_chest.glb', forward: '+z', length: 0.96, tex: 1024, near: 1.5, title: 'Treasure Chest', author: 'Rico Cilliers', ph: 'treasure_chest' },
+  { name: 'brass_goblets', tris: 3000, error: 0.01, src: 'assets/props/brass_goblets.glb', forward: '+z', height: 0.27, tex: 512, near: 1.0, title: 'Brass Goblets', author: 'Tina', ph: 'brass_goblets' },
+  { name: 'golden_goblet', tris: 3000, error: 0.01, src: 'assets/props/golden_goblet.glb', forward: '+z', height: 0.3, tex: 512, near: 1.0, title: 'Golden Goblet', author: 'Mandrake', uid: 'a69c357fe0ab4c28bdeebfe6671c0e7e' },
+  { name: 'golden_crown', tris: 3000, error: 0.01, src: 'assets/props/golden_crown.glb', forward: '+z', height: 0.2, tex: 512, near: 1.0, title: 'Golden crown', author: 'Pieter Ferreira', uid: '5689a9525a2c425d93f7d483b93d8cfa' },
+  { name: 'brass_candleholders', tris: 6000, error: 0.01, src: 'assets/props/brass_candleholders.glb', forward: '+z', height: 0.83, tex: 512, near: 1.5, title: 'Brass Candleholders', author: 'Tina', ph: 'brass_candleholders' },
+  { name: 'ding_censer', tris: 9000, error: 0.01, src: 'assets/props/ding_censer.glb', forward: '+z', height: 1.1, tex: 1024, near: 1.5, title: 'Ding censer with an openwork cover', author: 'Virtual Museums of Małopolska', uid: '1034cd8e4df5430cb874f012415a43b0', cc0: true },
+  { name: 'globe', tris: 4000, error: 0.01, src: 'assets/props/globe.glb', forward: '+z', height: 0.5, tex: 512, near: 1.5, title: 'Antique Globe', author: 'Matthew Collings', uid: '78b47132c6be42bcb664545a69b380d9' },
+  { name: 'gramophone', tris: 4545, error: 0.01, src: 'assets/props/gramophone.glb', forward: '+z', height: 0.6, tex: 512, near: 1.5, title: 'Vintage Gramophone', author: 'Maxim Mavrichev', uid: 'a7508a4233a344008029d21a2f0024bd' },
+  { name: 'chandelier', tris: 8000, error: 0.01, src: 'assets/props/chandelier.glb', forward: '+z', height: 1.0, tex: 512, near: 2.0, title: 'Chandelier 03', author: 'Kirill Sannikov', ph: 'Chandelier_03' },
+  { name: 'ornate_mirror', tris: 4000, error: 0.01, src: 'assets/props/ornate_mirror.glb', forward: '+z', height: 0.74, tex: 512, near: 1.5, title: 'Ornate Mirror 01', author: 'James Ray Cock', ph: 'ornate_mirror_01' },
+  { name: 'brass_vase', tris: 4000, error: 0.01, src: 'assets/props/brass_vase.glb', forward: '+z', height: 0.69, tex: 512, near: 1.5, title: 'Brass Vase 01', author: 'Rico Cilliers', ph: 'brass_vase_01' },
+  { name: 'porcelain_vase', tris: 3000, error: 0.01, src: 'assets/props/porcelain_vase.glb', forward: '+z', height: 0.44, tex: 512, near: 1.5, title: 'Antique Ceramic Vase 01', author: 'James Ray Cock', ph: 'antique_ceramic_vase_01' },
+  { name: 'amphora', tris: 5000, error: 0.01, src: 'assets/props/amphora.glb', forward: '+z', height: 0.55, tex: 512, near: 1.5, title: '1970.16 Neck Amphora', author: 'Cleveland Museum of Art', uid: '0bb2525bdd734bf69d5a7b2b051928ad', cc0: true },
+  { name: 'lion_head', tris: 6000, error: 0.01, src: 'assets/props/lion_head.glb', forward: '+z', height: 0.44, tex: 512, near: 1.5, title: 'Lion Head', author: 'Tina', ph: 'lion_head' },
+  { name: 'marble_bust', tris: 5000, error: 0.01, src: 'assets/props/marble_bust.glb', forward: '+z', height: 0.52, tex: 512, near: 1.5, title: 'Marble Bust 01', author: 'Rico Cilliers', ph: 'marble_bust_01' },
+  { name: 'ship_bell', tris: 5000, error: 0.01, src: 'assets/props/ship_bell.glb', forward: '+z', height: 0.45, tex: 512, near: 1.5, title: 'Mary Rose Bell', author: 'MicroPasts', uid: 'ad399a15ec484cd18fdbe4f96c65c7d0' },
+  { name: 'cannon', tris: 8000, error: 0.01, src: 'assets/props/cannon.glb', forward: '+z', length: 2.3, tex: 512, near: 2.0, title: 'Cannon 01', author: 'Yann Kervran, James Ray Cock', ph: 'cannon_01' },
+  { name: 'gothic_statue', tris: 12000, error: 0.01, src: 'assets/props/gothic_statue.glb', forward: '+z', height: 1.74, tex: 1024, near: 2.0, title: 'Gothic Statue', author: 'Benny Weimer', ph: 'gothic_statue' },
+  { name: 'apollo_statue', tris: 12000, error: 0.01, src: 'assets/props/apollo_statue.glb', forward: '+z', height: 2.24, tex: 1024, near: 2.0, title: 'Apollo Belvedere', author: 'Rigsters', uid: '9b67614ab3f9422d9f6c88fb4fdd60cc' },
+  { name: 'ramesses_bust', tris: 10000, error: 0.01, src: 'assets/props/ramesses_bust.glb', forward: '+z', height: 2.7, tex: 1024, near: 2.0, title: 'Colossal Bust Ramesses II - Livestream Tutorial', author: 'Thomas Flynn', uid: '62ffe231f1664b84ae8c263a77b83e15' },
+  { name: 'buddha_gilt', tris: 12000, error: 0.01, src: 'assets/props/buddha_gilt.glb', forward: '+z', height: 2.4, tex: 1024, near: 2.0, title: 'Tibetan Amoghasiddhi Buddha, 13th C CE', author: 'Minneapolis Institute of Art', uid: 'a2c46e73a9294f32ab12520c6b87a079', cc0: true },
+  { name: 'lion_serpent', tris: 20000, error: 0.01, src: 'assets/props/lion_serpent.glb', forward: '+z', height: 2.2, tex: 1024, near: 2.0, title: 'Lion Crushing a Serpent', author: 'Rigsters', uid: 'd5e6b6a11da646f68a5fcba661dcae99' },
+  { name: 'horse_armour', tris: 20000, error: 0.01, src: 'assets/props/horse_armour.glb', forward: '+z', height: 2.7, tex: 1024, near: 2.0, title: '1964.88 Armor for Man and Horse', author: 'Cleveland Museum of Art', uid: 'faca2ad557f64809b598c3a646a8804f', cc0: true },
+  { name: 'old_car', tris: 4851, error: 0.01, src: 'assets/props/old_car.glb', forward: '+x', length: 4.2, tex: 1024, near: 2.0, title: 'Pirozhok Scan Retopo (Free Scan), a retopology of Mikhail Volkov’s scan (CC BY)', author: 'Renafox', uid: '07bc48134b364d4f8a43d288b3a0282d' },
+  { name: 'apollo_capsule', tris: 12000, error: 0.01, src: 'assets/props/apollo_capsule.glb', forward: '+z', height: 3.2, tex: 1024, near: 3.0, title: '[Public Test Scan] Apollo 10 Capsule', author: 'Thomas Flynn', uid: '4581bf090daa400a81156eef3936a981' },
+  { name: 'aztec_throne', tris: 10555, error: 0.01, src: 'assets/props/aztec_throne.glb', forward: '+z', height: 2.2, tex: 1024, near: 2.0, title: 'Aztec Throne', author: 'arnaud.sgz', uid: 'db646b285a6044db99e33116c1927111' },
+  { name: 'hoard_container', tris: 11098, error: 0.01, src: 'assets/props/hoard_container.glb', forward: '+x', length: 12.2, tex: 1024, near: 3.0, title: 'Freight shipping container - Rusted', author: 'Sousinho', uid: '2b787d1a02174d0bbca9eac34eb3a486' },
+  { name: 'dutch_ship', tris: 30000, error: 0.01, src: 'assets/props/dutch_ship.glb', forward: '+x', length: 24, tex: 1024, near: 4.0, title: 'Dutch Ship Medium', author: 'James Ray Cock, Rico Cilliers, Nicolò Zubbini', ph: 'dutch_ship_medium' },
+  { name: 'space_shuttle', tris: 40000, error: 0.01, src: 'assets/props/space_shuttle.glb', forward: '+z', length: 37, tex: 1024, near: 6.0, title: 'Orbiter Space Shuttle OV-103 Discovery', author: 'The Smithsonian Institution', uid: '5f7176a2ae284d6b99fc970c9d265c04', cc0: true },
+  { name: 'alien_cruiser', tris: 40000, error: 0.01, src: 'assets/props/alien_cruiser.glb', forward: '+x', length: 64, tex: 1024, near: 8.0, title: 'D.S.S. Harbinger battle cruiser', author: 'Comrade1280', uid: '474f62d00ed54212b37f93ce91569c53' },
+  { name: 'moai', tris: 20000, error: 0.01, src: 'assets/props/moai.glb', forward: '+z', height: 6, tex: 1024, near: 3.0, title: 'Tête monumentale de Moaï', author: 'LZCreation', uid: '1de8bfcb4e2e47d6a0c6a4e484001b0e' },
+  { name: 'sphinx', tris: 18999, error: 0.01, src: 'assets/props/sphinx.glb', forward: '+z', length: 12, tex: 1024, near: 3.0, title: 'Sphinx, Museum of the French Foreign Legion', author: '3Dystopia', uid: '39c0e75a6ef6420f9f73430a47f47a82' },
+  { name: 'lamassu', tris: 15009, error: 0.01, src: 'assets/props/lamassu.glb', forward: '+z', height: 5, tex: 1024, near: 3.0, title: 'Persian Lamassu Gates of All Nations Persepolis', author: 'Shahriar Shahrabi', uid: 'ffc567af93da4c208664194f50b3e71a' },
+  { name: 'trashbag', src: 'assets/props/trashbag.glb', forward: '+z', scale: 1, tex: 1024, title: 'Trashbag', author: 'Benny Weimer', ph: 'trashbag' },
+  { name: 'tuna', src: 'assets/props/tuna.glb', forward: '+z', scale: 1, tex: 512, near: 0.4, title: 'Russian Food Cans 01', author: 'Kosan Aziz', ph: 'russian_food_cans_01', cut: true },
+  // Part Nine's Odym (Poly Haven's, CC0: authors from its asset info, 2026-11-29): the grove's quiver trees, made big and
+  // blue by the scene; ferns, shrubs and calatheas under them; mossy rocks, a boulder, and the mountainside its spires are
+  { name: 'quiver_tree', tris: 26000, error: 0.01, src: 'assets/props/quiver_tree.glb', forward: '+z', scale: 1, tex: 1024, title: 'Quiver Tree 01', author: 'James Ray Cock, Dario Barresi, Rico Cilliers', ph: 'quiver_tree_01' },
+  { name: 'quiver_tree_b', tris: 12000, error: 0.01, src: 'assets/props/quiver_tree_b.glb', forward: '+z', scale: 1, tex: 1024, title: 'Quiver Tree 02', author: 'Dario Barresi, Rico Cilliers', ph: 'quiver_tree_02' },
+  { name: 'fern', src: 'assets/props/fern.glb', forward: '+z', scale: 1, tex: 512, title: 'Fern 02', author: 'Rob Tuytel, Rico Cilliers', ph: 'fern_02' },
+  { name: 'shrub', tris: 9000, error: 0.01, src: 'assets/props/shrub.glb', forward: '+z', scale: 1, tex: 512, title: 'Shrub 02', author: 'Rico Cilliers', ph: 'shrub_02' },
+  { name: 'calathea', tris: 8000, error: 0.01, src: 'assets/props/calathea.glb', forward: '+z', scale: 1, tex: 512, title: 'Calathea Orbifolia 01', author: 'Rob Tuytel, Rico Cilliers', ph: 'calathea_orbifolia_01' },
+  { name: 'moss_rocks', tris: 16000, error: 0.006, src: 'assets/props/moss_rocks.glb', forward: '+z', scale: 1, tex: 1024, title: 'Rock Moss Set 01', author: 'Kless Gyzen', ph: 'rock_moss_set_01' },
+  { name: 'boulder', tris: 8000, error: 0.03, src: 'assets/props/boulder.glb', forward: '+z', scale: 1, tex: 1024, title: 'Boulder 01', author: 'Rico Cilliers', ph: 'boulder_01' },
+  { name: 'mountainside', tris: 30000, error: 0.004, src: 'assets/props/mountainside.glb', forward: '+z', scale: 1, tex: 1024, title: 'Mountainside', author: 'Dario Barresi, Rico Cilliers', ph: 'mountainside' },
+  // Part Nine's lake of blood on Ysmault (Poly Haven's, CC0: authors from its asset info, 2026-11-29): dead trees made
+  // big and blackened by the scene, a fallen trunk, dry branches
+  { name: 'dead_trunk', tris: 12000, error: 0.01, src: 'assets/props/dead_trunk.glb', forward: '+z', scale: 1, tex: 1024, title: 'Dead Quiver Trunk', author: 'James Ray Cock, Dario Barresi, Rico Cilliers', ph: 'dead_quiver_trunk' },
+  { name: 'fallen_trunk', tris: 14000, error: 0.01, src: 'assets/props/fallen_trunk.glb', forward: '+z', scale: 1, tex: 1024, title: 'Dead Tree Trunk 02', author: 'Jenelle van Heerden, Rico Cilliers', ph: 'dead_tree_trunk_02' },
+  { name: 'dry_branches', tris: 8000, error: 0.01, src: 'assets/props/dry_branches.glb', forward: '+z', scale: 1, tex: 512, title: 'Dry Branches Medium 01', author: 'Rico Cilliers', ph: 'dry_branches_medium_01' },
+  // Dex-Starr (Part Nine's cold open): the author's model of his own cat (licence and author read on its Sketchfab page,
+  // 2026-11-29), built by its own tool (`built`), which fits its body back onto its bones and re-rigs it
+  { name: 'dexstarr', src: 'assets/props/cat.glb', built: 'tools/build-cat.mjs', changes: 're-rigged on its own joints, its eyes and whiskers refitted, recoloured blue and restyled (bigger eyes, a scowl), rescaled, textures recompressed',
+    title: '3d modelling my cat: Fripouille', author: 'guillaume bolis', uid: '0ab14bf98e754f8d90fe1bf1c84ca66c' },
   // Port, beach and marina (map rework): Port Haven's cranes, boxes and ships (city/Port.js), Playland on the
   // beach's Point and the beach's furniture (city/Playland.js, city/Waterfront.js), the marina's boats and hut
   // (city/Marina.js). Licences and authors as their Sketchfab pages give them (the API's model record), 2026-11-24.
@@ -391,6 +459,7 @@ await mkdir('public/models/props', { recursive: true });
 
 for (const p of PROPS) {
   if (ONLY && !ONLY.split(',').includes(p.name)) continue;
+  if (p.built) continue; // (made by a tool of its own, credited here)
   const doc = await io.read(p.src);
   const root = doc.getRoot(), scene = root.getDefaultScene() ?? root.listScenes()[0];
   if (p.drop) for (const n of root.listNodes()) if (p.drop.test(n.getName())) n.dispose();
@@ -436,8 +505,8 @@ for (const p of PROPS) {
 
 // the credits, from the same list
 // (Poly Haven's, `ph`, are CC0: credited all the same)
-const source = (p) => (p.ph ? `[polyhaven.com/a/${p.ph}](https://polyhaven.com/a/${p.ph}), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)` : `[sketchfab.com/3d-models/${p.uid}](https://sketchfab.com/3d-models/${p.uid}), licensed [${BY}](https://creativecommons.org/licenses/by/4.0/)`);
-const lines = PROPS.map((p) => `- **${p.title}** by ${p.author}, ${source(p)}. Used as \`${p.name}\`; reoriented, rescaled, textures recompressed${p.drop || p.cut ? ', parts removed' : ''}${p.simplify || p.tris ? ', simplified' : ''}${p.opaque ? ', materials made opaque' : ''}.`);
+const source = (p) => (p.ph ? `[polyhaven.com/a/${p.ph}](https://polyhaven.com/a/${p.ph}), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)` : p.cc0 ? `[sketchfab.com/3d-models/${p.uid}](https://sketchfab.com/3d-models/${p.uid}), [CC0](https://creativecommons.org/publicdomain/zero/1.0/)` : `[sketchfab.com/3d-models/${p.uid}](https://sketchfab.com/3d-models/${p.uid}), licensed [${BY}](https://creativecommons.org/licenses/by/4.0/)`);
+const lines = PROPS.map((p) => `- **${p.title}** by ${p.author}, ${source(p)}. Used as \`${p.name}\`; ${p.changes ?? `reoriented, rescaled, textures recompressed${p.drop || p.cut ? ', parts removed' : ''}${p.simplify || p.tris ? ', simplified' : ''}${p.opaque ? ', materials made opaque' : ''}`}.`);
 await writeFile('CREDITS.md', `# Credits
 
 The game's code is MIT (see \`LICENSE\`). These third-party 3D models are not: each keeps its own

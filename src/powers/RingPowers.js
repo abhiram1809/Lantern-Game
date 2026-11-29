@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
 import { Particles } from '../fx/Particles.js';
-import { CONSTRUCTS, constructInfo, constructMesh, ghostMesh, fistGeometry, mirrorX, shieldGeometry, wallGeometry, gatlingGeometry, swordGeometry, staffGeometry, hammerGeometry, bubbleGeometry, HAMMER, Blade, WALL, createBeam, surfaceSamples } from './Constructs.js';
+import { CONSTRUCTS, TIER2, constructInfo, createBlastBeam, constructMesh, ghostMesh, fistGeometry, mirrorX, shieldGeometry, wallGeometry, gatlingGeometry, swordGeometry, staffGeometry, hammerGeometry, bubbleGeometry, HAMMER, Blade, WALL, createBeam, surfaceSamples } from './Constructs.js';
 import { glowTexture } from '../fx/Textures.js';
 import { LINES } from '../story/lines.js';
 
 const WATER = -0.03;
-const KEY4 = ['Digit4', 'Numpad4'];
+const KEY4 = ['Digit4', 'Numpad4'], KEY3 = ['Digit3', 'Numpad3'];
 const UP = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const _hw = new THREE.Vector3(), _hw2 = new THREE.Vector3(), _hw3 = new THREE.Vector3(), _hw4 = new THREE.Vector3(), _e2 = new THREE.Vector3();
@@ -22,6 +22,7 @@ const KEYS = {
   sword: `<b>Click</b> cut (in rhythm: combo)${GUARD_KEYS}`,
   staff: `<b>Click</b> sweep (in rhythm: combo)${GUARD_KEYS}`,
   hammer: `<b>Click</b> smash &nbsp; <b>Scroll</b> range${GUARD_KEYS}`,
+  blast: `<b>Hold click</b> pour it out, let it cool${GUARD_KEYS} &nbsp; <b>3</b> / <b>Q</b> put away`,
 };
 // The guard: the shield raised this long before a blow meets it turns that blow into a parry (an
 // opponent who reads Hal is thrown wide open by one); raised again sooner than PARRY_REST after
@@ -39,6 +40,10 @@ export class RingPowers {
     // what the ring's stats do (story/Life.js, free roam's levels): costs, damage, the drain in flight,
     // the parry's window (s added), the aim assist's reach
     this.mods = { cost: 1, damage: 1, drain: 1, parry: 0, aim: 1 };
+    this.level = 1; // (his level: the second tier opens at its constructs' `level`, Constructs.js TIER2)
+    this.heat = 0; // the Energy Blast's: 1 is burned out (`burned` till it has cooled)
+    this.burned = false;
+    this.blast = null;
     this.unlocked = new Set();
     this.enabled = { hud: false, constructs: false, flight: false };
     this.suited = false;
@@ -165,10 +170,15 @@ export class RingPowers {
     else if (acting && input.hit(...KEY4)) {
       if (this.enabled.constructs) this.openWheel();
       else if (this.enabled.hud) { this.audio.denied(); this.say(LINES.ringOffline.text); }
-    }
+    } else if (acting && input.hit(...KEY3)) this.tier2();
     if (acting && !this.wheelState && this.selected && input.hit('KeyQ')) this.holster();
 
     this.cooldown = Math.max(0, this.cooldown - dt);
+    // the ring cools while the blast isn't pouring (from burned out to lit again in its `cool`)
+    if (!this.blast?.pouring) {
+      this.heat = Math.max(0, this.heat - dt * (0.7 / TIER2[0].cool));
+      if (this.burned && this.heat <= 0.3) { this.burned = false; if (this.selected === 'blast') this.audio.constructForm(0.3); }
+    }
     if (this.armTimer > 0 && (this.armTimer -= dt) <= 0 && !this.shield) player.animator.reach('R', null, { rate: 7 });
     this.updateGuard(acting && !this.wheelState);
     if (this.selected && acting && input.wheel) {
@@ -179,12 +189,17 @@ export class RingPowers {
     this.updateAim();
     this.updateGhost(t);
     if (acting && !this.wheelState && this.selected) this.updateCast(dt);
-    else { if (!this.shield?.quick) this.shield?.release(); if (this.gatling) this.gatling.firing = false; }
+    else { if (!this.shield?.quick) this.shield?.release(); if (this.gatling) this.gatling.firing = false; if (this.blast) this.blast.firing = false; }
 
     for (const c of this.live) c.update(dt, t);
     this.live = this.live.filter((c) => !c.done || (c.dispose(), false));
     // a held construct up: Hal squares up to where the camera looks and strafes (Player.strafe)
-    player.strafe = !!((this.shield && !this.shield.ending) || (this.gatling && !this.gatling.ending) || (this.sword && !this.sword.ending));
+    player.strafe = !!((this.shield && !this.shield.ending) || (this.gatling && !this.gatling.ending) || (this.sword && !this.sword.ending) || (this.blast && !this.blast.ending));
+    // the Energy Blast armed: the camera wider over his right shoulder and higher (over it as usual, the beam out of his
+    // right fist ran down the camera's own line and showed only end on; over the left, his body hid where it left the fist)
+    const aimBlast = this.selected === 'blast' && acting;
+    player.aimShoulder = aimBlast ? 0.85 : null;
+    player.aimLift = aimBlast ? 0.3 : null;
     this.flash.intensity = Math.max(0, this.flash.intensity - dt * 60);
     for (const p of [this.sparks, this.trail, this.dust, this.spray]) p.update(dt, t, engine.camera, engine.renderer);
     this.updateTracers(dt);
@@ -201,7 +216,7 @@ export class RingPowers {
     this.wheelState = { cursor: new THREE.Vector2(), hover: CONSTRUCTS.findIndex((c) => c.id === this.selected), t: 0 };
     this.player.inputBlocked = true;
     this.shield?.release();
-    this.hud.openWheel(this.unlocked, this.selected, this.charge);
+    this.hud.openWheel(this.unlocked, this.selected, this.charge, this.mods.cost);
     this.audio.muffle(true);
   }
 
@@ -239,16 +254,34 @@ export class RingPowers {
     const c = CONSTRUCTS[i];
     if (!c) { this.closeWheel(); return; }
     if (!this.unlocked.has(c.id)) { this.hud.denyWheel(i); this.audio.denied(); return; }
+    this.closeWheel();
+    this.arm(c);
+  }
+
+  // 3: the second tier (TIER2), opened at its level; its one construct armed at once (a wheel of its own once it has
+  // more than one), or put away again
+  tier2() {
+    const c = TIER2[0];
+    if (!this.enabled.constructs) { if (this.enabled.hud) { this.audio.denied(); this.say(LINES.ringOffline.text); } return; }
+    if (this.level < c.level) { this.audio.denied(); this.say(`The second tier opens at level ${c.level}. You are level ${this.level}.`, { voice: false }); return; }
+    if (this.selected === c.id) { this.holster(); return; }
+    this.arm(c);
+  }
+
+  arm(c) {
     this.selected = c.id;
     this.reach = null;
     if (c.id !== 'shield') this.shield?.release();
     if (c.id !== 'gatling') this.gatling?.end();
     if (c.id !== this.sword?.kind) this.sword?.end();
-    this.closeWheel();
+    if (c.id !== 'blast') this.blast?.end();
     this.audio.constructForm(0.45);
-    this.hud.setArmed(c, KEYS[c.id]);
+    this.hud.setArmed(c, KEYS[c.id], this.mods.cost);
     this.onSelect?.(c.id);
   }
+
+  // what a construct takes to make, at his level and stats
+  need(id) { return (constructInfo(id)?.cost ?? 0) * this.mods.cost; }
 
   holster() {
     this.selected = null;
@@ -256,6 +289,7 @@ export class RingPowers {
     this.shield?.release();
     this.gatling?.end();
     this.sword?.end();
+    this.blast?.end();
   }
 
   // ------------------------------------------------------------------------------- aiming
@@ -291,7 +325,7 @@ export class RingPowers {
       a.water = false;
       a.dist = a.point.distanceTo(a.from);
     }
-    a.valid = this.charge >= (info.cost ?? 0);
+    a.valid = this.charge >= this.need(info.id);
     if (info.id === 'fist') {
       // the hook's arc is round Hal, through the aim point: travel is the way to it, level
       a.travel.set(a.point.x - a.from.x, 0, a.point.z - a.from.z);
@@ -397,9 +431,15 @@ export class RingPowers {
     for (const g of Object.values(this.ghost)) g.visible = false;
     this.path.visible = false;
     const a = this.aim, id = this.selected;
-    if (!a.active || this.wheelState || !this.player.control) { this.hud.setReticle(null); return; }
+    // (`reticleOverride`: a story's aim with nothing armed, Part Nine's beam on Odym, says what the reticle shows)
+    if (!a.active || this.wheelState || !this.player.control) { this.hud.setReticle(this.player.control && !this.wheelState ? this.reticleOverride?.() ?? null : null); return; }
     const g = this.ghost[id];
-    if (!g) { this.hud.setReticle({ valid: a.valid, label: `${a.dist.toFixed(1)} m${a.valid ? '' : '  · low charge'}` }); return; }
+    if (!g) {
+      // (the blast's: the ring's heat under the reticle, and why it won't light)
+      const blast = id === 'blast', why = blast && this.burned ? '  · burned out' : a.valid ? '' : '  · low charge';
+      this.hud.setReticle({ valid: a.valid && !(blast && this.burned), label: `${a.dist.toFixed(1)} m${why}`, heat: blast ? this.heat : null, burned: blast && this.burned });
+      return;
+    }
     g.userData.u.uTime.value = t;
     g.userData.valid(a.valid);
     if (id === 'fist') {
@@ -430,7 +470,7 @@ export class RingPowers {
       g.visible = true;
       this.shieldPose(g.position, g.quaternion);
     }
-    const why = this.charge < constructInfo(id).cost ? '  · low charge' : id === 'bubble' ? '  · nothing to hold' : '  · no footing';
+    const why = this.charge < this.need(id) ? '  · low charge' : id === 'bubble' ? '  · nothing to hold' : '  · no footing';
     const label = id === 'shield' ? '' : `${id === 'bubble' && a.trap ? `${a.trap.name} · ` : ''}${a.dist.toFixed(1)} m${a.valid ? '' : why}`;
     this.hud.setReticle({ valid: a.valid, label });
   }
@@ -444,6 +484,17 @@ export class RingPowers {
       this.shield.release(true);
       this.guardLatch = true;
       this.cooldown = 0;
+    }
+    if (id === 'blast') {
+      // held: it pours while the button's down; out of charge or burned out it stops
+      const held = input.down('Mouse0');
+      if (held && !this.blast && this.cooldown <= 0) {
+        if (this.burned) { if (input.hit('Mouse0')) { this.audio.denied(); this.hud.callout('Too hot', 'block'); } }
+        else if (this.spend(info.cost)) this.live.push((this.blast = new BlastConstruct(this)));
+        else if (input.hit('Mouse0')) this.lowCharge();
+      }
+      if (this.blast) this.blast.firing = held;
+      return;
     }
     if (id === 'gatling') {
       const held = input.down('Mouse0');
@@ -465,7 +516,7 @@ export class RingPowers {
     if (id === 'shield') {
       const held = input.down('Mouse0');
       if (held && !this.shield && this.cooldown <= 0 && this.spend(info.cost)) this.raiseShield();
-      else if (held && !this.shield && input.hit('Mouse0') && this.charge < info.cost) this.lowCharge();
+      else if (held && !this.shield && input.hit('Mouse0') && this.charge < this.need(id)) this.lowCharge();
       if (!held && this.shield && this.shield.t > 0.35) this.shield.release();
       return;
     }
@@ -474,13 +525,13 @@ export class RingPowers {
       if (input.hit('Mouse0')) this.hook.queued = true;
       if (!this.hook.queued || this.cooldown > 0) return;
       this.hook.queued = false;
-      if (!a.valid) { if (this.charge < info.cost) this.lowCharge(); else this.audio.denied(); return; }
+      if (!a.valid) { if (this.charge < this.need(id)) this.lowCharge(); else this.audio.denied(); return; }
       this.spend(info.cost);
       this.throwHook();
       return;
     }
     if (!input.hit('Mouse0') || this.cooldown > 0) return;
-    if (!a.valid) { if (this.charge < info.cost) this.lowCharge(); else this.audio.denied(); return; }
+    if (!a.valid) { if (this.charge < this.need(id)) this.lowCharge(); else this.audio.denied(); return; }
     this.spend(info.cost);
     if (id === 'hammer') this.smash();
     else if (id === 'wall') this.raiseWall();
@@ -583,6 +634,7 @@ export class RingPowers {
     if (!this.spend(constructInfo('shield').cost)) { if (input.hit('Mouse2', 'KeyF')) this.lowCharge(); return; }
     this.gatling?.end();
     this.sword?.end();
+    this.blast?.end();
     this.hook.queued = false;
     if (s) { s.done = true; } // (the last one, still fading, makes way)
     this.raiseShield(true);
@@ -734,8 +786,11 @@ export class RingPowers {
     const p = this.player;
     p.canFly = this.enabled.flight && this.charge > 0.5 && !this.wheelState;
     const speed = p.flying ? p.vel.length() : 0;
-    this.aura.intensity = damp(this.aura.intensity, p.flying ? 2.6 : 0, 4, dt);
-    if (p.rig) this.aura.position.copy(p.rig.bonePosition('chest', _a));
+    // (the Energy Blast pouring: the aura's light on his fist, lighting his arm and the suit)
+    const pour = this.blast && !this.blast.ending ? this.blast.form : 0;
+    this.aura.intensity = damp(this.aura.intensity, pour ? 5 * pour : p.flying ? 2.6 : 0, pour ? 24 : 4, dt);
+    if (pour) this.aura.position.copy(this.blast.from);
+    else if (p.rig) this.aura.position.copy(p.rig.bonePosition('chest', _a));
     if (!p.flying) { this.wind?.set(0); return; }
     this.wind ??= this.audio.airflow();
     this.wind.set(smooth(0, 20, speed));
@@ -1224,7 +1279,7 @@ class HeldShield {
     set('uHit', this.hit);
     const drain = constructInfo('shield').drain;
     if (!this.ending) {
-      P.charge = Math.max(0, P.charge - drain * dt);
+      P.charge = Math.max(0, P.charge - drain * P.mods.cost * dt);
       if (P.charge <= 0) { this.release(); P.say('Charge depleted.'); }
     }
     if (this.ending && this.endT > 0.22) this.done = true;
@@ -1496,6 +1551,159 @@ class GatlingConstruct {
   dispose() {
     this.group.removeFromParent();
     if (this.P.gatling === this) this.P.gatling = null;
+  }
+}
+
+// The Energy Blast (Constructs.js TIER2): while the button's held, the ring's light poured out of his fist at the aim,
+// the ring arm out at it and the other hand bracing its wrist. It lands on the first thing in its way, a tick of damage
+// at a time (rate a second), shoving and breaking what it meets; sparks, a glow and the flash light where it lands,
+// steam off water. It drinks the charge while it pours and heats the ring: burned out it stutters, dies, and won't
+// light again till the ring has cooled (RingPowers.heat).
+class BlastConstruct {
+  constructor(P) {
+    this.P = P;
+    this.info = constructInfo('blast');
+    this.beam = createBlastBeam();
+    const glow = (scale, color) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: P.muzzleGlow, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); s.scale.setScalar(scale); s.renderOrder = 24; return s; };
+    this.muzzle = glow(0.6, new THREE.Color(0.45, 1.6, 0.8));
+    this.landGlow = glow(1.4, new THREE.Color(0.4, 1.4, 0.7));
+    P.scene.add(this.beam, this.muzzle, this.landGlow);
+    Object.assign(this, { t: 0, acc: 0, ticks: 0, firing: true, ending: false, pouring: true, form: 0 });
+    this.from = new THREE.Vector3();
+    this.end_ = new THREE.Vector3();
+    this.dir = new THREE.Vector3();
+    this.normal = new THREE.Vector3(0, 1, 0);
+    this.aimAt = new THREE.Vector3();
+    this.hit = null;
+    this.water = false;
+    // the ring arm out at the aim, short of straight (held straight an arm shakes), the left hand on its wrist
+    // (the fist held out from the chest, under the shoulder: the camera looks over that shoulder, and a beam from a
+    // fist on its line showed only end on, a dot at the reticle)
+    // (the left is solved first, so it takes the right hand's target, not where the right hand is before its IK: at
+    // his hip)
+    const p = P.player, sh = new THREE.Vector3(), hr = new THREE.Vector3(), hl = new THREE.Vector3(), along = new THREE.Vector3();
+    const ringHand = (out) => { p.rig.bonePosition('upperArm_R', sh).y -= 0.2; along.copy(this.aimAt).sub(sh).normalize(); return out.copy(sh).addScaledVector(along, 0.56).add(_hw3.set(0, 0.06, 0)); };
+    this.aimPoint(this.aimAt);
+    p.animator.reach('R', () => ringHand(hr), { pole: new THREE.Vector3(-0.6, -0.8, -0.2), rate: 16 });
+    p.animator.reach('L', () => ringHand(hl).addScaledVector(along, -0.11).add(_hw4.set(0, -0.045, 0)), { pole: new THREE.Vector3(0.7, -0.8, -0.1), rate: 12 });
+    this.hum = P.audio.blastBeam?.() ?? { set() {}, stop() {} };
+    P.audio.constructForm(0.8);
+    P.director.shake(0.12, 0.2);
+    P.cast('blast', { at: this.aimAt.clone(), target: P.aim.target });
+  }
+
+  aimPoint(out) { const a = this.P.aim; return out.copy(a.target ? a.target.position : a.point); }
+
+  end() {
+    if (this.ending) return;
+    this.ending = true;
+    this.pouring = false;
+    this.endT = 0;
+    this.hum.stop(0.25);
+    const p = this.P.player;
+    p.animator.reach('R', null, { rate: 7 });
+    p.animator.reach('L', null, { rate: 7 });
+    p.moveScale = 1;
+  }
+
+  // burned out: the ring sputters, smokes and dies
+  burnOut() {
+    const P = this.P;
+    P.heat = 1;
+    P.burned = true;
+    P.hud.callout('Burned out', 'block');
+    P.audio.burnout?.();
+    P.ringPos(_hw);
+    P.dust.emit(14, (q, v) => { q[0] = _hw.x; q[1] = _hw.y; q[2] = _hw.z; v[0] = (Math.random() - 0.5) * 0.6; v[1] = 0.5 + Math.random() * 0.6; v[2] = (Math.random() - 0.5) * 0.6; }, { life: 1.4, size: [0.08, 0.45], color: [[0.2, 0.24, 0.21, 0.5], [0.12, 0.13, 0.12, 0]] });
+    P.sparks.emit(26, (q, v) => { q[0] = _hw.x; q[1] = _hw.y; q[2] = _hw.z; v[0] = (Math.random() - 0.5) * 4; v[1] = Math.random() * 3; v[2] = (Math.random() - 0.5) * 4; }, { life: 0.4, size: [0.05, 0], color: [[1, 4, 1.6, 1], [0.1, 1, 0.3, 0]] });
+    this.end();
+  }
+
+  update(dt, time) {
+    const P = this.P, p = P.player, info = this.info;
+    this.t += dt;
+    if (this.ending) this.endT += dt;
+    if (!this.ending) {
+      if (!this.firing) this.end();
+      else {
+        const drain = info.drain * P.mods.cost * dt;
+        if (P.charge <= drain) { P.charge = 0; P.lowCharge(); this.end(); }
+        else {
+          P.charge -= drain;
+          P.heat = Math.min(1, P.heat + dt / info.burn);
+          if (P.heat >= 1) this.burnOut();
+        }
+      }
+    }
+    this.form = this.ending ? Math.max(0, 1 - this.endT / 0.18) : Math.min(1, this.t / 0.1);
+    if (!this.ending) p.moveScale = 0.5;
+    // from the ring at the aim, to the first thing in its way (or the water)
+    P.ringPos(this.from);
+    this.aimPoint(this.aimAt);
+    const dir = this.dir.subVectors(this.aimAt, this.from);
+    if (dir.lengthSq() < 0.25) dir.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)); // (aimed at his own hand: straight ahead)
+    dir.normalize();
+    this.from.addScaledVector(dir, 0.1);
+    const range = info.range[1];
+    const hit = P.physics.world.castRayAndGetNormal(new RAPIER.Ray(this.from, dir), range, true, undefined, undefined, p.collider, undefined, P.aimFilter);
+    let toi = hit ? hit.timeOfImpact : range;
+    this.water = false;
+    if (dir.y < -1e-3) { const tw = ((P.water ?? WATER) - this.from.y) / dir.y; if (tw > 0 && tw < toi) { toi = tw; this.water = true; } }
+    this.hit = hit && !this.water ? hit : null;
+    if (this.hit) this.normal.set(hit.normal.x, hit.normal.y, hit.normal.z); else this.normal.copy(dir).negate();
+    const end = this.end_.copy(this.from).addScaledVector(dir, toi), landed = !!this.hit || this.water;
+    // the beam: thinner and stuttering as the ring heats; a flicker in its width
+    const heat = P.heat, flick = 0.9 + 0.1 * Math.sin(time * 61) * Math.sin(time * 23);
+    this.beam.userData.span(this.from, end, P.engine.camera, 0.3 * this.form * (1 - 0.35 * heat) * flick);
+    this.beam.userData.u.uTime.value = time;
+    this.beam.userData.u.uOpacity.value = this.form;
+    this.beam.userData.u.uHeat.value = heat;
+    this.muzzle.position.copy(this.from);
+    this.muzzle.material.opacity = this.form * (0.8 + 0.2 * Math.random());
+    this.muzzle.scale.setScalar(0.5 + 0.2 * Math.random());
+    this.landGlow.visible = landed;
+    if (landed) {
+      this.landGlow.position.copy(end).addScaledVector(dir, -0.15);
+      this.landGlow.material.opacity = this.form * 0.85;
+      this.landGlow.scale.setScalar(1.1 + 0.5 * Math.random());
+      P.flash.position.copy(end).addScaledVector(dir, -0.5);
+      P.flash.intensity = Math.max(P.flash.intensity, 9 * this.form * (0.8 + 0.4 * Math.random()));
+    }
+    this.hum.set(this.form, heat);
+    if (this.ending) { if (this.endT > 0.2) this.done = true; return; }
+    // where it lands: sparks thrown off it every frame, and the ticks
+    if (landed && dt > 0) {
+      const n = this.normal;
+      P.sparks.emit(3, (q, v) => {
+        q[0] = end.x; q[1] = end.y; q[2] = end.z;
+        _hw.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(5).addScaledVector(n, 3 + Math.random() * 3);
+        v[0] = _hw.x; v[1] = _hw.y + 1; v[2] = _hw.z;
+      }, { life: 0.4, size: [0.07, 0], color: [[1.2, 5, 2, 1], [0.1, 1.2, 0.4, 0]] });
+    }
+    this.acc += dt * info.rate;
+    while (this.acc >= 1) { this.acc -= 1; this.tick(end, dir); }
+  }
+
+  tick(end, dir) {
+    const P = this.P, info = this.info;
+    this.ticks++;
+    P.director.shake(0.04, 0.1);
+    if (this.water) { if (this.ticks % 3 === 0) P.splashFx(end, 0.35); return; }
+    if (!this.hit) return;
+    const body = this.hit.collider.parent(), tg = body && P.targetOf(body);
+    if (tg) {
+      P.dealDamage(tg, info.damage, end, dir, 'energy');
+      if (tg.body?.isDynamic?.()) tg.body.applyImpulse({ x: dir.x * 2.5, y: 0.3, z: dir.z * 2.5 }, true);
+    } else if (body && this.ticks % 2 === 0) P.shove(body, dir, end, 0.6, 10, 300, 'blast'); // (props: five blows a second)
+    if (this.ticks % 4 === 0 && this.normal.y > 0.6) P.dustFx(end, 3, 1.4);
+  }
+
+  dispose() {
+    for (const o of [this.beam, this.muzzle, this.landGlow]) o.removeFromParent();
+    this.beam.geometry.dispose();
+    this.beam.material.dispose();
+    for (const s of [this.muzzle, this.landGlow]) s.material.dispose();
+    if (this.P.blast === this) this.P.blast = null;
   }
 }
 

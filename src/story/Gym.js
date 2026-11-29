@@ -49,6 +49,9 @@ export function fingerBones(rig) {
     s.b3?.quaternion.setFromAxisAngle(s.along, -s.thumbSide * t).multiply(_q2.setFromAxisAngle(s.normal, s.thumbSide * t * 0.45));
   } });
   if (!sk) return out;
+  // (its own list of inverses: a clone's skeleton shares its scan's, and with the fingers' pushed onto it every figure
+  // made from the scan afterwards had more inverses than bones, which three replaces with identities: stretched)
+  sk.boneInverses = sk.boneInverses.slice();
   const G = mesh.geometry, P = G.attributes.position, SI = G.attributes.skinIndex, SW = G.attributes.skinWeight;
   for (const side of ['L', 'R']) {
     const hand = rig.bones[`hand_${side}`], hi = sk.bones.indexOf(hand);
@@ -183,7 +186,7 @@ export function fingerBones(rig) {
 // mark (`feet[s].p`, flat at `yaw`, `pitch` toes down), each hand where its grip should be (`hands[s].at`),
 // turned by `frame` (along the fingers, out of the palm) with `grip` (a point in the hand's own frame) on
 // the mark, the fingers curled `curl`.
-class Body {
+export class Body {
   constructor(rig, anim, root) {
     Object.assign(this, { rig, anim, root });
     this.pose = makePose();

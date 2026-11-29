@@ -550,6 +550,47 @@ export class AudioBank {
     this.burst({ buffer: this.brownBuf, from: 220, to: 900, attack: 0.1, peak: 0.55, dur: 0.6, wet: 0.3 });
     this.tone({ freq: 60, to: 110, attack: 0.1, peak: 0.35, dur: 0.55, wet: 0.2 });
   }
+  // A Red Lantern's growl as its blood rises (Part Nine): a rasp in the throat over a low saw climbing
+  growl(dur = 0.8, pitch = 1) {
+    this.tone({ type: 'sawtooth', freq: 62 * pitch, to: 96 * pitch, attack: 0.08, peak: 0.14, dur, wet: 0.25 });
+    this.burst({ type: 'bandpass', from: 340 * pitch, to: 820 * pitch, q: 2.2, attack: dur * 0.6, peak: 0.2, dur, wet: 0.2 });
+  }
+  // and the blood out of it: a burning roar with a crackle in it
+  spew(dur = 1.2, peak = 0.5) {
+    this.burst({ buffer: this.brownBuf, type: 'lowpass', from: 1100, to: 380, attack: 0.03, peak: peak * 0.75, dur, wet: 0.3 });
+    this.burst({ type: 'bandpass', from: 2300, to: 1300, q: 0.8, attack: 0.02, peak: peak * 0.35, dur, wet: 0.2 });
+    for (let i = 0; i < 7; i++) this.burst({ type: 'highpass', from: 2800, peak: peak * 0.22, dur: 0.05, wet: 0.1, delay: Math.random() * dur });
+  }
+  // a cat (Part Nine's cold open, Dex-Starr): a mew or a yowl is a voice's partials gliding up and down through a
+  // mouth's opening and closing (a formant swept with it, a vibrato in the yowl); a hiss is breath through the teeth
+  mew(kind = 'mew', gain = 0.12, delay = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = this.t + delay, yowl = kind === 'yowl', dur = yowl ? 1.5 : 0.5 + Math.random() * 0.15, f0 = (yowl ? 480 : 680) * (0.92 + Math.random() * 0.16);
+    const out = this.out(0, yowl ? 0.35 : 0.15);
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * 0.82, t);
+    o.frequency.linearRampToValueAtTime(f0 * 1.22, t + dur * 0.35);
+    o.frequency.linearRampToValueAtTime(f0 * (yowl ? 0.62 : 0.86), t + dur);
+    const vib = ctx.createOscillator(), vg = ctx.createGain();
+    vib.frequency.value = yowl ? 6.5 : 5;
+    vg.gain.value = yowl ? 22 : 6;
+    vib.connect(vg).connect(o.frequency);
+    const f = this.filter('bandpass', 900, 3.2, out);
+    f.frequency.setValueAtTime(800, t);
+    f.frequency.linearRampToValueAtTime(yowl ? 1800 : 2300, t + dur * 0.4);
+    f.frequency.linearRampToValueAtTime(700, t + dur);
+    o.connect(f);
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(gain, t + 0.06);
+    out.gain.setValueAtTime(gain * 0.9, t + dur * 0.7);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+  }
+  hiss(dur = 1.0, peak = 0.2) {
+    this.burst({ type: 'bandpass', from: 4200, to: 3600, q: 0.8, attack: 0.04, peak, dur, wet: 0.12 });
+    this.burst({ type: 'highpass', from: 6500, attack: 0.02, peak: peak * 0.5, dur: dur * 0.8, wet: 0.08 });
+  }
   dissolve() { this.burst({ type: 'highpass', from: 6000, to: 2500, attack: 0.05, peak: 0.08, dur: 0.6, wet: 0.5 }); }
   takeoff() {
     this.whoosh(1.1, 0.55);
@@ -593,6 +634,32 @@ export class AudioBank {
       },
       stop: (fade = 0.4) => { out.gain.setTargetAtTime(0, this.t, fade / 3); o.stop(this.t + fade + 0.2); o2.stop(this.t + fade + 0.2); },
     };
+  }
+  // The Energy Blast: a roar of filtered noise over two detuned saws, rising and roughening as the ring heats
+  // (set(k, heat), k 0..1 its strength); and the ring sputtering out when it burns out.
+  blastBeam() {
+    if (!this.ctx) return { set() {}, stop() {} };
+    const t = this.t, out = this.out(0, 0.25);
+    const noise = this.source(this.noiseBuf, true), bp = this.filter('bandpass', 900, 0.9, out);
+    noise.connect(this.gain(0.6, bp));
+    const lp = this.filter('lowpass', 900, 2.5, out);
+    const oscs = [72, 72.9, 144.4].map((f, i) => { const o = this.ctx.createOscillator(); o.type = i < 2 ? 'sawtooth' : 'square'; o.frequency.value = f; o.connect(this.gain(i < 2 ? 0.28 : 0.08, lp)); o.start(t); return o; });
+    noise.start(t);
+    out.gain.setTargetAtTime(0.09, t, 0.03);
+    return {
+      set: (k, heat = 0) => {
+        out.gain.setTargetAtTime((0.03 + 0.08 * k) * (1 - 0.3 * heat * heat), this.t, 0.04);
+        bp.frequency.setTargetAtTime(700 + 900 * heat, this.t, 0.08);
+        lp.frequency.setTargetAtTime(800 + 1600 * heat, this.t, 0.08);
+        oscs.forEach((o, i) => o.frequency.setTargetAtTime([72, 72.9, 144.4][i] * (1 + 0.45 * heat), this.t, 0.1));
+      },
+      stop: (fade = 0.25) => { out.gain.setTargetAtTime(0, this.t, fade / 3); const at = this.t + fade + 0.3; oscs.forEach((o) => o.stop(at)); noise.stop(at); },
+    };
+  }
+  burnout() {
+    for (let i = 0; i < 5; i++) this.burst({ type: 'bandpass', from: 2600 - i * 300, q: 2, attack: 0.002, peak: 0.13 - i * 0.02, dur: 0.06, wet: 0.15, delay: i * (0.05 + Math.random() * 0.06) });
+    this.tone({ type: 'sawtooth', freq: 260, to: 55, attack: 0.01, peak: 0.06, dur: 0.7, wet: 0.35 });
+    this.burst({ type: 'highpass', from: 3500, to: 1200, attack: 0.08, peak: 0.07, dur: 1.1, wet: 0.4, delay: 0.15 });
   }
   gatShot() {
     this.burst({ type: 'bandpass', from: 2600 + Math.random() * 600, to: 700, q: 1.2, attack: 0.001, peak: 0.16, dur: 0.07, wet: 0.08 });

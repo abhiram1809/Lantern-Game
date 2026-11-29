@@ -15,7 +15,15 @@ export async function sliced(steps, budget = 12, { key = null, expect = 200, onP
   const store = key && `gl_steps_${key}`;
   let total = expect;
   try { total = Number(globalThis.localStorage?.[store]) || expect; } catch { /* no storage: the guess */ }
-  while (!(r = steps.next()).done) {
+  // (`globalThis.__sliceProfile`, an object, set before a load: the time spent under each named yield, `yield 'name'`
+  // marking where the next part begins, added up by name; the browser's breaths left out)
+  const prof = globalThis.__sliceProfile;
+  let label = key ?? 'start';
+  for (;;) {
+    const t0 = prof ? performance.now() : 0;
+    r = steps.next();
+    if (prof) { prof[label] = (prof[label] ?? 0) + performance.now() - t0; if (typeof r.value === 'string') label = `${key ?? ''}:${r.value}`; }
+    if (r.done) break;
     n++;
     if (performance.now() - t > budget) {
       onProgress?.(Math.min(0.98, n / total));

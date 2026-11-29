@@ -28,6 +28,7 @@ export const TEXTURES = [
   { id: 'floor_tiles_06', use: 'Coast City: the diner’s checkered tiles' },
   { id: 'brown_planks_05', use: 'Coast City: the houses’ painted lap siding (Rob Tuytel)' },
   { id: 'roof_slates_02', use: 'Coast City: the houses’ cedar shake roofs (Rob Tuytel)' },
+  { id: 'grass_ground', use: 'Odym: the plateau’s grass (Part Nine)' },
 ];
 const MAPS = { diff: ['Diffuse'], nor: ['nor_gl'], rough: ['Rough', 'rough'] };
 const SLOT = { diff: 'color', nor: 'normal', rough: 'mr' };

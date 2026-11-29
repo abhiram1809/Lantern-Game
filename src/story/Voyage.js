@@ -5,6 +5,7 @@ import { Space } from '../scenes/Space.js';
 import { Hyperspace } from '../scenes/Hyperspace.js';
 import { createShaft } from '../fx/GreenLight.js';
 import { worldInfo } from '../ui/TravelHud.js';
+import { glowTexture } from '../fx/Textures.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const SECTOR = { earth: '2814', oa: '0', ysmault: '666', korugar: '1417' };
@@ -20,8 +21,9 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 //   approach  the destination from orbit, then a dive into it
 // It ends on a full green flash; the caller then brings Hal down into the destination scene.
 // `long` is the story's first flight (more shots and lines); travel later is the short cut.
-// `launch: false` starts in orbit (resuming the 'voyage' checkpoint).
-export async function voyage(story, { from, to, long = false, launch = true }) {
+// `launch: false` starts in orbit (resuming the 'voyage' checkpoint). `yellow`: the Sinestro Corps' rings going out the
+// other way through the transit, one close past him (Part Eight).
+export async function voyage(story, { from, to, long = false, launch = true, yellow = false }) {
   const { player, director, audio, engine, powers } = story;
   const grade = engine.gradeUniforms, hud = story.travelHud;
   const dest = worldInfo(to);
@@ -136,10 +138,11 @@ export async function voyage(story, { from, to, long = false, launch = true }) {
     o.position.sub(player.rig.bonePosition('hips', new THREE.Vector3()));
     hs.anchor.set(0, 0, 0);
     hs.warp = 0.9;
+    if (yellow) tween(1.8, (k) => (hs.yellow = k * k));
     hud.set({ mode: 'HYPERLUMINAL SPEED', speed: 1 });
     story.ringSay('ringJump');
     audio.burst({ buffer: audio.brownBuf, from: 220, to: 70, attack: 0.3, peak: 0.45, dur: long ? 8 : 4.5, wet: 0.4, rate: 0.6 });
-    const total = 18.6e6, dur = long ? 7.2 : 3.6;
+    const total = 18.6e6, dur = long ? 7.2 : yellow ? 9.4 : 3.6;
     let elapsed = 0;
     const count = onFrame((dt) => {
       elapsed += dt;
@@ -150,12 +153,13 @@ export async function voyage(story, { from, to, long = false, launch = true }) {
     director.cut(V(0.2, 0.62, 2.0), V(0, 0.2, -30), 60);
     director.shake(0.08, dur);
     const fade2 = tween(0.5, (k) => (grade.uFlash.value = 1 - k), ease.out);
-    await tween(long ? 3.4 : dur - 0.7, (k) => {
+    await tween(long ? 3.4 : yellow ? 2.6 : dur - 0.7, (k) => {
       hs.warp = 0.9 + 0.1 * k;
       director.fov = 60 + 8 * Math.min(1, k * 2);
       director.pos.set(0.2 + Math.sin(k * 6) * 0.1, 0.62 + Math.sin(k * 3.7) * 0.05, 2.0 - k * 0.25);
     }, ease.linear);
     await fade2;
+    if (yellow) await yellowRings(story, hs);
     if (long) {
       // alongside him: the light streaming off his body
       director.cut(V(2.3, 0.35, -0.5), V(0, 0.1, -1.0), 48);
@@ -221,6 +225,41 @@ export async function voyage(story, { from, to, long = false, launch = true }) {
     director.fov = 55;
     player.animator.reach('R', null);
   }
+}
+
+// The yellow rings in the transit: the ring counts them; alongside him, one comes up out of the vanishing point and goes
+// past close enough to light him, his head turning after it.
+async function yellowRings(story, hs) {
+  const { player, director, audio } = story;
+  await story.say('ringYellow1', { hold: 0.3 });
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,250,220,1)', 'rgba(255,190,40,0.4)'), color: 0xffcc40, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.95 }));
+  glow.scale.setScalar(0.5);
+  const trail = createShaft({ from: V(0, 0, 0), to: V(0, 0, -9), radiusFrom: 0.01, radiusTo: 0.05, color: new THREE.Color(1.6, 1.05, 0.2) });
+  trail.userData.uniforms.uOpacity.value = 2.2;
+  const passer = new THREE.Group();
+  passer.add(glow, trail);
+  hs.scene.add(passer);
+  const lamp = new THREE.PointLight(0xffc040, 0, 6, 2);
+  passer.add(lamp);
+  // (alongside him, on the side it passes: it comes up out of the distance and goes by behind the camera)
+  // (his whole length in the frame: hips at the origin, head and ring fist toward -z, feet toward +z)
+  director.cut(V(2.8, 0.55, 0.35), V(0, 0.12, -0.45), 50);
+  const from = V(0.45, 0.8, -90), by = V(0.55, 0.75, 6); // (over him, between him and the camera's line)
+  passer.position.copy(from);
+  player.lookAt(() => passer.position, 0.75);
+  const line = wait(0.7).then(() => story.say('halYellow1', { hold: 0.6 }));
+  await wait(0.5);
+  audio.whoosh(0.9, 0.6);
+  await tween(1.1, (k) => {
+    passer.position.lerpVectors(from, by, ease.in(k));
+    lamp.intensity = 6 * Math.max(0, 1 - Math.abs(passer.position.z) / 4);
+    director.pos.set(2.8 - k * 0.2, 0.55, 0.35 - k * 0.2);
+  }, ease.linear);
+  passer.removeFromParent();
+  glow.material.dispose(); trail.geometry.dispose(); trail.material.dispose(); lamp.dispose();
+  director.move(V(2.3, 0.5, -0.2), V(0, 0.15, -0.7), 2.2, ease.inOut, 46);
+  await line;
+  player.lookAt(null);
 }
 
 // Out of the sky: Hal braces, a ring of light bursts round him with a sonic boom, and he rockets

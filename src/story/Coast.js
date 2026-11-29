@@ -16,7 +16,7 @@ import { SHIP, ABIN_SPOT, terrainHeight } from '../scenes/CrashSite.js';
 import { constructMesh, handGeometry, createBeam } from '../powers/Constructs.js';
 import { Particles } from '../fx/Particles.js';
 import { Bedroom } from '../scenes/Bedroom.js';
-import { Ferris, CAROL_SPOT, CAR_SPOT, GATE, LOT, FERRIS_PROPS, RUNWAY_Z, CEMETERY, GRAVE, CEMETERY_PROPS } from '../scenes/Ferris.js';
+import { Ferris, CAROL_SPOT, CAR_SPOT, GATE, LOT, FERRIS_PROPS, RUNWAY_Z, CEMETERY, GRAVE, CEMETERY_PROPS, loadCity } from '../scenes/Ferris.js';
 import { loadProps, prop, meshes, hasProp } from '../props/Props.js';
 import { planDrive, timeLeg, rollCar } from '../props/Car.js';
 
@@ -144,7 +144,7 @@ export class Coast extends Story {
 
   async prepare(id) {
     const { ui, player } = this;
-    await loadProps([...FERRIS_PROPS, 'phone', 'fridge', 'coffee', 'f104', 'm35', 'lighttower', ...CEMETERY_PROPS], (k) => this.ui.loadStage('props', k));
+    await loadCity([...FERRIS_PROPS, 'phone', 'fridge', 'coffee', 'f104', 'm35', 'lighttower', ...CEMETERY_PROPS], (k) => this.ui.loadStage('props', k));
     ui.clock(this.save.info(id).clock);
     this.ring = createRing();
     this.attachRing(this.ring, this.hal);

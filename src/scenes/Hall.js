@@ -165,6 +165,7 @@ export function buildHall(oa) {
   };
   const glow = glowTexture('rgba(255,255,255,1)', 'rgba(90,255,150,0.4)');
   oa.hallLights = [];
+  const pillars = []; // (each one's lights, to put out: Part Eight's `laws`, Ganthet's)
   for (const p of HALL_PILLARS) {
     const col = new THREE.Group();
     col.position.set(p.x - C.x, 0, p.z - C.z);
@@ -192,6 +193,7 @@ export function buildHall(oa) {
     halo.scale.setScalar(3.2);
     halo.position.set(0, p.h - 0.4, 0);
     col.add(halo);
+    pillars.push({ seam, rim, base, halo });
   }
 
   // ---- the great ring hanging over the hall, tilted toward the battery
@@ -243,7 +245,7 @@ export function buildHall(oa) {
   group.add(fill);
 
   return {
-    group, slabTop: BIER.y + 1.0, bier, key, fill,
+    group, slabTop: BIER.y + 1.0, bier, key, fill, pillars,
     // ground under Hal: the dais, the floor, or nothing
     ground(x, z) {
       const d = Math.hypot(x - C.x, z - C.z);

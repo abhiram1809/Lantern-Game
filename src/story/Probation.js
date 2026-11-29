@@ -13,7 +13,7 @@ import { createShaft } from '../fx/GreenLight.js';
 import { constructMesh, CONSTRUCTS } from '../powers/Constructs.js';
 import { DroneSwarm } from '../enemies/Drones.js';
 import { Bedroom } from '../scenes/Bedroom.js';
-import { CAROL_SPOT, CAR_SPOT, HAL_BAY, GATE, LOT, JET_SPOT, FERRIS_PROPS, RUNWAY_Z } from '../scenes/Ferris.js';
+import { CAROL_SPOT, CAR_SPOT, HAL_BAY, GATE, LOT, JET_SPOT, FERRIS_PROPS, RUNWAY_Z, loadCity } from '../scenes/Ferris.js';
 import { HALL, DAIS_TOP } from '../scenes/Hall.js';
 import { Korugar, ARRIVAL as KOR_ARRIVAL, PEDESTAL_TOP, CROWD_FRONT, MARKET, QUARTER, HIDEOUT, PRISON, CELLS } from '../scenes/Korugar.js';
 import { loadProps } from '../props/Props.js';
@@ -71,7 +71,7 @@ export class Probation extends Prisoner {
 
   async prepare(id) {
     const { ui, player } = this;
-    await loadProps([...FERRIS_PROPS, 'phone', 'fridge', 'coffee'], (k) => this.ui.loadStage('props', k));
+    await loadCity([...FERRIS_PROPS, 'phone', 'fridge', 'coffee'], (k) => this.ui.loadStage('props', k));
     ui.clock(this.save.info(id).clock);
     this.ring = createRing();
     this.attachRing(this.ring, this.hal);

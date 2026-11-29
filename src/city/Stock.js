@@ -210,6 +210,7 @@ const NEAR = 4.5, FAR = 5.5; // (the camera within this of a shop's room: its st
 // and within the room, each item as itself within LOD of the camera, its stand-in beyond (a shop holds a thousand and
 // more: at eight metres a can is a few pixels, and its label on the stand-in reads the same)
 const LOD = 7.5, LOD_OUT = 8.2;
+const PRELOAD = 80; // (the camera within this of any shop: the products' models fetched, before they're wanted)
 const _v = V(0, 0, 0), _w = V(0, 0, 0), _n = V(0, 0, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = V(1, 1, 1);
 
 export class Stock {
@@ -332,15 +333,18 @@ export class Stock {
   update(camera, dt = 0) {
     if (!camera) return;
     _v.copy(camera.position).sub(this.origin);
-    let anyNear = false;
+    let anyNear = false, nearest = Infinity;
     for (const R of this.rooms.values()) {
       _w.copy(_v).applyMatrix4(R.inv);
       const d = Math.hypot(Math.max(R.x0 - _w.x, 0, _w.x - R.x1), Math.max(_w.z - R.z0, 0, R.z1 - _w.z), Math.max(_w.y - (R.ceil + 0.5), 0));
       const near = R.near ? d < FAR : d < NEAR;
       if (near !== R.near) this.show(R, near);
       anyNear ||= near;
+      nearest = Math.min(nearest, d);
     }
-    if (anyNear && !this.loaded) this.load();
+    // (the products fetched while he's still down the street, PRELOAD off: fetched at the door, a shop's shelves were
+    // the plain stand-ins the first time he looked in)
+    if ((anyNear || nearest < PRELOAD) && !this.loaded) this.load();
     if (!this.loaded) return;
     // (the near rooms' items as themselves or their stand-ins, again each metre the camera moves)
     if (!this.cam || this.cam.distanceToSquared(_v) > 1) {

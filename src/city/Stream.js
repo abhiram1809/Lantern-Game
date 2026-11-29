@@ -141,6 +141,7 @@ class CityBatches {
 export class CityStream {
   constructor(f) {
     this.f = f;
+    this.vx = this.vz = 0; // (the camera's pace across the map, m/s: `plan` builds ahead of it)
     this.index = new CityIndex();
     this.replan(); // (Suburbia's houses on their lots, and the blocks on the hills' foot at the ground's height)
     this.garage = garage; // (the kit's garage, for the hills' houses too: city/Hills.js)
@@ -196,19 +197,21 @@ export class CityStream {
       this.kit[k] = { o, parts: PALM[k] != null ? parts : mergeParts(parts) };
     }
     this.kit.mailbox = mailboxKit(mats.paint); // (the houses' mailboxes on their posts: city/Homes.js)
-    yield;
+    yield 'cityFar'; // (the names: the load's profile, engine/Slice.js)
     this.ground = cityGround();
     f.scene.add(this.ground);
     this.buildFar();
-    yield;
+    yield 'coastPark';
     // Coast Park's ground, water and trees (always drawn: city/Parks.js)
     this.parkGround = buildCoastParkGround(this);
-    yield;
+    yield 'waterfront';
     this.waterfront = yield* buildWaterfront(this);
     this.signs.flush();
     // the freeway, the channel and its bridges (city/Landmarks.js)
+    yield 'landmarks';
     this.landmarks = yield* buildLandmarks(this);
     // the hills: their roads, houses, observatory, trees (city/Hills.js)
+    yield 'hills';
     this.hills = new Hills(this);
     yield* this.hills.steps();
   }
@@ -443,7 +446,8 @@ export class CityStream {
   }
 
   // ---------------------------------------------------------------------------- streaming
-  reach(c) { return (c.reach ??= c.specs.some((s) => s.kind === 'tower') ? 950 : c.parkId === 'coast' ? 300 : c.core ? 280 : 220); }
+  // (the user, 2026-11-28: the buildings came in "a bit too late": 300 m, not 220, and the core's 360, not 280)
+  reach(c) { return (c.reach ??= c.specs.some((s) => s.kind === 'tower') ? 950 : c.parkId === 'coast' ? 380 : c.core ? 360 : 300); }
   // `keep` ({ x, z, r }, the lot's frame): blocks within r of that point stay built whatever the camera's
   // distance (Part Seven's pier: the waterfront across the water was the far boxes from the pier's head)
   kept(c) { const k = this.keep; return !!k && rectDist(c, k.x, k.z) < k.r; }
@@ -451,6 +455,13 @@ export class CityStream {
   update(dt, camera) {
     this.t += dt;
     const x = camera.position.x - ORIGIN.x, z = camera.position.z - ORIGIN.z;
+    // where the camera's going (smoothed; a cut, a jump of more than 40 m in a frame, isn't motion)
+    if (dt > 0 && this.lastX != null && Math.hypot(x - this.lastX, z - this.lastZ) < 40) {
+      const k = Math.min(1, dt * 2.5), cap = 90, vx = Math.max(-cap, Math.min(cap, (x - this.lastX) / dt)), vz = Math.max(-cap, Math.min(cap, (z - this.lastZ) / dt));
+      this.vx += (vx - this.vx) * k;
+      this.vz += (vz - this.vz) * k;
+    } else if (dt > 0 && this.lastX != null) this.vx = this.vz = 0;
+    if (dt > 0) { this.lastX = x; this.lastZ = z; }
     if (this.t > 0.25) { this.t = 0; this.plan(x, z); this.lodCells(x, z, camera); }
     // the build in hand, a few milliseconds a frame (more when he's next to a block that isn't there)
     const t0 = performance.now(), budget = this.urgent ? 9 : 3.5;
@@ -462,7 +473,7 @@ export class CityStream {
     }
     // what's out of reach put away, one a frame (a block's bodies and items: tens of milliseconds at once)
     const gone = this.leaving?.shift();
-    if (gone && gone.state === 'built' && gone.d > this.reach(gone) * 1.25 + 40 && !this.kept(gone)) this.disposeCell(gone);
+    if (gone && gone.state === 'built' && (gone.q ?? gone.d) > this.reach(gone) * 1.25 + 40 && !this.kept(gone)) this.disposeCell(gone);
     this.waterfront?.update(dt);
     this.hills?.update(dt, camera, this.frameBreak || performance.now() - t0 > budget);
     this.trees?.update(camera);
@@ -473,18 +484,20 @@ export class CityStream {
     if (wf && wf.cast !== cast) { wf.cast = cast; wf.group.traverse((m) => { if (m.isMesh) { m.userData.cast ??= m.castShadow; m.castShadow = cast && m.userData.cast; } }); }
   }
 
-  // which blocks to build, nearest first, and which to put away
+  // which blocks to build, nearest first, and which to put away: each block by how near it is now or will be in 3 s
+  // at the camera's pace (`c.q`; driving or flying, the blocks ahead are built before he's there, not as he comes)
   plan(x, z) {
     let near = Infinity;
+    const ax = x + (this.vx ?? 0) * 3, az = z + (this.vz ?? 0) * 3;
     for (const c of this.index.cells) {
-      const d = (c.d = rectDist(c, x, z)), r = this.kept(c) ? Math.max(this.reach(c), d + 50) : this.reach(c);
-      if (!c.state && d < r) { c.state = 'queued'; this.queue.push(c); }
-      else if (c.state === 'queued' && d > r * 1.2 + 30) c.state = null;
-      else if (c.state === 'built' && d > r * 1.25 + 40 && !(this.leaving ??= []).includes(c)) this.leaving.push(c);
+      const d = (c.d = rectDist(c, x, z)), q = (c.q = Math.min(d, rectDist(c, ax, az) + 30)), r = this.kept(c) ? Math.max(this.reach(c), d + 50) : this.reach(c);
+      if (!c.state && q < r) { c.state = 'queued'; this.queue.push(c); }
+      else if (c.state === 'queued' && q > r * 1.2 + 30) c.state = null;
+      else if (c.state === 'built' && q > r * 1.25 + 40 && !(this.leaving ??= []).includes(c)) this.leaving.push(c);
       if (c.state === 'queued' || c.state === 'building') near = Math.min(near, d);
     }
-    this.queue = this.queue.filter((c) => c.state === 'queued').sort((a, b) => a.d - b.d);
-    this.urgent = near < 90;
+    this.queue = this.queue.filter((c) => c.state === 'queued').sort((a, b) => a.q - b.q);
+    this.urgent = near < 120;
   }
   // Every block in reach of (x, z) built now, in slices with the browser let in between (the way in).
   *fill(x, z, r = 200) {
@@ -499,7 +512,7 @@ export class CityStream {
     if (this.hills) yield* this.hills.fill(x, z, r);
   }
 
-  // a built block's tiers by distance: the trim and the kit within 210 m, shadows within 140
+  // a built block's tiers by distance: the trim and the kit within 120 m, shadows within 85
   lodCells(x, z) {
     for (const c of this.index.cells) {
       const b = c.built;
@@ -507,9 +520,9 @@ export class CityStream {
       const d = rectDist(c, x, z);
       // (shadows within 85 m: the sun's box is 120 m across round the player; at 140 they cast from outside it, 441 k
       // shadow triangles in the street at night)
-      // (the trim and the street kit within 90 m: further, a sill or a hydrant is a pixel or two, and they were 85 of
-      // the street's draw calls)
-      const near = b.nearOn ? d < 98 : d < 90, kit = b.kit.visible ? d < 98 : d < 90, cast = d < 85;
+      // (the trim and the street kit within 120 m: at 90 they came in as he walked up the street; further, a sill or a
+      // hydrant is a pixel or two, and they were 85 of the street's draw calls)
+      const near = b.nearOn ? d < 128 : d < 120, kit = b.kit.visible ? d < 128 : d < 120, cast = d < 85;
       if (near !== b.nearOn) { b.nearOn = near; b.near.visible = near && b.revealed >= b.far.length; }
       if (kit !== b.kit.visible) b.kit.visible = kit;
       if (cast !== b.cast) { b.cast = cast; for (const m of b.casters) m.castShadow = cast; }
@@ -523,6 +536,7 @@ export class CityStream {
       decals: {}, doors: [], inside: [], spots: [], posts: [], roomLights: [], rooms: [], labels: [], goods: [], beacons: [], trees: [], heights: [], cars: [] };
     // (a block of houses' trim gathered by material and colour: Kit.js Sink; flushed into its batch after the yards)
     if (c.lots) ctx.batch = new Sink(ctx.batch);
+    yield 'cell:buildings'; // (the names: the load's profile, engine/Slice.js)
     for (const s of c.specs) {
       // (their backs on the alleys blank: windows there were a third of a block's triangles, seen from nowhere)
       const spec = { back: false, ...s, at: V(s.at.x, s.at.y ?? 0, s.at.z), sides: s.sides && { ...s.sides } };
@@ -541,6 +555,7 @@ export class CityStream {
       yield;
     }
     const places = [], extras = [];
+    yield 'cell:street';
     this.street(ctx, c, places);
     if (c.lots) for (const lot of c.lots) yard(ctx, c, lot, places);
     if (c.lots && !c.half) alleyLine(ctx, c, c.lots); // (the power line down its alley)
@@ -552,7 +567,9 @@ export class CityStream {
     yield;
     // (one mesh a material, whatever the block's size: with the grid's lines at 0, every block across z 0 or x 0 (the
     // ones round Hal's lot) was two of each, its near trim twice the draws; a mesh at most `chunk` parts, each merge a few milliseconds)
+    yield 'cell:merge';
     const merged = yield* ctx.batch.buildSteps(this.mats, { cell: 1e5, at: [-5e4, -5e4], chunk: 600 });
+    yield 'cell:batches';
     // its group (the trim, the street kit, the park's trees and hedges) and the rest of its merged pieces in the
     // city's batches, one per material (the perf pass, 2026-11-23: a block's own meshes were seven or eight draw
     // calls each)
@@ -579,6 +596,7 @@ export class CityStream {
     }
     // the kit, instanced (placeKit)
     const items = [], bodies = [], palms = [], trees = [], cars = [];
+    yield 'cell:kit';
     this.placeKit(places, kit, items, casters, palms);
     yield;
     // the trees of its gardens and squares (in the city's tree field), their trunks solid
@@ -587,6 +605,7 @@ export class CityStream {
       if (t.kind !== 'shrub') { const r = Math.max(0.12, 0.035 * t.w * 0.9); ctx.pads.push({ c: V(t.x, t.y + 1.6, t.z), half: V(r, 1.6, r) }); }
     }
     yield;
+    yield 'cell:colliders';
     // the colliders: each mass, its parapets, the pavements; a hip roof as its hull (all of them one fixed body's:
     // a suburban block's fences, walls and trees were 500 bodies of their own)
     const P = f.physics;
@@ -598,6 +617,7 @@ export class CityStream {
     // ones are (their own parts within 4 m, a merged copy to 16, then the far cars' batch: city/Lod.js); one a step,
     // after the ground they stand on, their colliders' feet on it and asleep till something touches them (made before
     // it, or a little into it, the ground came up under them and every alarm in the street went off)
+    yield 'cell:cars';
     for (const k of ctx.cars) {
       let car;
       try { car = makeCar(k.model, { paint: k.paint, dust: 0.25 + rnd() * 0.35 }); } catch { continue; } // (a model this scene didn't load)
@@ -611,7 +631,7 @@ export class CityStream {
       const item = f.smash.add(car, { kind: 'car', mass: 1300, shrink: 0.97, box: lb });
       item.body.sleep();
       item.settle = f.smash.clock + 4;
-      f.lod?.addCar(car, 260, item, { near: 4, far: 16 });
+      f.lod?.addCar(car, 260, item, { near: 6, low: 16, far: 32 });
       // (hidden till the Lod's next look at it puts it in its tier: shown as it was made, all 54 of its parts, a block's
       // cars streamed in together were a thousand draws for a frame or two)
       const li = f.lod?.of.get(car);
@@ -619,6 +639,7 @@ export class CityStream {
       cars.push({ car, item });
       yield;
     }
+    yield 'cell:night';
     // night: the street lamps' pools, the shops' light on the pavement (each block one mesh of each)
     const pools = [], spills = [];
     // (the street lamps' wide pools, and the houses' porch lights' and garage lamps' small ones, dimmer: their
@@ -646,6 +667,7 @@ export class CityStream {
     c.built = b;
     // shown a few pieces a frame (each goes to the GPU the frame it's added: a whole block at once was a 60 ms
     // frame), then its boxes put away
+    yield 'cell:reveal';
     while (b.revealed < far.length) { b.revealed = Math.min(far.length, b.revealed + 3); this.showCell(b); this.frameBreak = true; yield; }
     this.showCell(b);
     near.visible = b.nearOn;

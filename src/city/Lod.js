@@ -182,7 +182,7 @@ farMat.onBeforeCompile = (sh) => {
 };
 farMat.customProgramCacheKey = () => 'farCars';
 const _w = new THREE.Vector3();
-const LO_FAR = 90; // (metres: past it a far car is its lighter copy)
+const LO_FAR = 130; // (metres: past it a far car is its lighter copy)
 class FarCars {
   // (`casting`: the cars within their shadow distance, near or far: their shadows from their model's shape, a
   // shadow-only copy per model, not from their own parts, 75 shadow draws and 168 k triangles in the street)
@@ -521,7 +521,10 @@ export class Lod {
   // been knocked about since, and shared with every car of its model that hasn't. `item` is its Smash
   // item. (its parts go under one group that's switched as a whole: switching the parts themselves would
   // bring back a pane Smash had shattered)
-  addCar(car, dist, item, { near = 15, low = 45, far = 24, shadow = 35 } = {}) {
+  // (the user, 2026-11-28: the cars "load when I'm super close": the flat copy, its textures' average colours, was
+  // what a car was from 24 m (a parked one's from 16); textured now to 45 m (a parked one's to 32), its own parts within
+  // 15; each car textured is about seven draws, one a material, so not further)
+  addCar(car, dist, item, { near = 15, low = 28, far = 45, shadow = 40 } = {}) {
     const detail = new THREE.Group();
     detail.name = 'detail';
     for (const c of [...car.children]) detail.add(c);

@@ -5,6 +5,7 @@ import { glowTexture } from '../fx/Textures.js';
 import { Particles } from '../fx/Particles.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildHall } from './Hall.js';
+import { powerBattery } from './Battery.js';
 import { Smash } from '../props/Smash.js';
 
 // Oa: Kilowog's training ground, a disc of dark stone with the Corps' hex lines inlaid in light,
@@ -91,6 +92,7 @@ export class Oa {
     this.updaters = [];
     this.bounds = new Set();
     this.blocks = []; // { x, z, r, h } cover
+    this.platforms = [];
   }
 
   build() {
@@ -420,6 +422,7 @@ export class Oa {
       }
       inst.count = k;
       this.scene.add(inst);
+      return inst;
     };
     // a ring around the range, clear of the citadel and the battery's line of sight
     const ringSpot = (min, max) => {
@@ -436,7 +439,10 @@ export class Oa {
     // the citadel: a crown of great flared towers around the battery's base, open toward the range
     // so none stands in front of the lens
     const toRange = Math.atan2(-BATTERY.x, -BATTERY.z), gap = 0.62;
-    place(kit.flared, 9, (i) => {
+    // (kept, with the kit and its material: Part Eight's siege takes three of them over, scenes/Crown.js)
+    this.cityKit = kit;
+    this.cityMat = mat;
+    this.citadel = place(kit.flared, 9, (i) => {
       const a = toRange + gap + (i / 8) * (Math.PI * 2 - 2 * gap), r = 120 + (i % 2) * 30;
       return { x: BATTERY.x + Math.sin(a) * r, z: BATTERY.z + Math.cos(a) * r, w: 20 + (i % 2) * 8, h: 300 + (i % 3) * 60 };
     });
@@ -453,95 +459,13 @@ export class Oa {
   // collar on a wide slab (the bottom bar) and stepped octagonal tiers down to the city floor.
   // Built in metres about the globe's centre, with the lens turned to face the range.
   buildBattery() {
-    const RG = 75, RL = 54; // globe and lens radius
-    const battery = new THREE.Group();
-    const shell = new THREE.MeshStandardMaterial({ color: 0x1f5c36, roughness: 0.32, metalness: 0.65, emissive: 0x0a3a1c, emissiveIntensity: 0.5, fog: false });
-    const trim = new THREE.MeshStandardMaterial({ color: 0x173a25, roughness: 0.4, metalness: 0.75, emissive: 0x06200f, emissiveIntensity: 0.45, fog: false });
-    const seam = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.5, 0.75), fog: false });
-    const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); battery.add(m); return m; };
-    const lathe = (pts, mat) => add(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 72), mat);
-    const oct = (top, bottom, y0, y1, mat, open = false) => add(new THREE.CylinderGeometry(top, bottom, y1 - y0, 8, 1, open).rotateY(Math.PI / 8), mat, 0, (y0 + y1) / 2);
-
-    // the globe: a shell open front and back, a gently domed lens of light set in each opening
-    const capAngle = Math.asin(RL / RG), zRim = Math.sqrt(RG * RG - RL * RL), RS = 110, dome = Math.asin(RL / RS);
-    add(new THREE.SphereGeometry(RG, 72, 48, 0, Math.PI * 2, capAngle, Math.PI - 2 * capAngle).rotateX(Math.PI / 2), shell);
-    const lensMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: this.time, uR: { value: RL } },
-      vertexShader: 'varying vec3 vP, vN, vV; void main(){ vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `uniform float uTime, uR; varying vec3 vP, vN, vV;
-        void main() {
-          float r = clamp(length(vP.xy) / uR, 0.0, 1.0), a = atan(vP.y, vP.x);
-          float core = pow(1.0 - r, 2.2);
-          // light turning slowly inside the glass
-          float swirl = 0.5 + 0.5 * sin(a * 3.0 + r * 9.0 - uTime * 0.6) * sin(a * 2.0 - r * 6.0 + uTime * 0.4);
-          float f = abs(dot(normalize(vN), normalize(vV)));
-          vec3 col = vec3(0.06, 0.72, 0.27) * (0.55 + 0.35 * swirl * (1.0 - core)) + vec3(0.6, 1.3, 0.75) * core * 0.95;
-          col *= (0.85 + 0.15 * f) * mix(1.0, 0.55, smoothstep(0.84, 1.0, r));
-          gl_FragColor = vec4(col, 1.0);
-        }`,
-    });
-    for (const side of [1, -1]) {
-      add(new THREE.SphereGeometry(RS, 72, 16, 0, Math.PI * 2, 0, dome).rotateX(side * Math.PI / 2), lensMat, 0, 0, side * (zRim - RS * Math.cos(dome)));
-      // the bezel: a heavy rim round the glass, a lit line and a stepped ring outside it
-      add(new THREE.TorusGeometry(RL + 1.6, 4.6, 16, 112), trim, 0, 0, side * zRim);
-      add(new THREE.TorusGeometry(58.5, 0.8, 6, 112), seam, 0, 0, side * (Math.sqrt(RG * RG - 58.5 * 58.5) + 0.4));
-      add(new THREE.TorusGeometry(62, 2.2, 10, 112), trim, 0, 0, side * (Math.sqrt(RG * RG - 62 * 62) + 0.8));
-    }
-    // the frame ring round the globe's sides (where the emblem's circle is), and the side brackets
-    add(new THREE.TorusGeometry(RG + 1, 3.2, 12, 128), trim);
-    for (const side of [1, -1]) {
-      const from = -0.87, to = 1.08, R = RG + 12; // radians round the side, measured from the horizontal
-      const arc = add(new THREE.TorusGeometry(R, 3.6, 12, 64, to - from), shell);
-      arc.rotation.z = side > 0 ? from : Math.PI - to;
-      for (const t of [from, 0.1, to]) {
-        const spoke = add(new THREE.BoxGeometry(12, 4.5, 5), trim, side * Math.cos(t) * (RG + 6), Math.sin(t) * (RG + 6), 0);
-        spoke.rotation.z = side > 0 ? t : Math.PI - t;
-      }
-      // the bracket's foot comes down to the slab
-      const fx = Math.cos(from) * R, fy = Math.sin(from) * R, leg = new THREE.Vector3(66 - fx, -88 - fy, 0);
-      const foot = add(new THREE.CylinderGeometry(3, 3.6, leg.length(), 10), shell, side * (fx + leg.x / 2), fy + leg.y / 2, 0);
-      foot.rotation.z = side * Math.atan2(leg.x, -leg.y);
-    }
-    // above: the neck, the cap (the emblem's top bar) and the handle ring
-    lathe([[0, 58], [40, 58], [38, 72], [35, 96], [0, 96]], trim);
-    add(new THREE.TorusGeometry(36.4, 2.4, 10, 72).rotateX(Math.PI / 2), shell, 0, 88);
-    lathe([[0, 95], [36, 95], [46, 99], [82, 105], [86, 109], [86, 123], [82, 127], [60, 132], [44, 138], [28, 141], [0, 141]], shell);
-    add(new THREE.TorusGeometry(86.3, 0.9, 6, 128).rotateX(Math.PI / 2), seam, 0, 116);
-    add(new THREE.TorusGeometry(83, 1.8, 8, 128).rotateX(Math.PI / 2), trim, 0, 106);
-    add(new THREE.CylinderGeometry(9, 14, 10, 24), trim, 0, 145);
-    add(new THREE.TorusGeometry(30, 5, 16, 72), shell, 0, 178);
-    add(new THREE.TorusGeometry(30, 1.1, 8, 72), seam, 0, 178, 4.6);
-    add(new THREE.TorusGeometry(30, 1.1, 8, 72), seam, 0, 178, -4.6);
-    // below: the collar, the slab (the bottom bar) and the stepped base
-    lathe([[0, -88], [62, -88], [58, -80], [50, -71], [44, -62], [38, -56]], shell);
-    add(new THREE.TorusGeometry(51, 1.8, 8, 72).rotateX(Math.PI / 2), trim, 0, -72);
-    oct(88, 94, -100, -88, shell);
-    oct(91.3, 91.3, -94.7, -93.3, seam, true);
-    oct(72, 74, -118, -100, trim);
-    oct(84, 90, -150, -118, shell);
-    oct(94, 98, -190, -150, trim);
-    oct(100, 100, -240, -190, shell);
-    for (const [r, y] of [[84.3, -119], [94.3, -151], [100.3, -191]]) oct(r, r, y - 0.5, y + 0.5, seam, true);
-    // lit strips down the corners of the upper tiers
-    for (let i = 0; i < 8; i++) {
-      const a = ((i + 0.5) / 8) * Math.PI * 2;
-      for (const [r, y0, y1] of [[87.5, -148, -121], [96.5, -188, -153]]) add(new THREE.BoxGeometry(1.4, y1 - y0, 1.4), seam, Math.sin(a) * r, (y0 + y1) / 2, Math.cos(a) * r);
-    }
-
+    const battery = powerBattery({ time: this.time });
     battery.position.copy(BATTERY);
     battery.rotation.y = Math.atan2(-BATTERY.x, -BATTERY.z); // the lens faces the range
     this.scene.add(battery);
-    // its light on the citadel round it, and the glow off the lens
-    const lamp = new THREE.PointLight(0x44ff88, 1.6, 420, 0);
-    lamp.position.set(0, 0, RG + 40);
-    battery.add(lamp);
-    const glow = glowTexture('rgba(255,255,255,1)', 'rgba(90,255,150,0.35)');
-    for (const [sc, op] of [[230, 0.2], [520, 0.08]]) {
-      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(0.3, 1, 0.5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false }));
-      halo.scale.setScalar(sc);
-      halo.position.set(0, 0, RG + 6);
-      battery.add(halo);
-    }
+    this.battery = battery;
+    this.batteryAt = BATTERY.clone();
+    this.batteryYaw = battery.rotation.y;
   }
 
   // Lanterns crossing the sky: green points with trails on long, lazy arcs.
@@ -570,11 +494,16 @@ export class Oa {
     }
   }
 
-  // the range's deck, or the Guardians' hall
-  ground(x, z) { return Math.hypot(x, z) < RANGE_RADIUS + 0.4 ? 0 : this.hall.ground(x, z) ?? -400; }
-  canLand(x, z) { return Math.hypot(x, z) < RANGE_RADIUS - 0.8 || this.hall.canLand(x, z); }
-  // the lowest Hal may fly: the deck, the hall's floor, or well down among the towers
-  floor(x, z) { return Math.hypot(x, z) < RANGE_RADIUS + 0.4 ? 0 : this.hall.ground(x, z) ?? -60; }
+  // the range's deck, the Guardians' hall, or a platform something has added (`platforms`: { x, z, r, y, hole }, a
+  // disc with a column `hole` wide in its middle: the battery's crown in Part Eight)
+  platformAt(x, z, margin = 0) {
+    for (const p of this.platforms) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + margin && d > (p.hole ?? 0) - margin) return p; }
+    return null;
+  }
+  ground(x, z) { return Math.hypot(x, z) < RANGE_RADIUS + 0.4 ? 0 : this.hall.ground(x, z) ?? this.platformAt(x, z, 0.4)?.y ?? -400; }
+  canLand(x, z) { return Math.hypot(x, z) < RANGE_RADIUS - 0.8 || this.hall.canLand(x, z) || !!this.platformAt(x, z, -0.8); }
+  // the lowest Hal may fly: the deck, the hall's floor, a platform, or well down among the towers
+  floor(x, z) { return Math.hypot(x, z) < RANGE_RADIUS + 0.4 ? 0 : this.hall.ground(x, z) ?? this.platformAt(x, z, 0.4)?.y ?? -60; }
 
   interact(def) {
     const it = { radius: 1.4, key: 'E', enabled: true, ...def };

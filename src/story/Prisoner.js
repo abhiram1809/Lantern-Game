@@ -11,7 +11,7 @@ import { createShaft } from '../fx/GreenLight.js';
 import { Particles } from '../fx/Particles.js';
 import { TravelHud, StarMap } from '../ui/TravelHud.js';
 import { toGlyphs } from '../ui/UI.js';
-import { CAROL_SPOT, CAR_SPOT, FERRIS_PROPS } from '../scenes/Ferris.js';
+import { CAROL_SPOT, CAR_SPOT, FERRIS_PROPS, loadCity } from '../scenes/Ferris.js';
 import { SHIP, ABIN_SPOT, ARRIVAL, terrainHeight } from '../scenes/CrashSite.js';
 import { HALL, BIER, DAIS_TOP } from '../scenes/Hall.js';
 import { loadProps, hasProp, meshes, boundsIn } from '../props/Props.js';
@@ -65,7 +65,7 @@ export class Prisoner extends Coast {
 
   async prepare(id) {
     const { ui, player } = this;
-    await loadProps([...FERRIS_PROPS, 'phone', 'fridge', 'coffee', 'm35', 'lighttower'], (k) => this.ui.loadStage('props', k));
+    await loadCity([...FERRIS_PROPS, 'phone', 'fridge', 'coffee', 'm35', 'lighttower'], (k) => this.ui.loadStage('props', k));
     ui.clock(this.save.info(id).clock);
     this.ring = createRing();
     this.attachRing(this.ring, this.hal);
@@ -652,8 +652,9 @@ export class Prisoner extends Coast {
     const yaw = Math.atan2(spot.x - player.position.x, spot.z - player.position.z);
     player.turnTo(yaw);
     player.lookAt(spot.clone().add(V(0, 0.3, 0)), 1);
-    const shoulder = new THREE.Vector3(), rig = player.rig;
-    player.animator.reach('R', () => { rig.bonePosition('upperArm_R', shoulder); return shoulder.add(spot.clone().add(V(0, 0.5, 0)).sub(shoulder).normalize().multiplyScalar(0.62)); }, { pole: V(-0.4, -0.85, -0.3) });
+    // (from whichever body he's in: the suit forms halfway through, and the casual body it replaces stops moving)
+    const shoulder = new THREE.Vector3();
+    player.animator.reach('R', () => { player.rig.bonePosition('upperArm_R', shoulder); return shoulder.add(spot.clone().add(V(0, 0.5, 0)).sub(shoulder).normalize().multiplyScalar(0.62)); }, { pole: V(-0.4, -0.85, -0.3) });
     const c = player.position.clone(), toHal = c.clone().sub(spot).setY(0).normalize(), across = V(toHal.z, 0, -toHal.x);
     const cam = (back, side, up) => spot.clone().addScaledVector(toHal, -back).addScaledVector(across, side).setY(spot.y + up);
     director.cut(cam(1.3, 0.9, 0.5), c.clone().add(V(0, 1.4, 0)), 42);

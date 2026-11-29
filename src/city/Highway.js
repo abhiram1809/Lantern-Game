@@ -702,11 +702,14 @@ const COL = {
 };
 const _v3 = new THREE.Vector3();
 
-export function* buildHighway(ctx) {
+// The highway's geometry, worked out: a generator, in slices on the main thread or straight through in a worker
+// (city/CityWorker.js, begun as the city's props load: city/Ahead.js). Its chunks' triangles by material, their
+// collision triangles and boxes, the far copy, the instanced pieces' places, and where the gantries' signs go (their
+// faces are drawn where the sign pages put them, which only the main thread knows: buildHighway). Plain data and
+// three's maths, no scene.
+export function* generateHighway() {
   const P = plan(), loop = P.loop, L = loop.len, roads = P.roads;
-  const group = new THREE.Group();
-  group.name = 'highway';
-  const chunks = [], far = new Acc();
+  const chunks = [], far = new Acc(), signs = [];
   far.extra = { aChunk: 0 };
   const inst = {}; // instanced pieces, gathered as matrices
   // (each with the chunk it stands in: drawn while that's near, its piers part of the far copy beyond)
@@ -939,13 +942,90 @@ export function* buildHighway(ctx) {
     put('gantry', p.x, y, p.z, yawOf(p) + (g.side > 0 ? 0 : Math.PI));
     for (const e of [0.55, 9.05]) solid(c, p.x + p.rx * g.side * e, y + 4.3, p.z + p.rz * g.side * e, 0.2, 4.3, 0.2, 0);
     boxAt(c.acc.shadow, p.x + p.rx * g.side * 4.8, y + 6.9, p.z + p.rz * g.side * 4.8, 4.4, 1.7, 0.5, yawOf(p), COL.pier);
-    const rect = ctx.signRects?.get(g.id);
-    if (rect) {
-      const cx = p.x + p.rx * g.side * 4.8 - p.tx * g.side * 0.62, cz = p.z + p.rz * g.side * 4.8 - p.tz * g.side * 0.62;
-      signFace(c.acc.sign, cx, y + 6.85, cz, yawOf(p) + (g.side > 0 ? Math.PI : 0), 7.8, 3.3, rect);
+    // (where its sign goes: its face is drawn where the sign pages put it, in buildHighway)
+    const cx = p.x + p.rx * g.side * 4.8 - p.tx * g.side * 0.62, cz = p.z + p.rz * g.side * 4.8 - p.tz * g.side * 0.62;
+    signs.push({ id: g.id, chunk: c.id, x: cx, y: y + 6.85, z: cz, yaw: yawOf(p) + (g.side > 0 ? Math.PI : 0) });
+  }
+  // the piers' columns and caps in the far copy, as plain boxes
+  const FAR_PIER = COL.pier.clone().multiplyScalar(0.62); // (as the concrete's shader darkens it)
+  for (const [kind, list] of Object.entries(inst)) for (const e of list) {
+    far.extra.aChunk = e.chunk;
+    if (kind === 'pierCol') boxAt(far, e.x, e.sy / 2, e.z, 0.85, e.sy / 2, 1.3, e.yaw, FAR_PIER, { bottom: false });
+    else if (kind === 'pierCap') boxAt(far, e.x, e.y + 0.85, e.z, 1.6, 0.85, 0.85, e.yaw, FAR_PIER, { topScaleX: 3.4 });
+    else if (kind === 'rampCol') boxAt(far, e.x, e.sy / 2, e.z, 0.62, e.sy / 2, 0.62, e.yaw, FAR_PIER, { bottom: false });
+  }
+  return { chunks, far, inst, signs };
+
+  // where a straddle bent's columns stand: either side of the loop's deck across from (o.x, o.z)
+  function straddle(p, side) { const q = loop.project(p.x, p.z), lp = loop.at(q.s); return [lp.x + lp.rx * side * (HALF + 1.6), lp.z + lp.rz * side * (HALF + 1.6)]; }
+  // a spur's crossing of the river: a steel tied arch either side of the deck from bank to bank
+  function arch(r, a, b) {
+    const mid = r.path.at((a + b) / 2), c = chunkAt(r.id, mid.x, mid.z), A = c.acc, q = {}, rise = Math.min(30, (b - a) * 0.2), n = Math.ceil((b - a) / 4), off = HALF + 0.75;
+    for (const side of [1, -1]) {
+      const st = [];
+      for (let i = 0; i <= n; i++) {
+        const s = lerp(a, b, i / n), k = (s - a) / (b - a);
+        r.path.at(s, q);
+        st.push({ s, x: q.x + q.rx * side * off, z: q.z + q.rz * side * off, y: r.y(s) + rise * 4 * k * (1 - k) + 0.6, tx: q.tx, tz: q.tz, rx: q.rx, rz: q.rz });
+      }
+      sweep(A.metal, st, () => [[-0.5, 0.75], [0.5, 0.75], [0.5, -0.75], [-0.5, -0.75], [-0.5, 0.75]], COL.steel, { col: c.col, cap0: true, cap1: true });
+      sweep(A.metal, st.map((t) => ({ ...t, y: r.y(t.s) })), () => [[-0.5, 0.1], [0.5, 0.1], [0.5, -1.1], [-0.5, -1.1], [-0.5, 0.1]], COL.steel, { col: c.col, cap0: true, cap1: true });
+      for (let s = a + 8; s < b - 6; s += 8) {
+        const k = (s - a) / (b - a), h = rise * 4 * k * (1 - k);
+        if (h < 1.5) continue;
+        r.path.at(s, q);
+        boxAt(A.metal, q.x + q.rx * side * off, r.y(s) + 0.1 + h / 2, q.z + q.rz * side * off, 0.07, h / 2, 0.07, yawOf(q), COL.steel);
+      }
+    }
+    for (let s = a + 12; s < b - 10; s += 14) {
+      const k = (s - a) / (b - a), h = rise * 4 * k * (1 - k);
+      if (h < 8) continue;
+      r.path.at(s, q);
+      boxAt(A.metal, q.x, r.y(s) + h + 0.4, q.z, off, 0.35, 0.35, yawOf(q), COL.steel, { col: c.col });
+    }
+    for (const s of [a - 2, b + 2]) {
+      r.path.at(s, q);
+      const h = r.y(s) - GIRDER;
+      boxAt(A.concrete, q.x, h / 2, q.z, HALF + 1.4, h / 2, 2.4, yawOf(q), COL.pier, { col: c.col });
     }
   }
-  yield;
+}
+
+// What generateHighway made, as plain arrays for a worker's message (their buffers handed over: `transfer`), and back
+const f32 = (a) => (a instanceof Float32Array ? a : Float32Array.from(a));
+export function packHighway({ chunks, far, inst, signs }) {
+  const acc = (a) => ({ p: f32(a.p), n: f32(a.n), uv: f32(a.uv), c: f32(a.c), i: Uint32Array.from(a.i), ...(a.aChunk ? { aChunk: f32(a.aChunk) } : {}) });
+  return {
+    chunks: chunks.map((c) => ({ id: c.id, road: c.road, box: [...c.box.min.toArray(), ...c.box.max.toArray()], acc: Object.fromEntries(Object.entries(c.acc).map(([k, a]) => [k, acc(a)])), col: { p: f32(c.col.p), i: Uint32Array.from(c.col.i) } })),
+    far: acc(far),
+    // (all that's wanted of a piece once it's placed: where, and which chunk it's drawn with)
+    inst: Object.fromEntries(Object.entries(inst).map(([k, list]) => [k, { m: Float32Array.from(list.flatMap((e) => e.M.elements)), chunk: list.map((e) => e.chunk) }])),
+    signs,
+  };
+}
+function unpackHighway(d) {
+  const acc = (o) => Object.assign(new Acc(), o);
+  return {
+    chunks: d.chunks.map((c) => ({ id: c.id, road: c.road, box: new THREE.Box3().setFromArray(c.box), acc: Object.fromEntries(Object.entries(c.acc).map(([k, o]) => [k, acc(o)])), col: c.col })),
+    far: acc(d.far),
+    inst: Object.fromEntries(Object.entries(d.inst).map(([k, { m, chunk }]) => [k, chunk.map((ch, i) => ({ M: new THREE.Matrix4().fromArray(m, i * 16), chunk: ch }))])),
+    signs: d.signs,
+  };
+}
+
+// Highway 1 built (city/Landmarks.js): its geometry (`ctx.made`, a worker's, or worked out here), the gantries' sign
+// faces where the sign pages put them, then its meshes in the city's materials, its colliders, its far copy
+export function* buildHighway(ctx) {
+  const { chunks, far, inst, signs } = ctx.made ? unpackHighway(ctx.made) : yield* generateHighway();
+  const group = new THREE.Group();
+  group.name = 'highway';
+  for (const sg of signs) {
+    const rect = ctx.signRects?.get(sg.id), c = chunks[sg.chunk];
+    if (!rect || !c) continue;
+    if (!Array.isArray(c.acc.sign.p)) c.acc.sign = new Acc(); // (a worker's are arrays that don't grow)
+    signFace(c.acc.sign, sg.x, sg.y, sg.z, sg.yaw, 7.8, 3.3, rect);
+  }
+  yield 'hwyMeshes';
 
   // ---- into meshes and colliders
   const M = ctx.mats;
@@ -976,7 +1056,7 @@ export function* buildHighway(ctx) {
   // over the city; the rest only the near chunks' copies: always drawn, the piers, masts and gantries were seven of
   // the street's draws with the whole highway out of sight behind the houses. Far off, the piers' columns and caps
   // are plain boxes in the far copy)
-  const pieces = instancedPieces(), sets = [], FAR_PIER = COL.pier.clone().multiplyScalar(0.62); // (as the concrete's shader darkens it)
+  const pieces = instancedPieces(), sets = [];
   for (const [kind, list] of Object.entries(inst)) {
     const def = pieces[kind];
     const m = new THREE.InstancedMesh(def.geo, M[def.mat], list.length);
@@ -987,12 +1067,6 @@ export function* buildHighway(ctx) {
     m.name = `highway_${kind}`;
     group.add(m);
     if (kind !== 'head') { m.count = 0; m.visible = false; sets.push({ m, list }); }
-    for (const e of list) {
-      far.extra.aChunk = e.chunk;
-      if (kind === 'pierCol') boxAt(far, e.x, e.sy / 2, e.z, 0.85, e.sy / 2, 1.3, e.yaw, FAR_PIER, { bottom: false });
-      else if (kind === 'pierCap') boxAt(far, e.x, e.y + 0.85, e.z, 1.6, 0.85, 0.85, e.yaw, FAR_PIER, { topScaleX: 3.4 });
-      else if (kind === 'rampCol') boxAt(far, e.x, e.sy / 2, e.z, 0.62, e.sy / 2, 0.62, e.yaw, FAR_PIER, { bottom: false });
-    }
   }
   const nearSets = () => {
     for (const { m, list } of sets) {
@@ -1036,41 +1110,8 @@ export function* buildHighway(ctx) {
     if (changed) { mask.needsUpdate = true; nearSets(); }
   };
   return { group, chunks, update, far: farMesh, bodies: chunks.map((c) => c.body).filter(Boolean) };
-
-  // where a straddle bent's columns stand: either side of the loop's deck across from (o.x, o.z)
-  function straddle(p, side) { const q = loop.project(p.x, p.z), lp = loop.at(q.s); return [lp.x + lp.rx * side * (HALF + 1.6), lp.z + lp.rz * side * (HALF + 1.6)]; }
-  // a spur's crossing of the river: a steel tied arch either side of the deck from bank to bank
-  function arch(r, a, b) {
-    const mid = r.path.at((a + b) / 2), c = chunkAt(r.id, mid.x, mid.z), A = c.acc, q = {}, rise = Math.min(30, (b - a) * 0.2), n = Math.ceil((b - a) / 4), off = HALF + 0.75;
-    for (const side of [1, -1]) {
-      const st = [];
-      for (let i = 0; i <= n; i++) {
-        const s = lerp(a, b, i / n), k = (s - a) / (b - a);
-        r.path.at(s, q);
-        st.push({ s, x: q.x + q.rx * side * off, z: q.z + q.rz * side * off, y: r.y(s) + rise * 4 * k * (1 - k) + 0.6, tx: q.tx, tz: q.tz, rx: q.rx, rz: q.rz });
-      }
-      sweep(A.metal, st, () => [[-0.5, 0.75], [0.5, 0.75], [0.5, -0.75], [-0.5, -0.75], [-0.5, 0.75]], COL.steel, { col: c.col, cap0: true, cap1: true });
-      sweep(A.metal, st.map((t) => ({ ...t, y: r.y(t.s) })), () => [[-0.5, 0.1], [0.5, 0.1], [0.5, -1.1], [-0.5, -1.1], [-0.5, 0.1]], COL.steel, { col: c.col, cap0: true, cap1: true });
-      for (let s = a + 8; s < b - 6; s += 8) {
-        const k = (s - a) / (b - a), h = rise * 4 * k * (1 - k);
-        if (h < 1.5) continue;
-        r.path.at(s, q);
-        boxAt(A.metal, q.x + q.rx * side * off, r.y(s) + 0.1 + h / 2, q.z + q.rz * side * off, 0.07, h / 2, 0.07, yawOf(q), COL.steel);
-      }
-    }
-    for (let s = a + 12; s < b - 10; s += 14) {
-      const k = (s - a) / (b - a), h = rise * 4 * k * (1 - k);
-      if (h < 8) continue;
-      r.path.at(s, q);
-      boxAt(A.metal, q.x, r.y(s) + h + 0.4, q.z, off, 0.35, 0.35, yawOf(q), COL.steel, { col: c.col });
-    }
-    for (const s of [a - 2, b + 2]) {
-      r.path.at(s, q);
-      const h = r.y(s) - GIRDER;
-      boxAt(A.concrete, q.x, h / 2, q.z, HALF + 1.4, h / 2, 2.4, yawOf(q), COL.pier, { col: c.col });
-    }
-  }
 }
+
 // dashes along a road at offset o: `len` metres painted every `gap`
 function dashes(acc, r, s0, s1, o, ok, w = 0.13, len = 3, gap = 12) {
   const q = {};

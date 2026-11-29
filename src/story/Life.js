@@ -1,7 +1,8 @@
 // Hal's life in free roam (the open world the user agreed, 2026-11-18): his money, tight (Ferris pays
 // him by the shift, the rent goes out each week, coffee and food cost, rescues don't pay); his XP,
-// mostly from the story's chapters and some from what he does in the city, a point to spend on the
-// ring's six stats with every level; and what Coast City thinks of Green Lantern (public opinion,
+// mostly from the story's chapters and some from what he does in the city; every level a little better
+// ring all round (levelGrowth, in every part), a point to spend on its six stats on top of that, and at
+// level 10 its second tier; and what Coast City thinks of Green Lantern (public opinion,
 // instead of a wanted level). Kept in the open world's own store (engine/Save.js LifeSave) beside the
 // clock; the HUD's panel under the clock shows it.
 import { LifeSave, PARTS, SapphireSave } from '../engine/Save.js';
@@ -19,8 +20,56 @@ export const MAX_STAT = 10;
 // XP to go from level n to n + 1: 100, 150, 200...
 const STEP = (n) => 100 + 50 * (n - 1);
 export const levelOf = (xp) => { let n = 1, need = STEP(1); while (xp >= need) { xp -= need; n++; need = STEP(n); } return { level: n, into: xp, need }; };
-const CHAPTER_XP = 60; // each of the story's chapters played (the user: XP mostly from the main missions)
-const FREE = new Set(['free', 'range', 'earth', 'world']); // (free roam's checkpoints aren't chapters)
+export const CHAPTER_XP = 60; // each of the story's chapters played (the user: XP mostly from the main missions)
+export const FREE = new Set(['free', 'range', 'earth', 'world']); // (free roam's checkpoints aren't chapters)
+export const TIER2_LEVEL = 10; // the ring's second tier of constructs, on 3 (the Energy Blast first: Constructs.js TIER2)
+
+// What every level makes of the ring over base Hal, before any point is spent (the user, 2026-11-27: every level
+// better at all of it, by half a percent at the least, and the constructs' costs most: about half from level 7 to
+// 15). `e` counts the levels gained, those past 15 at half the rate (it keeps getting better, more slowly).
+export function levelGrowth(level) {
+  const e = Math.min(level - 1, 14) + Math.max(0, level - 15) * 0.5;
+  return {
+    e,
+    cost: 0.93 ** e, // every construct's charge, held ones' drain too
+    damage: 1 + 0.025 * e, // what a blow does
+    drain: 0.96 ** e, // what flight takes
+    health: 1 + 0.02 * e, heal: 1 + 0.03 * e,
+    fly: 1 + 0.01 * e,
+    parry: 0.005 * e, aim: 1 + 0.012 * e, // seconds on the parry's window; the aim assist's reach
+    trickle: 0.012 * e, // charge a second the ring tops itself up by, out of a fight
+  };
+}
+
+// The XP of the chapters he's played (the open world's store counts them once, when it's first made)
+export const chaptersXp = () => Object.values(PARTS).reduce((n, p) => n + p.load().reached.filter((id) => !FREE.has(id)).length, 0) * CHAPTER_XP;
+// His level and the points he's spent, wherever he is (a story chapter has no Life: it reads the store)
+export function ringProgress() {
+  const d = LifeSave.load(), xp = d.money == null ? chaptersXp() : d.xp ?? 0;
+  return { xp, level: levelOf(xp).level, stats: d.stats ?? {} };
+}
+// The level and the points into the ring and the player (story/Story.js on every part; Life on free roam's)
+export function applyRing(story, level, stats = {}) {
+  const s = (k) => stats[k] ?? 0, L = levelGrowth(level), { powers, player } = story;
+  Object.assign(powers.mods, {
+    cost: L.cost * (1 - 0.04 * s('efficiency')), damage: L.damage * (1 + 0.06 * s('power')), drain: L.drain * (1 - 0.06 * s('willpower')),
+    parry: L.parry + 0.03 * s('focus'), aim: L.aim * (1 + 0.08 * s('focus')),
+  });
+  const was = powers.maxHealth;
+  powers.maxHealth = Math.round(100 * L.health) + 12 * s('endurance');
+  powers.health = Math.min(powers.maxHealth, powers.health + Math.max(0, powers.maxHealth - was));
+  powers.healBoost = L.heal * (1 + 0.08 * s('endurance'));
+  powers.trickle = L.trickle + 0.01 * s('willpower');
+  powers.level = level;
+  player.flyScale = L.fly * (1 + 0.05 * s('flight'));
+}
+// A level gained, said: the toast, the chime, and at TIER2_LEVEL the ring's second tier
+export function announceLevel(story, before, after, points = true) {
+  if (after <= before) return;
+  story.ui.toast(`LEVEL ${after} · the ring grows stronger${points ? ` · ${after - before > 1 ? `${after - before} points` : 'a point'} to spend (K)` : ''}`);
+  story.audio?.ringChime?.();
+  if (before < TIER2_LEVEL && after >= TIER2_LEVEL) story.powers?.say?.('Second tier open. Energy Blast: press 3.', { voice: false, hold: 6 });
+}
 
 export const RENT = 75, RENT_EVERY = 7, SHIFT_PAY = 120;
 export const money = (v) => `$${v.toFixed(2)}`;
@@ -32,8 +81,7 @@ export class Life {
     // the first time: his wallet as the story left it, and the XP of every chapter he's played
     if (d.money == null) {
       Object.assign(d, { money: 38.5, tab: 0, rentDue: (d.day ?? 1) + RENT_EVERY, xp: 0, points: 0, stats: Object.fromEntries(Object.keys(STATS).map((k) => [k, 0])), opinion: 35, worked: 0 });
-      const chapters = Object.values(PARTS).reduce((n, p) => n + p.load().reached.filter((id) => !FREE.has(id)).length, 0);
-      d.xp = chapters * CHAPTER_XP;
+      d.xp = chaptersXp();
       d.points = levelOf(d.xp).level - 1;
       LifeSave.write(d);
     }
@@ -95,8 +143,7 @@ export class Life {
     const after = this.level;
     if (after > before) this.d.points += after - before;
     this.save();
-    this.story.ui.toast(after > before ? `LEVEL ${after} · ${after - before > 1 ? `${after - before} points` : 'a point'} for the ring (K)` : `+${xp} XP · ${why}`);
-    if (after > before) this.story.audio?.ringChime?.();
+    if (after > before) { announceLevel(this.story, before, after); this.apply(); } else this.story.ui.toast(`+${xp} XP · ${why}`);
     this.hud();
   }
   raise(stat) {
@@ -108,17 +155,8 @@ export class Life {
     this.hud();
     return true;
   }
-  // the stats into the ring and the player
-  apply() {
-    const s = this.d.stats, { powers, player } = this.story;
-    Object.assign(powers.mods, { cost: 1 - 0.04 * s.efficiency, damage: 1 + 0.06 * s.power, drain: 1 - 0.06 * s.willpower, parry: 0.03 * s.focus, aim: 1 + 0.08 * s.focus });
-    const was = powers.maxHealth;
-    powers.maxHealth = 100 + 12 * s.endurance;
-    powers.health = Math.min(powers.maxHealth, powers.health + Math.max(0, powers.maxHealth - was));
-    powers.healBoost = 1 + 0.08 * s.endurance;
-    powers.trickle = 0.01 * s.willpower; // (charge a second, out of a fight)
-    player.flyScale = 1 + 0.05 * s.flight;
-  }
+  // the level and the stats into the ring and the player
+  apply() { applyRing(this.story, this.level, this.d.stats); }
 
   // ---------------------------------------------------------------- what he's done, and how he is
   // (the inventory's Life and Stats, ui/Inventory.js) Counts: constructs made, metres flown and driven, what the ring

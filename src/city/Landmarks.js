@@ -7,6 +7,7 @@ import { LOT_Z } from './Plan.js';
 import { buildHighway, highwaySigns } from './Highway.js';
 import { buildBridge, BRIDGE_SIGNS } from './Bridge.js';
 import { average } from './Lod.js';
+import { highwayMade } from './Ahead.js';
 
 // What makes a city besides its blocks: Highway 1 round it on its piers, its ramps and its spurs over the river
 // (city/Highway.js), and the Coast Bay Bridge on the road from the field (city/Bridge.js). (The old straight
@@ -137,17 +138,21 @@ export function* buildLandmarks(stream) {
   const bodies = [];
   const trimesh = (pos, idx) => {
     if (!idx.length) return null;
+    const t0 = globalThis.__sliceProfile ? performance.now() : 0; // (the load's profile: engine/Slice.js)
     for (let i = 0; i < pos.length; i += 3) { pos[i] += ORIGIN.x; pos[i + 1] += ORIGIN.y; pos[i + 2] += ORIGIN.z; }
     const body = P.fixedCollider(RAPIER.ColliderDesc.trimesh(pos, idx).setFriction(0.9));
     bodies.push(body);
+    if (t0) globalThis.__sliceProfile['(landmarks colliders)'] = (globalThis.__sliceProfile['(landmarks colliders)'] ?? 0) + performance.now() - t0;
     return body;
   };
   const g = new THREE.Group();
   g.name = 'landmarks';
   g.position.copy(ORIGIN);
-  const highway = yield* buildHighway({ mats: M, signRects: rects, trimesh });
-  yield;
+  yield 'highway';
+  const highway = yield* buildHighway({ mats: M, signRects: rects, trimesh, made: yield* highwayMade(f.sliced) }); // (its geometry a worker's, begun as the props loaded: city/Ahead.js)
+  yield 'bridge';
   const bridge = yield* buildBridge({ mats: BM, signRects: rects, trimesh });
+  yield 'landmarksEnd';
   g.add(highway.group, bridge.group);
   const bridgeFar = farBridge(bridge.group);
   g.add(bridgeFar);

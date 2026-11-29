@@ -2,17 +2,9 @@
 // glow at night), window neon, the mural facing Hal's lot and a ghost sign.
 import * as THREE from 'three';
 import { ktx2 } from '../engine/Ktx2.js';
+import { FONTS, FONT_OF, drawSign } from './SignDraw.js';
 
-const FONTS = {
-  serif: '"Didot", "Bodoni 72", "Georgia", serif',
-  slab: '"Rockwell", "American Typewriter", "Courier New", serif',
-  sans: '"Futura", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif',
-  condensed: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif',
-  script: '"Brush Script MT", "Snell Roundhand", "Apple Chancery", cursive',
-  deco: '"Copperplate", "Futura", "Gill Sans", sans-serif',
-};
-
-export const FONT_OF = (f) => FONTS[f] ?? f ?? FONTS.serif;
+export { FONT_OF, drawSign }; // (the drawing itself in SignDraw.js, which a worker can load too)
 
 // The signs' pages (2048², mipmapped), on the GPU only: each sign is drawn on a canvas of its own and copied into
 // its place (a page was a canvas uploaded whole, 16 MB, for every sign put on it), packed by max rects, the lightboxes
@@ -58,10 +50,12 @@ export class SignPages {
     t.source.dataReady = false;
     return t;
   }
-  // the sign `ck` (drawn by `draw(g, w, h)` at w × h texels if it isn't yet): its material's key and uv rect
-  sign(ck, w, h, lit, draw, uses = null) {
+  // the sign `ck` (drawn by `draw(g, w, h)` at w × h texels if it isn't yet): its material's key and uv rect. With
+  // `spec`, drawSign's options, it's painted by a worker instead (its place on the page is found at once; its pixels
+  // come a few milliseconds later: `signsPainted()` waits for them), and `draw` only if the worker can't
+  sign(ck, w, h, lit, draw, uses = null, spec = null) {
     let e = this.cache.get(ck);
-    if (!e || (this.recycle && e.page !== this.page && e.page.live < e.page.used / 2)) e = this.place(ck, Math.ceil(w), Math.ceil(h), draw);
+    if (!e || (this.recycle && e.page !== this.page && e.page.live < e.page.used / 2)) e = this.place(ck, Math.ceil(w), Math.ceil(h), draw, spec);
     if (uses) { if (e.refs++ === 0) e.page.live += e.area; uses.push(e); }
     return { key: lit ? e.page.lit : e.page.paint, ...e.uv };
   }
@@ -69,7 +63,7 @@ export class SignPages {
     for (const e of uses) if (--e.refs === 0) e.page.live -= e.area;
     uses.length = 0;
   }
-  place(ck, w, h, draw) {
+  place(ck, w, h, draw, spec = null) {
     // the current page (2 texels between signs), or the first with room (not when recycling: a page then holds the
     // signs of blocks built about the same time, which go out of use together), or a page none of whose signs is in
     // use, cleared, or a new one
@@ -86,26 +80,58 @@ export class SignPages {
       if (!at) console.warn('sign too big for a page', ck, w, h);
     }
     const p = this.page, S = this.size, { x, y } = at;
+    const e = { ck, page: p, gen: p.gen, area: (w + 2) * (h + 2), refs: 0, uv: { u0: x / S, v0: 1 - (y + h) / S, u1: (x + w) / S, v1: 1 - y / S }, part: null };
+    p.used += e.area;
+    p.entries.push(e);
+    this.cache.set(ck, e);
+    if (spec && painters.ok) { this.paintLater(e, x, y, w, h, draw, spec); return e; }
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d', { willReadFrequently: true });
     draw(g, w, h);
-    this.src.image = c;
+    this.put(e, x, y, w, h, c, () => g.getImageData(0, 0, w, h).data.buffer);
+    return e;
+  }
+  // a sign's pixels into its place on its page (a canvas or ImageData), and kept for compressing the page (the page
+  // itself is on the GPU only)
+  put(e, x, y, w, h, image, pixels) {
+    const p = e.page, S = this.size;
+    this.src.image = image;
     this.renderer.copyTextureToTexture(this.src, p.t, null, this.at.set(x, S - y - h)); // (rows from the bottom: flipY)
     p.dirty = true;
-    const e = { ck, page: p, area: (w + 2) * (h + 2), refs: 0, uv: { u0: x / S, v0: 1 - (y + h) / S, u1: (x + w) / S, v1: 1 - y / S },
-      // (its pixels, kept for compressing the page: the page itself is on the GPU only)
-      part: this.compress ? { x, y, w, h, data: g.getImageData(0, 0, w, h).data.buffer } : null };
-    p.used += e.area;
-    p.entries.push(e);
-    this.cache.set(ck, e);
-    return e;
+    if (this.compress) e.part = { x, y, w, h, data: pixels() };
+  }
+  // A sign painted by a worker (SignDrawWorker.js): 2 ms of the main thread's a sign (17 million pixels of them for
+  // the blocks round Hal: 0.4 s of the load), on the painters' threads instead. Its page waits for it before it's
+  // compressed; a page cleared before it comes doesn't take it; a worker that can't paint, and it's drawn here.
+  paintLater(e, x, y, w, h, draw, spec) {
+    const p = e.page;
+    p.pending = (p.pending ?? 0) + 1;
+    const job = paint(w, h, spec).then(
+      (buf) => { if (p.gen === e.gen) this.put(e, x, y, w, h, new ImageData(new Uint8ClampedArray(buf), w, h), () => buf); },
+      () => {
+        if (p.gen !== e.gen) return;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        draw(g, w, h);
+        this.put(e, x, y, w, h, c, () => g.getImageData(0, 0, w, h).data.buffer);
+      },
+    ).finally(() => {
+      painted.delete(job);
+      if (--p.pending === 0) {
+        // (its mipmaps made again once its signs are all in; a page sealed meanwhile compressed now)
+        if (!this.flushing) { this.flushing = true; queueMicrotask(() => { this.flushing = false; this.flush(); }); }
+        if (p.encodeWhenDrawn) { p.encodeWhenDrawn = false; this.encode(p); }
+      }
+    });
+    painted.add(job);
   }
   // a page none of whose signs is in use, emptied (a new texture: the old one's freed)
   clear(p) {
     for (const e of p.entries) if (this.cache.get(e.ck) === e) this.cache.delete(e.ck);
     this.use(p, this.texture(p.n));
-    Object.assign(p, { used: 0, live: 0, entries: [], dirty: false, sealed: false, gen: p.gen + 1, free: [{ x: 0, y: 0, w: this.size, h: this.size }] });
+    Object.assign(p, { used: 0, live: 0, entries: [], dirty: false, sealed: false, encodeWhenDrawn: false, gen: p.gen + 1, free: [{ x: 0, y: 0, w: this.size, h: this.size }] });
     return p;
   }
   // a page's texture changed (the old one freed)
@@ -119,6 +145,10 @@ export class SignPages {
   seal(p) {
     if (p.sealed || !p.entries.length || !this.compress) return;
     p.sealed = true;
+    if (p.pending) { p.encodeWhenDrawn = true; return; } // (its signs still being painted: once they're in)
+    this.encode(p);
+  }
+  encode(p) {
     const gen = p.gen, parts = p.entries.map((e) => e.part).filter(Boolean);
     for (const e of p.entries) e.part = null;
     const stale = () => p.gen !== gen; // (cleared meanwhile: not worth finishing)
@@ -169,6 +199,49 @@ export class SignPages {
   }
 }
 
+// The painters: workers painting signs (SignDrawWorker.js), as many as half the cores, four at most, each sign to the
+// one with least in hand; put away after twenty seconds with nothing to paint. Without OffscreenCanvas in a worker, or
+// once one fails to start, the signs are painted on the main thread as they were.
+const painters = { pool: [], ok: typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined', next: 1, jobs: new Map(), idle: 0 };
+const painted = new Set();
+// (the load waits for these before its first frame: Ferris.buildAsync)
+export const signsPainted = () => Promise.all([...painted]);
+function paint(w, h, spec) {
+  return new Promise((resolve, reject) => {
+    if (!painters.ok) { reject(new Error('no painters')); return; }
+    clearTimeout(painters.idle);
+    const most = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency ?? 2) / 2)));
+    let w0 = painters.pool.reduce((a, b) => (!a || b.n < a.n ? b : a), null);
+    if ((!w0 || w0.n > 0) && painters.pool.length < most) w0 = painter();
+    if (!w0) { reject(new Error('no painters')); return; }
+    const id = painters.next++;
+    try { w0.postMessage({ id, w, h, spec }); } catch (e) { reject(e); return; } // (a spec that can't be sent: painted here)
+    painters.jobs.set(id, { resolve, reject, w: w0 });
+    w0.n++;
+  });
+}
+function painter() {
+  let w;
+  try { w = new Worker(new URL('./SignDrawWorker.js', import.meta.url), { type: 'module' }); } catch { painters.ok = false; return null; }
+  w.n = 0;
+  w.onmessage = ({ data }) => {
+    const j = painters.jobs.get(data.id);
+    painters.jobs.delete(data.id);
+    w.n--;
+    if (data.error) j?.reject(new Error(data.error)); else j?.resolve(data.data);
+    if (!painters.jobs.size) painters.idle = setTimeout(() => { for (const x of painters.pool.splice(0)) x.terminate(); }, 20000);
+  };
+  w.onerror = (ev) => {
+    ev.preventDefault();
+    painters.ok = false;
+    for (const [id, j] of painters.jobs) if (j.w === w) { painters.jobs.delete(id); j.reject(new Error(ev.message || 'a painter failed')); }
+    w.terminate();
+    painters.pool.splice(painters.pool.indexOf(w), 1);
+  };
+  painters.pool.push(w);
+  return w;
+}
+
 // The encoders: a worker each (two on a machine of eight cores or more), each holding 160 MB while it's up, so
 // they're put away once there's been nothing to compress for half a minute. A page's signs go to one with their
 // places, and come back a KTX2 file; a page cleared before its turn comes isn't done at all (null), or the queue
@@ -214,86 +287,6 @@ function worker() {
   };
   coder.pool.push(w);
   return w;
-}
-
-// Fit text to a box: the biggest size up to `max` that fits the width
-function fit(g, text, font, maxW, max) {
-  let s = max;
-  g.font = `${font.weight ?? 700} ${s}px ${font.face}`;
-  while (g.measureText(text).width > maxW && s > 8) { s -= 2; g.font = `${font.weight ?? 700} ${s}px ${font.face}`; }
-  return s;
-}
-
-// A shop sign. style 'board' (a painted board with a border), 'lightbox' (a lit panel), 'letters'
-// (painted straight on the wall's colour), 'neon' (tubes on a dark backing).
-export function drawSign(g, w, h, { text, sub = '', style = 'board', bg = '#1d3b2a', fg = '#f2e6c8', accent = null, font = 'serif', weight = 700, wear = 0.5, vertical = false }) {
-  const face = FONTS[font] ?? font;
-  if (style !== 'letters') { g.fillStyle = bg; g.fillRect(0, 0, w, h); } // (letters on a wall: the wall shows round them)
-  if (style === 'board' || style === 'lightbox') {
-    const b = Math.max(4, h * 0.06);
-    g.strokeStyle = accent ?? fg;
-    g.lineWidth = b * 0.5;
-    g.strokeRect(b, b, w - 2 * b, h - 2 * b);
-  }
-  if (style === 'lightbox') { // a glow from inside the panel, brightest in the middle
-    const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, 'rgba(255,255,255,0.0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0.0)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  }
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  if (vertical) { // a blade sign: the letters one under another
-    const n = text.length, step = h / (n + 0.4), size = Math.min(w * 0.78, step * 0.86);
-    g.font = `${weight} ${size}px ${face}`;
-    for (let i = 0; i < n; i++) {
-      const y = step * (i + 0.7);
-      if (style === 'neon') { g.shadowColor = fg; g.shadowBlur = size * 0.25; g.strokeStyle = fg; g.lineWidth = Math.max(2, size * 0.08); g.strokeText(text[i], w / 2, y); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillText(text[i], w / 2, y); }
-      else { g.fillStyle = fg; g.fillText(text[i], w / 2, y); }
-    }
-    return;
-  }
-  const main = sub ? h * 0.56 : h * 0.7;
-  const s = fit(g, text, { face, weight }, w * 0.9, main);
-  const y = sub ? h * 0.4 : h * 0.53;
-  if (style === 'neon') {
-    g.shadowColor = fg; g.shadowBlur = h * 0.12;
-    g.strokeStyle = fg; g.lineWidth = Math.max(2, s * 0.07);
-    g.strokeText(text, w / 2, y);
-    g.shadowBlur = h * 0.05; g.fillStyle = '#fff'; g.globalAlpha = 0.5; g.fillText(text, w / 2, y); g.globalAlpha = 1;
-    g.shadowBlur = 0;
-  } else {
-    if (style !== 'letters') { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillText(text, w / 2 + s * 0.04, y + s * 0.05); }
-    g.fillStyle = fg;
-    g.fillText(text, w / 2, y);
-  }
-  if (sub) {
-    fit(g, sub.toUpperCase(), { face: FONTS.sans, weight: 600 }, Math.min(w * 0.82, s * sub.length * 0.5), h * 0.17);
-    g.fillStyle = accent ?? fg;
-    g.fillText(sub.toUpperCase(), w / 2, h * 0.79);
-  }
-  // sun, salt air and years: faded, flecked, a few chips out of the paint (read where the sign is: the pixels
-  // ignore the canvas's transform, and a page's corner was worn again for every sign put on it), the same each time
-  // the sign's drawn (seeded by its words and size)
-  if (wear > 0) {
-    const { e: ox, f: oy } = g.getTransform(), img = g.getImageData(ox, oy, w, h), d = img.data;
-    let s = 2166136261; // (FNV-1a of its words, then mulberry32)
-    for (const c of `${text}|${sub}|${w}|${h}`) s = Math.imul(s ^ c.charCodeAt(0), 16777619);
-    const rnd = () => {
-      s = (s + 0x6d2b79f5) | 0;
-      let t = Math.imul(s ^ (s >>> 15), 1 | s);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] === 0) continue;
-      const n = rnd();
-      const fade = wear * 0.16;
-      d[i] = d[i] * (1 - fade) + 235 * fade; d[i + 1] = d[i + 1] * (1 - fade) + 225 * fade; d[i + 2] = d[i + 2] * (1 - fade) + 205 * fade;
-      if (n < wear * 0.004) { d[i] *= 0.55; d[i + 1] *= 0.55; d[i + 2] *= 0.55; }
-      const k = (rnd() - 0.5) * 14 * wear; d[i] += k; d[i + 1] += k; d[i + 2] += k;
-    }
-    g.putImageData(img, ox, oy);
-  }
 }
 
 // a small neon window sign ("OPEN", a beer-sign style word): glowing tubes on black, for an additive plane
