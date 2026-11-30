@@ -549,7 +549,10 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   world: the ground and its heaps one heightfield in `dustMaterial` (the sand turned to a canvas of piled junk by a vertex
   weight, `aJunk`, by world x and z, or for the great heap by its own uvs in metres); the hoard (`HOARD`, 36 downloads
   from Poly Haven, museum scans and Sketchfab: coins to a space shuttle) merged by material and instanced, each role
-  drawn within its distance (`DRAW`), every copy a box on one fixed body; the great heap a hollow shell (`greatShape`) with
+  drawn within its distance (`DRAW`), whole within `NEAR` (cut to `CAP`), beyond it a copy simplified by `Lod.js` `sloppy`
+  (`FAR` of its triangles), its shadow a shadow-only copy of that on layer 1 within `SHADE` (2026-11-30, the user's 19-20
+  fps: the hoard was 24.6 M triangles and 11 M in the shadows, every copy whole to 1.6 km; now ~0.9-2.9 M and 0.1 M, 4-7 ms
+  a frame at 1024 x 640 against ~30), every copy a box on one fixed body; the great heap a hollow shell (`greatShape`) with
   its mouth, a tunnel (`archTube`) and the palace inside (`palaceFloor`, its gold, the battery's mound); `topAt` the
   first collider down; `collapse` the mouth caving in).
 
@@ -889,6 +892,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - An interaction placed inside a prop's colliders never shows; prefer a prompt that says why not.
 - Look-at targets outlive cuts: aim heads at what the next shot holds before the fade (Hal turned back
   to a warden still standing at the court), and place walkers in the dark, not after the fade up.
+- meshopt's `simplify` stops at seams and separate pieces (the Buddha's scan didn't lose a triangle at a tenth, a coin pile of
+  686 coins hardly any): for what's only seen far off, `Lod.js` `sloppy` (its `simplifySloppy`) collapses regardless. And a
+  build's `tris` can miss its cap the same way: count what a prop really has before placing hundreds.
 - `paintEmblem` on a rig whose materials have already compiled (the suit, worn for chapters before) changes their program
   key but needs `material.needsUpdate = true` to take (`aoFor`). And `this.suit` exists only once `putOnSuit` has run.
 - Nothing fades the grade's `uFlash`: whatever sets it fades it, including a chapter entered from one. A `voyage()` leaves

@@ -6,7 +6,7 @@ import { createSky } from '../fx/Sky.js';
 import { pbrMaterial, glowTexture } from '../fx/Textures.js';
 import { prop, hasProp } from '../props/Props.js';
 import { Smash } from '../props/Smash.js';
-import { mergeByMaterial } from '../city/Lod.js';
+import { mergeByMaterial, simplified, sloppy } from '../city/Lod.js';
 import { createOrangeBattery } from '../characters/Characters.js';
 
 // Okaara, the Vega system (Part Nine's `okaara`): Larfleeze's world. The comics' (GL vol. 4 #40-41): the planet he keeps
@@ -45,7 +45,7 @@ export const HOARD = [
   { name: 'ornate_mirror', role: 'small', w: 1.4, s: [1, 2.5] }, { name: 'brass_vase', role: 'small', w: 1.6, s: [1, 3] },
   { name: 'porcelain_vase', role: 'small', w: 1.6, s: [1, 3] }, { name: 'amphora', role: 'small', w: 1.6, s: [1.5, 3.5] },
   { name: 'lion_head', role: 'small', w: 0.8, s: [2, 4] }, { name: 'marble_bust', role: 'small', w: 1, s: [1.5, 3.5] },
-  { name: 'ship_bell', role: 'small', w: 0.8, s: [2, 4] }, { name: 'cannon', role: 'small', w: 1.4, s: [1, 1.4] },
+  { name: 'ship_bell', role: 'small', w: 0.8, s: [2, 4] }, // (the cannon's gone: its merge came out empty, 123 invisible copies with colliders)
   { name: 'gothic_statue', role: 'mid', w: 2, s: [1, 2.4] }, { name: 'apollo_statue', role: 'mid', w: 2, s: [1, 2.6] },
   { name: 'ramesses_bust', role: 'mid', w: 1.5, s: [1, 2.2] }, { name: 'buddha_gilt', role: 'mid', w: 1.2, s: [1, 2] },
   { name: 'lion_serpent', role: 'mid', w: 1.2, s: [1, 2] }, { name: 'horse_armour', role: 'mid', w: 1.2, s: [1, 1.6] },
@@ -55,8 +55,15 @@ export const HOARD = [
   { name: 'sphinx', role: 'big', w: 1, s: [0.8, 1.3] }, { name: 'lamassu', role: 'big', w: 0.8, s: [1, 1.3] },
   { name: 'dutch_ship', role: 'wreck' }, { name: 'space_shuttle', role: 'wreck' }, { name: 'alien_cruiser', role: 'wreck' },
 ];
-// (how far off each role is drawn)
-const DRAW = { small: 120, mid: 420, big: 1600, wreck: 2400 };
+// how far off each role is drawn (`DRAW`), and within what it's its whole self (`NEAR`: beyond, a simplified copy, `FAR` its
+// share of the triangles); what casts a shadow, a shadow-only copy of the simplified one, within `SHADE` of the camera (the
+// sun's box is 120 m across). (2026-11-30, the user: Okaara ran at 19-20 fps: the hoard was 24.6 M triangles a frame and
+// 11 M in the shadows, every copy whole out to 1.6 km: 217 moai and 274 containers stacked in the spires alone 7.3 M)
+const DRAW = { small: 90, mid: 380, big: 1100, wreck: 2000 };
+const NEAR = { small: 22, mid: 55, big: 80, wreck: 220 };
+const FAR = { small: 0.18, mid: 0.08, big: 0.05, wreck: 0.12 };
+const CAP = { small: 6000, mid: 14000, big: 22000, wreck: 50000 }; // (the whole copy's triangles at most: two coin piles came out of the build at 47 k and 78 k)
+const SHADE = 75;
 export const OKAARA_PROPS = () => HOARD.map((h) => h.name);
 
 let seed = 2828;
@@ -490,7 +497,7 @@ export class Okaara {
   // the copies within its role's distance of the camera; each copy a box on one fixed body for its collider.
   buildHoard() {
     const kinds = (this.kinds = {});
-    for (const h of HOARD) if (hasProp(h.name)) kinds[h.name] = this.kindOf(h);
+    for (const h of HOARD) if (hasProp(h.name)) { const k = this.kindOf(h); if (k.parts.length) kinds[h.name] = k; } // (nothing to draw, no copies: no colliders for nothing)
     if (!Object.keys(kinds).length) return;
     this.hoardBody = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const pick = (role) => { const ks = HOARD.filter((h) => h.role === role && kinds[h.name]); let r = rnd() * ks.reduce((a, h) => a + h.w, 0); for (const h of ks) if ((r -= h.w) <= 0) return kinds[h.name]; return kinds[ks[0]?.name]; };
@@ -529,15 +536,23 @@ export class Okaara {
     const src = prop(h.name);
     src.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(src), merged = mergeByMaterial(src);
+    const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const total = merged.children.reduce((a, m) => a + (m.isMesh ? tri(m.geometry) : 0), 0), cap = CAP[h.role] ?? 20000;
     const parts = merged.children.filter((m) => m.isMesh).map((m) => {
       // (a map on the second uvs the merge dropped: the cruiser's occlusion)
       if (m.material.aoMap && !m.geometry.attributes.uv1) { m.material = m.material.clone(); m.material.aoMap = null; }
       // (the relief's scan came out rose: weathered stone)
       if (h.name === 'lamassu') { m.material = m.material.clone(); m.material.color.setRGB(0.78, 0.8, 0.84); }
       m.updateMatrix();
-      return { geo: m.geometry, mat: m.material, local: m.matrix.clone() };
+      // (its whole self cut to the cap, and a copy of a share of it for far off and for its shadow)
+      const multi = Array.isArray(m.material); // (a part in several materials keeps its groups: not simplified)
+      let geo = !multi && total > cap ? simplified(m.geometry, cap / total, 0.02) : m.geometry;
+      if (!multi && total > cap && tri(geo) > (cap / total) * tri(m.geometry) * 1.4) geo = sloppy(m.geometry, cap / total); // (pieces it couldn't join: the coins)
+      const far = multi ? m.geometry : sloppy(geo, (FAR[h.role] ?? 0.1) * Math.min(1, tri(m.geometry) / tri(geo))); // (a share of the whole, from its capped self)
+      for (const g of [geo, far]) g.computeBoundingSphere();
+      return { geo, far, mat: m.material, local: m.matrix.clone() };
     });
-    return { ...h, parts, box, size: box.getSize(V(0, 0, 0)), list: [], meshes: [] };
+    return { ...h, parts, box, size: box.getSize(V(0, 0, 0)), list: [], near: [], far: [], shade: [] };
   }
 
   // one copy of a thing at a point (its foot there, sunk `sink` of its height), turned (`yaw`, then `pitch` and `roll`),
@@ -585,9 +600,9 @@ export class Okaara {
         this.put(k, p.clone().add(GREAT), { yaw, pitch, roll: (rnd() - 0.5) * 0.6, sink, scale: s0 + rnd() * (s1 - s0) });
       }
     };
-    out('small', 520, 0.35);
-    out('mid', 130, 0.4);
-    out('big', 60, 0.45);
+    out('small', 420, 0.35);
+    out('mid', 110, 0.4);
+    out('big', 40, 0.45);
     const lm = kinds.lamassu;
     if (lm) for (const sx of [-1, 1]) this.put(lm, V(sx * (DOOR.w / 2 + 1.6), okGround(sx * 10, MOUTH.z), MOUTH.z + 1), { yaw: -sx * Math.PI / 2, sink: 0.02, scale: 1.25 });
     const sp = kinds.sphinx;
@@ -604,7 +619,7 @@ export class Okaara {
         const t = y / h, rr = r * (1 - t * 0.8) * (0.55 + rnd() * 0.4), a = rnd() * 6.28;
         const [s0, s1] = k.s ?? [1, 1], sc = (s0 + rnd() * (s1 - s0)) * (k.role === 'big' ? 0.9 - t * 0.3 : 1.4);
         this.put(k, V(x + Math.sin(a) * rr, y, z + Math.cos(a) * rr), { yaw: rnd() * 6.28, pitch: (rnd() - 0.5) * 1.2, roll: (rnd() - 0.5) * 1.2, sink: 0.2, scale: sc });
-        y += Math.min(k.size.y, k.size.z, k.size.x) * sc * (0.3 + rnd() * 0.25);
+        y += Math.min(k.size.y, k.size.z, k.size.x) * sc * (0.5 + rnd() * 0.35);
       }
       // a crown on each: one of the statues or a capsule up top
       const k = pick('mid');
@@ -646,16 +661,23 @@ export class Okaara {
   // a thing's copies made into one instanced mesh a material (their matrices the copy's times the part's own)
   instance(k) {
     if (!k.list.length) return;
-    const cast = k.role !== 'small';
-    for (const part of k.parts) {
-      const im = new THREE.InstancedMesh(part.geo, part.mat, k.list.length);
-      im.castShadow = cast;
-      im.receiveShadow = true;
+    const n = k.list.length, cast = k.role !== 'small';
+    const make = (geo, mat, local, out, shade = false) => {
+      const im = new THREE.InstancedMesh(geo, mat, n);
+      im.castShadow = shade;
+      im.receiveShadow = !shade;
       im.frustumCulled = true;
       im.count = 0;
-      im.userData.local = part.local;
+      im.visible = false;
+      im.userData.local = local;
+      if (shade) im.layers.set(1); // (shadow-only: every shadow camera sees layer 1, the camera never does)
       this.scene.add(im);
-      k.meshes.push(im);
+      out.push(im);
+    };
+    for (const part of k.parts) {
+      make(part.geo, part.mat, part.local, k.near);
+      make(part.far, part.mat, part.local, k.far);
+      if (cast) make(part.far, part.mat, part.local, k.shade, true);
     }
   }
 
@@ -665,15 +687,17 @@ export class Okaara {
     this.hoardAt.copy(cam);
     const m = _hm;
     for (const k of Object.values(this.kinds)) {
-      if (!k.meshes.length) continue;
-      const d2 = DRAW[k.role] ** 2;
-      let n = 0;
+      if (!k.near.length) continue;
+      const draw = DRAW[k.role] ** 2, near = NEAR[k.role] ** 2, shade = SHADE * SHADE;
+      let a = 0, b = 0, c = 0;
       for (const e of k.list) {
-        if (e.pos.distanceToSquared(cam) > d2 + e.r * e.r * 4) continue;
-        for (const im of k.meshes) im.setMatrixAt(n, m.multiplyMatrices(e.M, im.userData.local));
-        n++;
+        const d = e.pos.distanceToSquared(cam), r2 = e.r * e.r * 4;
+        if (d > draw + r2) continue;
+        const set = d < near + r2 ? k.near : k.far, i = set === k.near ? a++ : b++;
+        for (const im of set) im.setMatrixAt(i, m.multiplyMatrices(e.M, im.userData.local));
+        if (k.shade.length && d < shade + r2) { for (const im of k.shade) im.setMatrixAt(c, m.multiplyMatrices(e.M, im.userData.local)); c++; }
       }
-      for (const im of k.meshes) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (n) im.computeBoundingSphere(); }
+      for (const [list, count] of [[k.near, a], [k.far, b], [k.shade, c]]) for (const im of list) { im.count = count; im.visible = count > 0; if (count) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); } }
     }
   }
 

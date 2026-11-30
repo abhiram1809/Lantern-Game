@@ -471,11 +471,23 @@ export function releaseMerged(group) {
 }
 // a share of a mesh's triangles (welded first: the merge leaves every triangle its own corners; the
 // simplifier keeps the seams where normals or UVs part)
-function simplified(geo, ratio, error = 0.01) {
+export function simplified(geo, ratio, error = 0.01) {
   const welded = mergeVertices(geo, 1e-4), pos = welded.attributes.position.array, index = welded.index.array;
   const target = Math.max(3, Math.floor((index.length / 3) * ratio) * 3);
   const [out] = MeshoptSimplifier.simplify(index instanceof Uint32Array ? index : new Uint32Array(index), pos, 3, target, error);
   if (out.length >= index.length) return welded;
+  welded.setIndex(new THREE.BufferAttribute(out, 1));
+  return welded;
+}
+
+// a share of a mesh's triangles whatever its seams and pieces (meshopt's sloppy simplifier: it welds across what the other
+// keeps, so the shape holds and its surface's details go): for what's only ever seen far off. Positions welded first.
+export function sloppy(geo, ratio, error = 1) {
+  if (!simplifier) return geo;
+  const welded = mergeVertices(geo, 1e-4), pos = welded.attributes.position.array, index = welded.index.array;
+  const target = Math.max(3, Math.floor((index.length / 3) * ratio) * 3);
+  const [out] = MeshoptSimplifier.simplifySloppy(index instanceof Uint32Array ? index : new Uint32Array(index), pos, 3, null, target, error);
+  if (!out.length || out.length >= index.length) return welded;
   welded.setIndex(new THREE.BufferAttribute(out, 1));
   return welded;
 }
