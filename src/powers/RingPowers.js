@@ -231,8 +231,10 @@ export class RingPowers {
   updateWheel(real) {
     const w = this.wheelState, input = this.input;
     w.t += real;
-    // a virtual cursor from mouse motion while the pointer is captured, the real one otherwise
-    if (input.locked) {
+    // a virtual cursor from mouse motion while the pointer is captured, the real one otherwise; a controller's stick
+    // points at one (and left in the middle, it stays on the one it was on)
+    if (input.pad.on) { if (input.pad.aim) w.cursor.set(input.pad.aim.x, input.pad.aim.y).multiplyScalar(150); }
+    else if (input.locked) {
       w.cursor.x += input.mouse.dx;
       w.cursor.y += input.mouse.dy;
       if (w.cursor.length() > 150) w.cursor.setLength(150);
@@ -649,7 +651,7 @@ export class RingPowers {
     if (!s?.blocks(from)) return null;
     s.ripple(at);
     this.stats.blocks++;
-    if (!s.fresh()) { this.audio.shieldHit(0.9); this.hud.callout('Blocked', 'block'); return 'block'; }
+    if (!s.fresh()) { this.audio.shieldHit(0.9); this.hud.callout('Blocked', 'block'); this.input.rumble(0.25, 0.4, 90); return 'block'; }
     s.parryUntil = s.t + 0.6; // (the rest of a volley meets the parry too)
     if (this.engine.time - (this.lastParry ?? -9) > 0.3) {
       this.lastParry = this.engine.time;
@@ -659,6 +661,7 @@ export class RingPowers {
       this.flash.intensity = 16;
       this.parryFlash = 0.16; // (a flash of the grade, faded out in `update`)
       this.audio.parry();
+      this.input.rumble(0.9, 0.5, 140);
       this.charge = Math.min(100, this.charge + 4);
       this.hud.callout('Parry', 'parry');
       this.stats.parries = (this.stats.parries ?? 0) + 1;
@@ -838,6 +841,7 @@ export class RingPowers {
       this.hurtFx = Math.min(0.85, this.hurtFx + (kind === 'fire' ? 0.3 : 0.2 + amount / 35));
       this.audio.hurt();
       this.hud.hurt();
+      this.input.rumble(kind === 'fire' ? 0.2 : Math.min(1, 0.35 + amount / 30), 0.6, kind === 'fire' ? 120 : 200);
       if (kind !== 'fire') this.director.shake(0.25, 0.3);
     }
     if (this.health <= 0) { this.dead = true; this.onDeath?.(); }

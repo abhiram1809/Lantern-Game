@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { onFrame } from '../engine/Time.js';
+import { padActive } from '../engine/Gamepad.js';
 import { HALS_LOT, LOT_Z, PIER, PROMENADE, NS, EW, streetX, cityCells, streetSegments, planCell, boxesOf } from '../city/Plan.js';
 import {
   coastAt, BAY_NORTH, BAY_SOUTH, RIVER, PORT, MARINA, BRIDGE, HIGHWAY, HILLS, OBSERVATORY, LABELS, PARKS, MEMORIAL, ROAD_HALF,
@@ -768,7 +769,7 @@ export class CityMap {
     // the whole map
     const full = (this.full = document.createElement('div'));
     full.id = 'citymap';
-    full.innerHTML = `<canvas></canvas><div class="cross"></div><div class="side"><b>COAST CITY</b><i>and the valley</i><div class="legend"></div></div><div class="keys"><b>WASD</b> pan &nbsp; <b>Q</b> <b>E</b> or wheel zoom &nbsp; <b>Enter</b> or click: waypoint &nbsp; <b>Backspace</b> clear it &nbsp; <b>N</b> close</div><div class="look"></div>`;
+    full.innerHTML = `<canvas></canvas><div class="cross"></div><div class="side"><b>COAST CITY</b><i>and the valley</i><div class="legend"></div></div><div class="keys"></div><div class="look"></div>`;
     document.getElementById('ui').appendChild(full);
     this.fc = full.querySelector('canvas');
     this.look = full.querySelector('.look');
@@ -1049,6 +1050,9 @@ export class CityMap {
     const p = this.here;
     this.fv = { x: p.x, z: p.z, mpp: 3.2, rot: 0 };
     this.limit();
+    this.full.querySelector('.keys').innerHTML = padActive()
+      ? `<b>L stick</b> pan &nbsp; ${onBack ? '' : '<b>LT</b> '}<b>RT</b> zoom &nbsp; <b>A</b> waypoint &nbsp; <b>X</b> clear it &nbsp; <b>B</b> ${onBack ? 'back' : 'close'}`
+      : '<b>WASD</b> pan &nbsp; <b>Q</b> <b>E</b> or wheel zoom &nbsp; <b>Enter</b> or click: waypoint &nbsp; <b>Backspace</b> clear it &nbsp; <b>N</b> close';
     this.full.classList.add('show');
     s.input.setLook?.(false); // (the mouse free, to drag and click)
     this.hadControl = s.player.control;

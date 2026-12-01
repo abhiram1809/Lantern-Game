@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { onFrame } from '../engine/Time.js';
+import { padActive } from '../engine/Gamepad.js';
 import { money } from '../story/Life.js';
 import { PAY_HOUR } from '../story/Work.js';
 import { photoTexture } from '../fx/Textures.js';
@@ -98,7 +99,7 @@ export class Phone {
     this.photos = null;
     const el = (this.el = document.createElement('div'));
     el.id = 'phone';
-    el.innerHTML = `<div class="device"><div class="notch"></div><div class="status"><span class="t"></span><span class="s">▂▄▆ ◔ 82%</span></div><div class="screen"></div><div class="bar"></div></div><div class="hint"><b>↑↓←→</b> / <b>WASD</b> &nbsp; <b>E</b> open &nbsp; <b>Q</b> back &nbsp; <b>G</b> put away</div>`;
+    el.innerHTML = `<div class="device"><div class="notch"></div><div class="status"><span class="t"></span><span class="s">▂▄▆ ◔ 82%</span></div><div class="screen"></div><div class="bar"></div></div><div class="hint"></div>`;
     document.getElementById('ui')?.appendChild(el) ?? document.body.appendChild(el);
     this.screen = el.querySelector('.screen');
     this.clock = el.querySelector('.status .t');
@@ -115,6 +116,7 @@ export class Phone {
     this.open = true;
     this.stack = [];
     this.go({ kind: 'home' });
+    this.el.querySelector('.hint').innerHTML = padActive() ? '<b>L stick</b> / <b>D-pad</b> &nbsp; <b>A</b> open &nbsp; <b>B</b> back' : '<b>↑↓←→</b> / <b>WASD</b> &nbsp; <b>E</b> open &nbsp; <b>Q</b> back &nbsp; <b>G</b> put away';
     this.el.classList.add('show');
     this.story.audio?.bell?.(1320, 0.03, 0.4);
     this.stop = onFrame(() => this.keys());

@@ -129,6 +129,31 @@ The test card is on screen: take off and raise the gear, climb to 12,000 ft, hol
 supersonic (Mach 1.2), make a low pass over the tower, and land on runway 27 and stop. Too much g
 greys out the edges of the view. A crash restarts the flight.
 
+**A controller** (an Xbox or PlayStation pad, or any the browser reads with the standard layout) plays the
+whole game: plug it in and press a button on it. Its buttons change with where Hal is, and the hints and
+prompts on screen name them while it's the one in use. **Settings** (on the title and in the pause menu)
+turns it on or off, sets how fast the right stick looks, inverts it, turns the vibration off, and shows
+every button. On Xbox names (PlayStation: A is ✕, B ○, X □, Y △):
+
+| Button | On foot and flying | His car | The jet |
+| --- | --- | --- | --- |
+| Left stick | Move (tilt it a little to walk slowly); L3 runs, or boosts in flight, until the stick's let go | Steer | Roll |
+| Right stick | Look | Look round | Point where to fly |
+| A | Twice: take off, drop out of flight; held in flight: climb; skips a line | Handbrake | Wheel brakes |
+| B | Held in flight: descend | View | View |
+| X | Interact; high in flight, the star chart | Get out (stopped) | Get out (stopped) |
+| Y | Hal Jordan or Green Lantern | | |
+| RT / LT | Use the construct / guard and parry | Gas / brake, reverse (as far as they're pulled) | Throttle up / down |
+| LB | Hold: the construct wheel; point with a stick, let go to choose | | Rudder left |
+| RB | The ring's second tier (the Energy Blast) | Handbrake | Rudder right |
+| RS (click) | Holster the construct | | |
+| D-pad | ▲ phone, ▼ lantern, ◀ the blue ring's hope, ▶ inventory (held: ring stats) | | ▲ gear |
+| View / Menu | Map (held: travel) / pause | | |
+
+In menus, the cards and the story's choices, the left stick or the d-pad moves the highlight, A picks and
+B goes back. In the phone, the map and the star chart the d-pad is their arrows (the map zooms on the
+triggers, X clears its waypoint).
+
 **Fighting someone who thinks** (Sinestro, Atrocitus) is block, then strike. Between their attacks
 their guard is up: punches are turned (a sliver gets through) and answered, and the gatling is
 stopped. A parry (the guard raised in the half second before a blow lands) throws them wide open
@@ -177,7 +202,7 @@ checkpoint reached so far), **Part Two: The Corps** once Part One is finished, a
 Coast City** once Part Two is, **Part Four: The Prisoner** once Part Three is, **Part Five:
 Probation** once Part Four is, **Part Six: Exile** once Part Five is, **Part Seven: Sapphire** once Part Six
 has reached the yellow light, **Part Eight: Fear** once Part Seven is finished, and **Part Nine: Rage** once Part Eight is (each part's end card goes to free roam, where the next part is offered). The pause menu can resume, restart the current checkpoint, jump to a
-chapter, toggle voices, or quit to the title.
+chapter, open Settings (voices and the controller), or quit to the title.
 
 | Checkpoint | Where it puts you |
 | --- | --- |

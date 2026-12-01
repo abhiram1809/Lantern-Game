@@ -18,6 +18,7 @@ import { Particles, Fire } from '../fx/Particles.js';
 import { Rift } from '../fx/Rift.js';
 import { RingPowers } from '../powers/RingPowers.js';
 import { PowerHud } from '../ui/PowerHud.js';
+import { settingsMenu } from '../ui/Settings.js';
 import { LINES } from './lines.js';
 import { loadProps } from '../props/Props.js';
 import { breath } from '../engine/Slice.js';
@@ -287,13 +288,13 @@ export class Story {
     for (;;) {
       const pick = await this.ui.pauseMenu({
         kicker: 'Paused', title: 'GREEN LANTERN', stack: true,
-        buttons: ['Resume', { label: 'Restart checkpoint', sub: cp.label }, 'Chapters', { label: `Voices: ${this.voice.enabled ? 'on' : 'off'}` }, 'Quit to title'],
+        buttons: ['Resume', { label: 'Restart checkpoint', sub: cp.label }, 'Chapters', { label: 'Settings', sub: 'Voices · controller' }, 'Quit to title'],
         small: 'Progress saves automatically at each checkpoint',
       });
       if (pick === 0 || !this.paused) break;
       if (pick === 1) return this.save.resumeAfterReload(this.checkpointId);
       if (pick === 2) { const id = await this.chapterSelect(this.ui.pauseMenu.bind(this.ui)); if (id) return this.save.resumeAfterReload(id); continue; }
-      if (pick === 3) { this.voice.enabled = !this.voice.enabled; this.voice.cancel(); Save.setting('voice', this.voice.enabled); continue; }
+      if (pick === 3) { await settingsMenu(this.ui.pauseMenu.bind(this.ui), { input: this.input, voice: this.voice }); continue; }
       if (pick === 4) { location.hash = ''; location.reload(); return; }
     }
     this.resume(wasLook);

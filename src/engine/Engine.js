@@ -239,6 +239,7 @@ export class Engine {
       // (around visibility changes); a negative step poisons damping and flight maths with NaN
       const dt = Math.max(0, Math.min(this.timer.getDelta(), 1 / 20));
       this.perf?.begin(); // (the performance counter, ui/PerfHud.js, while it's up)
+      this.onTick?.(); // (every frame, paused or not: the controller, engine/Gamepad.js, works the pause menu too)
       if (this.paused) this.composer.render(0); // keep drawing the frozen frame under the menu
       else this.frame(dt);
       this.perf?.end(timestamp);

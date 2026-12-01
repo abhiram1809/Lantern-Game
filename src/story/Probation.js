@@ -234,7 +234,7 @@ export class Probation extends Prisoner {
     ui.cinematic(false);
     input.setLook(true);
     ui.controls(false); // (the car's own keys are on its dash)
-    this.hud.tutorial({ kicker: 'Driving', title: 'His car', n: 1, of: 1, html: '<b>W</b> drive &nbsp; <b>S</b> brake, reverse &nbsp; <b>A</b> <b>D</b> steer &nbsp; <b>Space</b> handbrake &nbsp; <b>C</b> view (behind, or from his seat) &nbsp; <b>Mouse</b> look round' });
+    this.hud.tutorial({ kicker: 'Driving', title: 'His car', pad: 'jet', n: 1, of: 1, html: '<b>W</b> drive &nbsp; <b>S</b> brake, reverse &nbsp; <b>A</b> <b>D</b> steer &nbsp; <b>Space</b> handbrake &nbsp; <b>C</b> view (behind, or from his seat) &nbsp; <b>Mouse</b> look round' });
     ui.objective('Drive out of town');
     const townEnd = LOT.clone().add(V(6, 0, -432));
     this.mark(townEnd.clone().setY(1.5), 'The desert road');
@@ -420,7 +420,7 @@ export class Probation extends Prisoner {
       input.setLook(true);
       ui.controls(false); // (the jet's keys are on its panel)
       jet.enabled = true;
-      this.hud.tutorial({ kicker: 'Ferris Two-Seven', title: 'The prototype', n: 1, of: 1, html: '<b>Mouse</b> point where to fly &nbsp; <b>W</b> <b>S</b> throttle (past 100% is afterburner) &nbsp; <b>A</b> <b>D</b> roll &nbsp; <b>Q</b> <b>E</b> rudder &nbsp; <b>G</b> gear &nbsp; <b>B</b> brakes &nbsp; <b>C</b> cockpit view' });
+      this.hud.tutorial({ kicker: 'Ferris Two-Seven', title: 'The prototype', pad: 'jet', n: 1, of: 1, html: '<b>Mouse</b> point where to fly &nbsp; <b>W</b> <b>S</b> throttle (past 100% is afterburner) &nbsp; <b>A</b> <b>D</b> roll &nbsp; <b>Q</b> <b>E</b> rudder &nbsp; <b>G</b> gear &nbsp; <b>B</b> brakes &nbsp; <b>C</b> cockpit view' });
       const card = [
         { text: 'Take off, gear up', done: false },
         { text: 'Climb to 12,000 ft', done: false },

@@ -1,4 +1,5 @@
 import { wait, waitFor, tween, onFrame, ease } from '../engine/Time.js';
+import { padText, padKey } from '../engine/Gamepad.js';
 
 // Alien script: a fixed letter-for-glyph cipher, so translating the ring's text is literal decoding.
 const GLYPHS = [...'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ◆◇'];
@@ -44,6 +45,12 @@ export class UI {
       pause: $('#pause'), checkpoint: $('#checkpoint'),
     };
     this.fadeLevel = 1;
+    // the hints and prompts name the controller's buttons while it's the one in use (engine/Gamepad.js)
+    input.onDevice?.add(() => {
+      if (this.shownPrompt) this.prompt(...this.shownPrompt);
+      if (this.controlsShown) this.controls(true);
+      for (const el of document.querySelectorAll('.small[data-pad]')) el.innerHTML = input.usingPad ? el.dataset.pad : el.dataset.kb;
+    });
   }
 
   // Each stage reports progress from the work it completes. Keep the overlay through the first draw.
@@ -58,7 +65,7 @@ export class UI {
     L.style.transition = '';
     L.querySelector('.title').textContent = title ?? '';
     const tip = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
-    L.querySelector('.tip').innerHTML = tip;
+    L.querySelector('.tip').innerHTML = padText(tip);
     if (import.meta.env.DEV) window.__load = [];
     this.loadStage(this.load.key, 0);
   }
@@ -124,8 +131,10 @@ export class UI {
   }
   prompt(key, text) {
     const p = this.el.prompt;
+    this.shownPrompt = text ? [key, text] : null;
     if (!text) { p.classList.remove('show'); return; }
-    p.innerHTML = `${key ? `<kbd>${esc(key)}</kbd>` : ''}${esc(text)}`;
+    const k = padKey(key);
+    p.innerHTML = `${k ? `<kbd${k !== key ? ' class="pad"' : ''}>${esc(k)}</kbd>` : ''}${esc(text)}`;
     p.classList.add('show');
   }
   toast(text) {
@@ -135,9 +144,11 @@ export class UI {
   }
   // `powerKeys` (set once the ring is charged) adds a line for constructs and flight.
   controls(show) {
-    this.el.controls.innerHTML = show
-      ? `<b>WASD</b> move &nbsp; <b>Shift</b> run &nbsp; <b>Mouse</b> look (click to capture)<br>${this.powerKeys ? `${this.powerKeys}<br>` : ''}<b>E</b> interact &nbsp; <b>Space</b> advance dialogue &nbsp; <b>V</b> voice &nbsp; <b>Esc</b> / <b>P</b> pause`
-      : '';
+    this.controlsShown = show;
+    const keys = this.powerKeys ? `${padText(this.powerKeys)}<br>` : '';
+    this.el.controls.innerHTML = !show ? ''
+      : this.input.usingPad ? `<b>L stick</b> move &nbsp; <b>L3</b> run &nbsp; <b>R stick</b> look<br>${keys}<b>X</b> interact &nbsp; <b>A</b> advance dialogue &nbsp; <b>Menu</b> pause`
+      : `<b>WASD</b> move &nbsp; <b>Shift</b> run &nbsp; <b>Mouse</b> look (click to capture)<br>${keys}<b>E</b> interact &nbsp; <b>Space</b> advance dialogue &nbsp; <b>V</b> voice &nbsp; <b>Esc</b> / <b>P</b> pause`;
   }
   cinematic(on) {
     this.el.letterbox.classList.toggle('on', on);
@@ -320,7 +331,7 @@ export class UI {
   pauseMenu(opts) { return this.card(this.el.pause, opts); }
   closePause() { this.el.pause.classList.remove('show'); this.el.pause.innerHTML = ''; }
 
-  card(el, { kicker = '', title = '', subtitle = '', body = '', small = '', emblem = false, buttons = ['Continue'], stack = false }) {
+  card(el, { kicker = '', title = '', subtitle = '', body = '', small = '', smallPad = '', emblem = false, buttons = ['Continue'], stack = false }) {
     const btn = (b, i) => {
       const o = typeof b === 'string' ? { label: b } : b;
       return `<button data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}${o.sub ? `<span class="sub">${esc(o.sub)}</span>` : ''}</button>`;
@@ -332,7 +343,7 @@ export class UI {
       ${subtitle ? `<h2>${subtitle}</h2>` : ''}
       ${body ? `<p>${body}</p>` : ''}
       <div class="buttons${stack ? ' stack' : ''}">${buttons.map(btn).join('')}</div>
-      ${small ? `<div class="small">${small}</div>` : ''}`;
+      ${small ? `<div class="small"${smallPad ? ` data-kb="${esc(small)}" data-pad="${esc(smallPad)}"` : ''}>${smallPad && this.input.usingPad ? smallPad : small}</div>` : ''}`;
     el.classList.add('show');
     this.input.setLook(false);
     return new Promise((resolve) => {

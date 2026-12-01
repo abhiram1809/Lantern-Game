@@ -105,12 +105,15 @@ export class Drive {
     if (!body.isEnabled()) body.setEnabled(true);
     this.speed = ctrl.currentVehicleSpeed();
     if (this.enabled) {
-      const fwd = input.down('KeyW') || input.down('ArrowUp'), back = input.down('KeyS') || input.down('ArrowDown');
-      this.steerIn = (input.down('KeyA') || input.down('ArrowLeft') ? 1 : 0) - (input.down('KeyD') || input.down('ArrowRight') ? 1 : 0);
+      // (a controller's triggers and stick are pedals and a wheel: as far as they're pushed, engine/Gamepad.js)
+      const pad = input.pad.on ? input.pad : null;
+      const fwd = Math.max(input.down('KeyW') || input.down('ArrowUp') ? 1 : 0, pad?.rt > 0.04 ? pad.rt : 0);
+      const back = Math.max(input.down('KeyS') || input.down('ArrowDown') ? 1 : 0, pad?.lt > 0.04 ? pad.lt : 0);
+      this.steerIn = clamp((input.down('KeyA') || input.down('ArrowLeft') ? 1 : 0) - (input.down('KeyD') || input.down('ArrowRight') ? 1 : 0) - (pad?.lx ?? 0), -1, 1);
       this.handbrake = input.down('Space') ? 1 : 0;
       // S brakes while it's rolling forward, and backs up once it's stopped; W the other way round
-      if (fwd) { this.throttle = this.speed < -0.6 ? 0 : 1; this.brake = this.speed < -0.6 ? 1 : 0; }
-      else if (back) { this.throttle = this.speed > 0.6 ? 0 : -0.55; this.brake = this.speed > 0.6 ? 1 : 0; }
+      if (fwd) { this.throttle = this.speed < -0.6 ? 0 : fwd; this.brake = this.speed < -0.6 ? fwd : 0; }
+      else if (back) { this.throttle = this.speed > 0.6 ? 0 : -0.55 * back; this.brake = this.speed > 0.6 ? back : 0; }
       else { this.throttle = 0; this.brake = 0; }
     }
     const v = Math.abs(this.speed);

@@ -230,7 +230,8 @@ export class Player {
         const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
         const rx = Math.cos(this.camYaw), rz = -Math.sin(this.camYaw);
         want = _want.set(fx * z + rx * x, 0, fz * z + rz * x).normalize();
-        wantSpeed = (input.down('ShiftLeft') || input.down('ShiftRight') ? this.runSpeed : this.walkSpeed) * this.moveScale;
+        // (a controller's stick walks slower tilted a little: input.moveAmount)
+        wantSpeed = (input.down('ShiftLeft') || input.down('ShiftRight') ? this.runSpeed : this.walkSpeed * input.moveAmount()) * this.moveScale;
       }
     } else if (this.script) {
       const sc = this.script;

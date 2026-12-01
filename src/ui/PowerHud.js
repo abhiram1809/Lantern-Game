@@ -1,4 +1,5 @@
 import { CONSTRUCTS, KINDS } from '../powers/Constructs.js';
+import { padText, padActive } from '../engine/Gamepad.js';
 
 // The ring's interface: vitals (health) bottom-left, ring charge and the armed construct
 // bottom-right (laid out after the combat reference video), the ring's text readout, reticle,
@@ -238,7 +239,7 @@ export class PowerHud {
     if (!step) { t.classList.remove('show'); return; }
     const same = t.dataset.title === step.title;
     t.dataset.title = step.title;
-    t.innerHTML = `<div class="kicker">${esc(step.kicker ?? 'Ring training')}<span>${step.n} / ${step.of}</span></div><div class="title">${esc(step.title)}</div><div class="body">${step.html}</div>`;
+    t.innerHTML = `<div class="kicker">${esc(step.kicker ?? 'Ring training')}<span>${step.n} / ${step.of}</span></div><div class="title">${esc(step.title)}</div><div class="body">${padText(step.html, step.pad)}</div>`;
     if (!same) { t.classList.remove('show'); void t.offsetWidth; }
     t.classList.add('show');
     t.classList.remove('done');
@@ -271,7 +272,7 @@ export class PowerHud {
       const [x, y] = polar((R1 + R2) / 2, i * SECTOR);
       items += `<div class="item k-${c.kind}" data-i="${i}" style="left:calc(50% + ${(x / 540) * 100}%);top:calc(50% + ${(y / 540) * 100}%)"><div class="ic">${ICONS[c.id]}</div><div class="nm">${esc(c.name)}</div><div class="lk">${ICONS.lock}</div></div>`;
     });
-    this.wheel.innerHTML = `<div class="dialwrap">${svg}${items}<div class="info"></div></div><div class="hint"><b>Mouse</b> choose &nbsp; <b>Click</b> select &nbsp; <b>4</b> / <b>Right-click</b> close</div>`;
+    this.wheel.innerHTML = `<div class="dialwrap">${svg}${items}<div class="info"></div></div><div class="hint">${padActive() ? '<b>R stick</b> choose &nbsp; let go of <b>LB</b> or <b>RT</b> select &nbsp; <b>LT</b> close' : '<b>Mouse</b> choose &nbsp; <b>Click</b> select &nbsp; <b>4</b> / <b>Right-click</b> close'}</div>`;
     this.sectors = [...this.wheel.querySelectorAll('.sector')];
     this.items = [...this.wheel.querySelectorAll('.item')];
     this.needle = this.wheel.querySelector('.needle');

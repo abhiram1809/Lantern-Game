@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Engine } from './engine/Engine.js';
 import { Input } from './engine/Input.js';
+import { Gamepad } from './engine/Gamepad.js';
 import { AudioBank } from './engine/Audio.js';
 import { Voice } from './engine/Voice.js';
 import { initPhysics } from './engine/Physics.js';
@@ -8,6 +9,7 @@ import { tick } from './engine/Time.js';
 import { ktx2Support } from './engine/Ktx2.js';
 import { UI } from './ui/UI.js';
 import { PerfHud } from './ui/PerfHud.js';
+import { settingsMenu } from './ui/Settings.js';
 import { assetUrl, trackAssets } from './engine/Assets.js';
 import { loadCharacters, CORE_SCAN_COUNT, PART_SCANS } from './characters/Characters.js';
 import { Story, chapterMenu } from './story/Story.js';
@@ -105,6 +107,17 @@ export async function boot() {
   const ui = new UI({ input, audio, voice });
   engine.veiled = () => ui.load != null;
   const perf = new PerfHud(engine); // (` shows it)
+  // The controller (engine/Gamepad.js): which layout its buttons take is where he is in the story
+  let story = null;
+  const gamepad = new Gamepad(input, {
+    where: () => story && {
+      car: story.drv?.enabled, jet: story.jet?.enabled, phone: story.phoneUI?.open, chart: story.chart?.isOpen,
+      map: story.cityMap?.fullOpen, mapBack: !!story.cityMap?.onBack, pick: ui.el.pick.classList.contains('show'),
+    },
+    onConnect: (g, on) => { if (!ui.load) ui.toast(on ? 'Controller connected' : 'Controller disconnected'); },
+    onMove: () => audio.wheelTick?.(),
+  });
+  engine.onTick = () => gamepad.poll();
 
   ui.loadStart('Green Lantern', LOAD_PLANS.boot);
   const texLoader = new THREE.TextureLoader();
@@ -123,9 +136,8 @@ export async function boot() {
   }));
 
   // The story object depends on the part chosen at the title, so it's made after the title card.
-  let story = null;
   window.__game = {
-    engine, ui, input, perf,
+    engine, ui, input, perf, gamepad,
     get story() { return story; },
     // Debug: step the game and save a capture of the canvas (dev server only).
     async shot(name, seconds = 0) {
@@ -142,7 +154,7 @@ export async function boot() {
     input.endFrame();
   });
   moveFreeRoam(); // (a save from when free roam was Part Six's last checkpoint)
-  const { part, id } = await titleFlow(ui);
+  const { part, id } = await titleFlow(ui, { input, voice });
   audio.init();
   // from here to the first frame of the scene, the loading screen (not the dark): its stages are the
   // way in's (story code reports each: Props, Ferris's steps, the city's blocks, the shaders)
@@ -172,7 +184,7 @@ export async function boot() {
 // / New game once there's a save; Part Two once Part One is finished, Part Three once Part Two is, and
 // so on to Part Nine. A restart from the pause menu reloads the page and lands here with the
 // checkpoint to resume. Resolves with { part, id }.
-async function titleFlow(ui) {
+async function titleFlow(ui, settings) {
   const resume = takeResume();
   const debug = location.hash.slice(1);
   if (resume || debug) {
@@ -204,6 +216,7 @@ async function titleFlow(ui) {
     if (parts.length > 1) buttons.push('Parts');
     if (latest || save.reached.length > 1) buttons.push('Chapters');
     if (latest) buttons.push('New game');
+    buttons.push({ label: 'Settings', sub: 'Voices · controller' });
     const pick = await ui.screen({
       emblem: true,
       kicker: parts.length === 1 ? 'Part One' : parts.length === 2 ? 'Parts One and Two' : `Parts One to ${last}`,
@@ -211,6 +224,7 @@ async function titleFlow(ui) {
       subtitle: parts.map((p) => p.label.split(' · ')[1]).join(' · '),
       body: 'Test pilot Hal Jordan is coming home after a long day. Tonight, something in the sky has other plans.',
       small: 'Headphones recommended &nbsp;·&nbsp; WASD move &nbsp;·&nbsp; Mouse look &nbsp;·&nbsp; E interact &nbsp;·&nbsp; L lantern &nbsp;·&nbsp; Space advance &nbsp;·&nbsp; V voices &nbsp;·&nbsp; Esc pause',
+      smallPad: 'Headphones recommended &nbsp;·&nbsp; L stick move &nbsp;·&nbsp; R stick look &nbsp;·&nbsp; X interact &nbsp;·&nbsp; ▼ lantern &nbsp;·&nbsp; A advance &nbsp;·&nbsp; Menu pause',
       buttons,
       stack: buttons.length > 2,
     });
@@ -218,6 +232,7 @@ async function titleFlow(ui) {
     if (label === 'Continue') return { part: latest.part, id: latest.id };
     if (label === 'Free roam') return { part: 'roam', id: 'world' };
     if (label === 'Begin' || label === 'New game') { Save.newGame(); return { part: 'awakening', id: 'home' }; }
+    if (label === 'Settings') { await settingsMenu(ui.screen.bind(ui), settings); continue; }
     if (label === 'Parts') {
       const data = parts.map((p) => p.load());
       const p = await ui.screen({

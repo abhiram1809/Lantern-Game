@@ -5,6 +5,8 @@
 // flight-path marker where it's going and a water-line where the nose is). With either view, the
 // mouse-aim circle (where the player is pointing it) and the nose cross (where it points now); and the
 // test card, the flight's list of manoeuvres, ticked off as they're flown.
+import { padActive } from '../engine/Gamepad.js';
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const G = 'rgba(93, 255, 149, 0.92)', GS = 'rgba(93, 255, 149, 0.35)';
 
@@ -43,7 +45,8 @@ export class VehicleHud {
       this.hide();
       this.mode = 'drive';
       this.dash.classList.add('show');
-      this.dash.querySelector('.keys').innerHTML = '<kbd>W</kbd><kbd>S</kbd> drive, brake &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> view';
+      this.dash.querySelector('.keys').innerHTML = padActive() ? '<kbd>RT</kbd><kbd>LT</kbd> drive, brake &nbsp; <kbd>L stick</kbd> steer &nbsp; <kbd>A</kbd> handbrake &nbsp; <kbd>B</kbd> view'
+        : '<kbd>W</kbd><kbd>S</kbd> drive, brake &nbsp; <kbd>A</kbd><kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> view';
     }
     this.dash.querySelector('.spd b').textContent = Math.round(mph);
     this.dash.querySelector('.gear').textContent = gear;
@@ -62,7 +65,8 @@ export class VehicleHud {
     if (this.mode !== 'jet') {
       this.dash.classList.remove('show');
       this.mode = 'jet';
-      this.panel.querySelector('.keys').innerHTML = '<kbd>Mouse</kbd> fly &nbsp; <kbd>W</kbd><kbd>S</kbd> throttle &nbsp; <kbd>A</kbd><kbd>D</kbd> roll &nbsp; <kbd>Q</kbd><kbd>E</kbd> rudder &nbsp; <kbd>G</kbd> gear &nbsp; <kbd>B</kbd> brakes &nbsp; <kbd>C</kbd> view';
+      this.panel.querySelector('.keys').innerHTML = padActive() ? '<kbd>R stick</kbd> fly &nbsp; <kbd>RT</kbd><kbd>LT</kbd> throttle &nbsp; <kbd>L stick</kbd> roll &nbsp; <kbd>LB</kbd><kbd>RB</kbd> rudder &nbsp; <kbd>▲</kbd> gear &nbsp; <kbd>A</kbd> brakes &nbsp; <kbd>B</kbd> view'
+        : '<kbd>Mouse</kbd> fly &nbsp; <kbd>W</kbd><kbd>S</kbd> throttle &nbsp; <kbd>A</kbd><kbd>D</kbd> roll &nbsp; <kbd>Q</kbd><kbd>E</kbd> rudder &nbsp; <kbd>G</kbd> gear &nbsp; <kbd>B</kbd> brakes &nbsp; <kbd>C</kbd> view';
     }
     const cockpit = s.view === 'cockpit';
     this.panel.classList.toggle('show', !cockpit);

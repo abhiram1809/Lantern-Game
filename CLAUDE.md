@@ -316,7 +316,8 @@ lines are pre-rendered clips (`public/voices/`), with `speechSynthesis` only as 
   click or `F` guard; double-tap Space flies (Space up, C down, Shift boost); `L` stores or summons
   the lantern; `H` lights the blue ring (Part Nine's second act, `story/Orange.js`); `E` interacts, and high in flight opens the star chart; `M` travel menu; `T` Hal or
   Green Lantern; `C` changes the view in the car and the jet (`V` toggles voices); `G` phone; `N` map;
-  `K` ring stats; Esc or `P` pause. (`` ` `` is mine: the performance counter.)
+  `K` ring stats; Esc or `P` pause. (`` ` `` is mine: the performance counter.) A controller plays all of it (the user,
+  2026-12-02: "Controller Support" in Settings), its layout in `engine/Gamepad.js` `LAYOUTS` and the README.
 
 ## Commands
 
@@ -355,9 +356,9 @@ node tools/fetch-textures.mjs   # Poly Haven CC0 surfaces: assets/textures/pbr â
 
 ```
 src/main.js        boot, title / Continue / Parts / Chapters, loading plans, window.__game
-src/engine/        Engine (renderer, post chain), Input, Physics (Rapier), CameraDirector, Time (game-time
-                   waits and tweens), Audio (synth), Voice (clips, mouth curve), Save, Slice (building in slices),
-                   Ktx2 (the compressed textures' loader)
+src/engine/        Engine (renderer, post chain), Input, Gamepad (the controller), Physics (Rapier), CameraDirector,
+                   Time (game-time waits and tweens), Audio (synth), Voice (clips, mouth curve), Save, Slice (building in
+                   slices), Ktx2 (the compressed textures' loader)
 src/characters/    Rig + Animator, IK, Mocap, Poses, Player (walk + flight), Characters (scans, shaders, JAW), Parallax, Cat (Dex-Starr),
                    BodyLanguage, Guardian/Robe/HairCards, FlightSuit, People (Rocketbox)
 src/powers/        RingPowers (charge, health, wheel, aim, guard, constructs), Constructs (list, shaders, geometry)
@@ -387,7 +388,7 @@ src/story/         one file per part (table above), Voyage, Roam (free roam), Ci
                    Life, Work, Emergencies, Pressure, Trap, Album, Gym (the gym's workouts), Shopping (taking, carrying,
                    paying), Inventory (what Hal has on him), lines.js (all dialogue)
 src/ui/            UI (HUD, subtitles, cards, pause, loading), PowerHud, TravelHud, VehicleHud, Phone, CityMap,
-                   PerfHud (the ` performance counter), Inventory (the I screen)
+                   PerfHud (the ` performance counter), Inventory (the I screen), Settings (voices, the controller)
 tools/             asset, prop, people and voice builders, autorig, debug renderers, propview.html,
                    voices.html, fight-bots.js, sapphire-bot.js, sapphire-end-bot.js, story-monitor.js, people-test.js,
                    perf-probe.js (what each draw costs), look-shots.js (the same views at the same hours, to compare),
@@ -462,6 +463,20 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   (`fx/SkyEnv.js`: drawn into a PMREM without the sun's disc, again when the sky has changed, ~1.4 ms, at most
   twice a second); the rest still use the studio room (`engine.envMap`). The sky's light is dimmer than the
   room's: such a scene's `environmentIntensity` is about twice what the room needed by day, more at night.
+
+### The controller
+
+- `engine/Gamepad.js`, polled every animation frame (`engine.onTick`, paused or not), plays a gamepad as the keyboard
+  and mouse: it works out where he is (`where()` in `main.js`: a menu, the phone, the map, the star chart, the car,
+  the jet, on foot) and presses that layout's keys (`LAYOUTS`) as `keydown`/`keyup` events (the mouse's buttons by
+  `Input.press`), so nothing reading keys knows the difference. The sticks are `input.pad` (`mx`/`mz` the move, on
+  foot only; `lx`, `lt`, `rt` the car's and jet's analog; `aim` the construct wheel's pointer); the right stick is
+  mouse look. A `{ tap, hold }` button has two jobs (View: map or travel; â–¶: inventory or ring stats). The menus
+  (`MENUS`: the pause menu, cards, the story's choices, the inventory, and the diner's `#pick`) get a highlight
+  (`pad-focus`) moved by the stick and d-pad and clicked with A; B clicks the button whose words say back.
+- `input.usingPad` is whichever was touched last; the hints follow it: `padText(html, ctx)` turns a hint's `<b>K</b>`
+  keys into buttons (`GLYPHS` by context), `padKey` a prompt's. Settings (`ui/Settings.js`, Part One's store: `pad`,
+  `padLook`, `padInvert`, `padRumble`); `input.rumble(strong, weak, ms)` on blows taken, blocked and parried.
 
 ### Story, checkpoints and saves
 
@@ -873,6 +888,11 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   too low for every bag in its mix, and the tab froze (close it and open another: a frozen tab won't navigate).
 - Run the dev server on a port nobody's using (`lsof -iTCP:<port> -sTCP:LISTEN`): another agent's server answered on
   5184 and the test's localStorage went to it.
+- Test the controller with a fake one (`navigator.getGamepads = () => [pad]`, its `buttons` and `axes` set by hand) and
+  `__game.gamepad.poll()` between `engine.advance` steps (stepped frames don't run `onTick`). A held button's second
+  job goes by real time: wait it out in real milliseconds.
+- A new key the game reads, a new interface that takes keys or a new menu of buttons has no controller until it's in
+  `Gamepad.js` (`LAYOUTS`, `where()`, `MENUS`), and a new hint's keys need `GLYPHS`.
 
 **Story flow**
 - A story's decision is `ui.choice` (big, in the middle; `numbers` for 1, 2 keys, `kicker`, `scrim`, `delay` before it
@@ -919,6 +939,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   with the aim exact): test the way the player has turned it (`camYaw`, `camPitch`), as Walker's ring does (`hpForge`).
 - The guard needs `powers.enabled.constructs`: turning constructs off takes the shield too. `player.knock` is the
   Predator's; the player's own push is `player.dash(dir, speed, dur)`.
+- Whatever gives control back when an interface closes is set before anything it awaits: the phone's `onHide` came
+  after its model loaded, and put away before that (G twice quickly) Hal was left without control.
 - `powersFor()` turns flight and constructs back on for the suit: indoors (`Roam.indoors`, his flat) it has to keep
   them off, or a change in the hall let him take off, and flying, interactions and T are gone (the user: "once I
   enter the home, I cannot get out").

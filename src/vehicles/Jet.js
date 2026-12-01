@@ -145,7 +145,7 @@ export class Jet {
       if (inp.hit('KeyG')) { this.gearDown = !this.gearDown; this.onGear?.(this.gearDown); }
       if (inp.hit('KeyC')) this.toggleView();
       this.brake = inp.down('KeyB') ? 1 : 0;
-      roll = (inp.down('KeyD') ? 1 : 0) - (inp.down('KeyA') ? 1 : 0);
+      roll = clamp((inp.down('KeyD') ? 1 : 0) - (inp.down('KeyA') ? 1 : 0) + (inp.pad.on ? inp.pad.lx : 0), -1, 1); // (a controller's stick rolls as far as it's pushed)
       yawK = (inp.down('KeyQ') ? 1 : 0) - (inp.down('KeyE') ? 1 : 0);
       // the mouse moves the aim (in the world, level with the horizon)
       this.aim.yaw -= inp.look.dx * 0.0021;

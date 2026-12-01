@@ -154,6 +154,16 @@ export class Roam extends Exile {
     this.ui.prompt?.(null);
     this.phoneUI.show();
     let grip = null, phone = null;
+    // (set before the phone's model has loaded: put away first, it gave no control back)
+    this.phoneUI.onHide = () => {
+      this.phoneUI.onHide = null;
+      grip?.release();
+      player.animator.reach('L', null);
+      player.lookAt(null);
+      phone?.removeFromParent();
+      this.menuOpen = false;
+      player.control = had && !this.busy;
+    };
     try {
       await loadProps(['phone']);
       if (this.phoneUI.open && player.rig) {
@@ -170,15 +180,6 @@ export class Roam extends Exile {
         player.lookAt(() => phone.getWorldPosition(_hp), 0.85);
       }
     } catch (e) { console.warn('phone', e); }
-    this.phoneUI.onHide = () => {
-      this.phoneUI.onHide = null;
-      grip?.release();
-      player.animator.reach('L', null);
-      player.lookAt(null);
-      phone?.removeFromParent();
-      this.menuOpen = false;
-      player.control = had && !this.busy;
-    };
   }
 
   // The inventory (ui/Inventory.js, the user's sketch): I, anywhere in free roam but at a wheel; the world stops
@@ -952,7 +953,7 @@ export class Roam extends Exile {
     ui.controls(false);
     if (!this.toldDrive) {
       this.toldDrive = true;
-      this.hud.tutorial({ kicker: 'Driving', title: 'His car', n: 1, of: 1, html: '<b>W</b> drive &nbsp; <b>S</b> brake, reverse &nbsp; <b>A</b> <b>D</b> steer &nbsp; <b>Space</b> handbrake &nbsp; <b>C</b> view &nbsp; <b>E</b> get out (stopped) &nbsp; The road runs from the field to the city' });
+      this.hud.tutorial({ kicker: 'Driving', title: 'His car', pad: 'car', n: 1, of: 1, html: '<b>W</b> drive &nbsp; <b>S</b> brake, reverse &nbsp; <b>A</b> <b>D</b> steer &nbsp; <b>Space</b> handbrake &nbsp; <b>C</b> view &nbsp; <b>E</b> get out (stopped) &nbsp; The road runs from the field to the city' });
       wait(11).then(() => this.hud.tutorial(null));
     }
     ui.objective('Free roam · driving · stop, then E to get out');

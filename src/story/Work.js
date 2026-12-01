@@ -241,7 +241,7 @@ export const WORK = {
       ui.controls(false);
       this.busy = false;
       jet.enabled = true;
-      this.hud.tutorial({ kicker: 'Ferris Two-Seven', title: 'A test card', n: 1, of: 1, html: '<b>Mouse</b> point where to fly &nbsp; <b>W</b> <b>S</b> throttle &nbsp; <b>A</b> <b>D</b> roll &nbsp; <b>Q</b> <b>E</b> rudder &nbsp; <b>G</b> gear &nbsp; <b>B</b> brakes &nbsp; <b>C</b> cockpit view &nbsp; a crash goes back to the last checkpoint' });
+      this.hud.tutorial({ kicker: 'Ferris Two-Seven', title: 'A test card', pad: 'jet', n: 1, of: 1, html: '<b>Mouse</b> point where to fly &nbsp; <b>W</b> <b>S</b> throttle &nbsp; <b>A</b> <b>D</b> roll &nbsp; <b>Q</b> <b>E</b> rudder &nbsp; <b>G</b> gear &nbsp; <b>B</b> brakes &nbsp; <b>C</b> cockpit view &nbsp; a crash goes back to the last checkpoint' });
       this.vhud.setCard(card);
       ui.objective('Fly the test card');
       this.radio('towerJob1').then(() => this.radio('halTower1'));

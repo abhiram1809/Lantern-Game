@@ -1,6 +1,8 @@
 // The ring's travel interface, after the 93604faf space-flight reference: a flight readout
 // bottom-left during a voyage (velocity arc, mode, route, distance) and a destination card on arrival,
 // plus the star chart: a galaxy map where the player sets a course for a charted world.
+import { padActive } from '../engine/Gamepad.js';
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // Worlds the ring can take Hal to. `at` is the spot on the chart (-1..1, Oa at the centre of the
@@ -104,7 +106,7 @@ export class StarMap {
             <div class="note">${esc(w.here ? 'You are here.' : w.open ? w.note : 'The ring has no route here yet.')}</div></button>`).join('')}
         </div>
       </div>
-      <div class="keys"><b>Click</b> or <b>← →</b> choose &nbsp; <b>E</b> / <b>Enter</b> set course &nbsp; <b>Q</b> / <b>Right-click</b> cancel</div>`;
+      <div class="keys">${padActive() ? '<b>L stick</b> / <b>D-pad</b> choose &nbsp; <b>A</b> set course &nbsp; <b>B</b> cancel' : '<b>Click</b> or <b>← →</b> choose &nbsp; <b>E</b> / <b>Enter</b> set course &nbsp; <b>Q</b> / <b>Right-click</b> cancel'}</div>`;
     this.drawGalaxy(this.el.querySelector('canvas'));
     this.cursor = this.el.querySelector('.cursor');
     this.vx = 0.5; this.vy = 0.5;

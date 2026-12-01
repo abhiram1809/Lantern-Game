@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tween, ease, onFrame } from '../engine/Time.js';
 import { constructMesh } from '../powers/Constructs.js';
+import { padText, padActive } from '../engine/Gamepad.js';
 
 // The blue ring's light against the orange (Part Nine's second act, mixed into the part's story, story/Rage.js). The comics'
 // (Agent Orange): the orange light eats green constructs and can't take blue ones, and a Blue Lantern near Larfleeze quiets
@@ -27,7 +28,7 @@ export const OrangeKit = {
     const hud = this.hud.ringhud;
     o.el = document.createElement('div');
     o.el.className = 'hope';
-    o.el.innerHTML = '<div class="bar"><i class="fill"></i></div><div class="lbl">Hope · <b>H</b></div>';
+    o.el.innerHTML = `<div class="bar"><i class="fill"></i></div><div class="lbl">${padText('Hope · <b>H</b>')}</div>`;
     hud.appendChild(o.el);
     onFrame((dt) => this.orUpdate(dt));
     return o;
@@ -100,7 +101,7 @@ export const OrangeKit = {
     if (!(player.control && low && o.k >= 1 && o.lit <= 0)) o.nag = Math.min(o.nag, 0);
     if (o.nag > 2.5) {
       o.nag = -9;
-      this.hud.callout?.('Hope · H', 'hope');
+      this.hud.callout?.(padActive() ? 'Hope · ◀' : 'Hope · H', 'hope');
       o.el.classList.remove('nag'); void o.el.offsetWidth; o.el.classList.add('nag');
     }
     void _a;

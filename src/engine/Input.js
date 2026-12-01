@@ -1,5 +1,7 @@
 // Keyboard + mouse-look. Pointer lock is only requested while the player has control.
 // Mouse buttons report as 'Mouse0' (left) and 'Mouse2' (right) besides the generic 'Click'.
+// A controller (engine/Gamepad.js) presses the same keys; its sticks are `pad` (analog), and `usingPad` says which the
+// player last touched (the hints and prompts name its buttons then: `onDevice`).
 export class Input {
   constructor(dom) {
     this.dom = dom;
@@ -14,30 +16,29 @@ export class Input {
     this.locked = false;
     this.lookEnabled = false;
     this.dragging = false;
+    this.pad = { on: false, mx: 0, mz: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, aim: null };
+    this.usingPad = false;
+    this.onDevice = new Set();
+    this.gamepad = null;
 
-    const press = (code) => {
-      const now = performance.now(), last = this.taps.get(code) ?? -1e9;
-      if (now - last < 300) { this.doubled.add(code); this.taps.set(code, -1e9); } else this.taps.set(code, now);
-      this.pressed.add(code);
-      this.keys.add(code);
-    };
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      press(e.code);
+      if (e.isTrusted) this.device(false); // (the controller's own presses are events too: engine/Gamepad.js)
+      this.press(e.code);
     });
-    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
+    window.addEventListener('keyup', (e) => this.release(e.code));
     window.addEventListener('blur', () => this.keys.clear());
     dom.addEventListener('mousedown', (e) => {
+      this.device(false);
       this.pressed.add('Click');
-      press(`Mouse${e.button}`);
+      this.press(`Mouse${e.button}`);
       if (!this.lookEnabled) return;
       if (dom.requestPointerLock && !this.locked) dom.requestPointerLock()?.catch?.(() => {});
       this.dragging = true;
     });
     window.addEventListener('mouseup', (e) => {
       this.dragging = false;
-      this.keys.delete(`Mouse${e.button}`);
-      this.released.add(`Mouse${e.button}`);
+      this.release(`Mouse${e.button}`);
     });
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
     dom.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
@@ -49,6 +50,7 @@ export class Input {
       this.releasing = false;
     });
     window.addEventListener('mousemove', (e) => {
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 6) this.device(false);
       this.mouse.dx += e.movementX;
       this.mouse.dy += e.movementY;
       this.mouse.x = e.clientX;
@@ -59,6 +61,21 @@ export class Input {
       }
     });
   }
+
+  press(code) {
+    const now = performance.now(), last = this.taps.get(code) ?? -1e9;
+    if (now - last < 300) { this.doubled.add(code); this.taps.set(code, -1e9); } else this.taps.set(code, now);
+    this.pressed.add(code);
+    this.keys.add(code);
+  }
+  release(code) { this.keys.delete(code); this.released.add(code); }
+  // the controller or the keyboard and mouse, whichever was touched last
+  device(pad) {
+    if (pad === this.usingPad) return;
+    this.usingPad = pad;
+    for (const f of this.onDevice) f(pad);
+  }
+  rumble(strong, weak, ms) { this.gamepad?.rumble(strong, weak, ms); }
 
   down(code) { return this.keys.has(code); }
   hit(...codes) { return codes.some((c) => this.pressed.has(c)); }
@@ -71,7 +88,13 @@ export class Input {
   moveAxis() {
     const x = (this.down('KeyD') || this.down('ArrowRight') ? 1 : 0) - (this.down('KeyA') || this.down('ArrowLeft') ? 1 : 0);
     const z = (this.down('KeyW') || this.down('ArrowUp') ? 1 : 0) - (this.down('KeyS') || this.down('ArrowDown') ? 1 : 0);
-    return { x, z };
+    if (x || z || !this.pad.on) return { x, z };
+    return { x: this.pad.mx, z: this.pad.mz };
+  }
+  // How far the move is pushed, 0.3 to 1: the stick's tilt walks slower (the keys are all or nothing)
+  moveAmount() {
+    const { x, z } = this.moveAxis(), m = Math.hypot(x, z);
+    return !this.pad.on || m >= 1 ? 1 : Math.max(0.3, Math.min(1, m / 0.85));
   }
 
   setLook(enabled) {

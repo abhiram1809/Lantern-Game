@@ -661,3 +661,16 @@ body.chart #hud, body.chart #controls, body.chart #vitals, body.chart #ringhud, 
 #inventory .inv-detail button { padding: 5px 12px; border: 0; border-radius: 4px; background: rgba(93, 255, 149, 0.14); box-shadow: inset 0 0 0 1px rgba(93, 255, 149, 0.45); color: var(--ink); font: 600 12px/1.2 var(--hud-font); letter-spacing: 0.06em; cursor: pointer; }
 #inventory .inv-detail button:hover { background: rgba(93, 255, 149, 0.26); }
 @media (max-height: 700px) { #inventory .row { font-size: 12px; } #inventory .inv-stats .rows { gap: 2px; } #inventory .app .tile { width: 38px; height: 38px; } }
+
+/* the controller (engine/Gamepad.js): the highlight it moves through a menu, its buttons in prompts, its layout card */
+#pause button.pad-focus, #screen button.pad-focus { background: rgba(30, 120, 60, 0.5); box-shadow: 0 0 24px var(--green-soft), inset 0 0 0 1px var(--green); outline: none; }
+#choice button.pad-focus { background: rgba(30, 120, 60, 0.45); box-shadow: 0 0 24px var(--green-soft), inset 0 0 0 1px var(--green); transform: translateY(-2px); outline: none; }
+#pick button.pad-focus { color: #fff; background: rgba(255, 255, 255, 0.1); box-shadow: inset 2px 0 0 #ffd9a0; outline: none; }
+#inventory .pad-focus { outline: 2px solid var(--green); outline-offset: 2px; box-shadow: 0 0 14px rgba(93, 255, 149, 0.45); }
+#prompt kbd.pad { min-width: 28px; border-radius: 13px; }
+#screen p:has(.padmap), #pause p:has(.padmap) { max-width: 760px; }
+.padmap { display: grid; gap: 10px; margin-top: 4px; text-align: left; white-space: normal; }
+.padrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font: 500 14px/1.5 var(--hud-font); color: var(--ink-dim); }
+.padrow .h { flex: 0 0 82px; font: 700 11px/1.9 var(--hud-font); letter-spacing: 0.24em; text-transform: uppercase; color: var(--green); }
+.padrow .k { white-space: nowrap; }
+.padrow .k b { display: inline-block; min-width: 22px; margin-right: 6px; padding: 1px 6px; border-radius: 9px; background: rgba(93, 255, 149, 0.16); color: var(--ink); font: 700 12px/1.5 var(--hud-font); text-align: center; }
