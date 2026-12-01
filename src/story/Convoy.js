@@ -122,6 +122,7 @@ export const ConvoyChapter = {
       cv.speed = THREE.MathUtils.lerp(cv.speed, want, Math.min(1, dt * 0.9));
       cv.at.z = Math.max(STOP_Z, cv.at.z - cv.speed * dt);
       this.cvPlaceConvoy(dt, t);
+      this.cvRide(dt);
       fc.update(dt, t);
       // a burner's blood on the cage: its light there, and the cage's light going red where it's eaten
       post.burn = Math.max(0, (post.burn ?? 0) - dt);
@@ -135,6 +136,29 @@ export const ConvoyChapter = {
       atro.update(dt, t);
     });
     return cv;
+  },
+
+  // A shot in the convoy's frame while it flies: `off` and `look` from `cv.at`, eased to `to` ([off, look, fov]) over
+  // `dur`. (Cut and moved to where it was, the convoy flew out of the frame within seconds: Sinestro talked to the stars.)
+  // A cut or move of the director's own ends it.
+  cvShot(off, look, fov, to = null, dur = 0) {
+    const cv = this.cv, director = this.director;
+    director.cut(_a.copy(cv.at).add(off), _b.copy(cv.at).add(look), fov);
+    cv.ride = { id: director.shot, o0: off.clone(), l0: look.clone(), o: off.clone(), l: look.clone(), fov, to, dur, k: 0 };
+  },
+  cvRide(dt) {
+    const cv = this.cv, r = cv.ride, director = this.director;
+    if (!r) return;
+    if (director.shot !== r.id || director.mode !== 'shot') { cv.ride = null; return; }
+    if (r.to && r.dur > 0 && r.k < 1) {
+      r.k = Math.min(1, r.k + dt / r.dur);
+      const e = ease.inOut(r.k);
+      r.o.lerpVectors(r.o0, r.to[0], e);
+      r.l.lerpVectors(r.l0, r.to[1], e);
+      if (r.to[2]) director.fov = r.fov + (r.to[2] - r.fov) * e;
+    }
+    director.pos.copy(cv.at).add(r.o);
+    director.look.copy(cv.at).add(r.l);
   },
 
   // The convoy each frame: the cage along the way (a slow bob in it), Sinestro kneeling in it, the held escort at their
@@ -277,10 +301,9 @@ export const ConvoyChapter = {
       player.object.rotation.set(0, Math.PI, 0);
       player.pivot.quaternion.setFromAxisAngle(_X, 0.85);
     });
-    // the convoy from ahead and below, the planet over them: then close on him in the cage
-    const shot = (off, look, fov) => director.cut(cv.at.clone().add(off), cv.at.clone().add(look), fov);
-    shot(V(8, -3, -26), V(0, 1, 0), 46);
-    director.move(cv.at.clone().add(V(5, -1.5, -19)), cv.at.clone().add(V(0, 0.8, 0)), 6, ease.inOut, 44);
+    // the convoy from ahead and below, the planet over them: then close on him in the cage (every shot in the convoy's
+    // frame, flying with it)
+    this.cvShot(V(8, -3, -26), V(0, 1, 0), 46, [V(5, -1.5, -19), V(0, 0.8, 0), 44], 6);
     await this.warmUp(cv.lane.scene, null, [cv.lane.scene], (k) => ui.loadStage('shaders', k));
     ui.loadEnd();
     if (ui.fadeLevel > 0) ui.fade(0, 0.05); // (played on from the cold open, which ends on black)
@@ -290,11 +313,12 @@ export const ConvoyChapter = {
     await this.say('ringCv1', { name: 'The ring' });
     await this.sayAs(cv.escort[0].rig, 'katmaCv1');
     // Sinestro on his knees in the light, his eyes up at Hal through it
-    director.cut(cage.position.clone().add(V(-1.9, 0.4, -2.6)), sin.rig.bonePosition('head', V(0, 0, 0)), 36);
-    director.move(cage.position.clone().add(V(-1.6, 0.35, -2.2)), sin.rig.bonePosition('head', V(0, 0, 0)), 4, ease.inOut, 34);
+    const cage0 = cage.position.clone().sub(cv.at), sinHead = sin.rig.bonePosition('head', V(0, 0, 0)).sub(cv.at);
+    this.cvShot(cage0.clone().add(V(-1.9, 0.4, -2.6)), sinHead, 36, [cage0.clone().add(V(-1.6, 0.35, -2.2)), sinHead, 34], 4);
     sin.anim.lookAt(() => this.player.rig.bonePosition('head', _h), 0.6);
     await this.sayAs(sin.rig, 'sinCv1');
-    director.cut(cv.escort[0].rig.bonePosition('head', V(0, 0, 0)).add(V(1.2, -0.1, -2.4)), cv.escort[0].rig.bonePosition('head', V(0, 0, 0)), 34);
+    const kHead = cv.escort[0].rig.bonePosition('head', V(0, 0, 0)).sub(cv.at);
+    this.cvShot(kHead.clone().add(V(1.2, -0.1, -2.4)), kHead, 34);
     await this.sayAs(cv.escort[0].rig, 'katmaCv2');
   },
 

@@ -437,7 +437,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - `assetUrl()` (`engine/Assets.js`) resolves public files under the Vite build base: every path to `public/` goes
   through it (the signs' worker is sent the base: `SignWorker.js`). `public/sw.js` caches models,
   textures, voices, animations and the signs' encoder under its own scope and refreshes behind it: bump a rebuilt
-  scan's number in `SCAN_VERSION` (`Characters.js`). On a local dev host it asks the server first. It keeps a file
+  scan's number in `SCAN_VERSION` (`Characters.js`). There's none on a local dev host: `main.js` unregisters it (the
+  app's browser pane can't fetch through one: files it hadn't cached failed, and the cat's chapter stopped). It keeps a file
   again only when it's changed (by ETag, or date and length): it wrote all 400 MB back on every load.
   JSON is never cached. Bump the cache version to replace the game's cache.
 
@@ -835,7 +836,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - Coast City's streets have no colliders until `Ferris.roadGround()` runs (free roam calls it): a story chapter that
   lets Hal land in the city needs it (he fell through the street over Civic Plaza).
 - Two methods of one chapter object with one name: the later wins silently (`cvAtrocitus`, the builder of his figure,
-  was the chapter's step: the build ran the step). Give builders their own names (`cvMakeAtrocitus`).
+  was the chapter's step: the build ran the step). Give builders their own names (`cvMakeAtrocitus`). The same across
+  chapters mixed into one part: each has a prefix of its own (the sting's was Stray's `st`, and its `stWalk` replaced the
+  cat's: it's `ry` now). Grep a new chapter's prefix first.
 - Vite serves an edited module under a `?t=` URL: patching a class imported from the page doesn't reach the game's
   copy. To skip a chapter's steps in a test, patch `__game.story`'s own methods right after Continue (before
   `prepare` ends).
@@ -886,6 +889,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   `site` step's method is `atrocitus()`; `trail`'s is `followWake()`; the flight-suit rig is `pilotRig`.
 - A part's end card that starts the next part must save this part's last checkpoint first.
 - A scripted jet or NPC must wait for the player: slow its clock while it's off screen.
+- Talk over a scripted flight goes at the talk's pace, not a tween's: Varva's flight in was 11 s, its lines 16, and the two
+  hung upright in the air for the rest (`rnArrive` cruises while they talk, and goes down after). Shots of something in
+  flight are taken in its frame: the convoy's were cut where it was and it flew out of them (`Convoy.cvShot`).
 - `warmUp`'s far pieces compile after the chapter has begun, so its `prepare` must undo to the state
   as it is by then, not a fixed one (the pier's night ran with dusk's lamps: `Sapphire.pierLamps`).
 - A goal zone must sit where the player sees the goal, and say on screen why a near miss doesn't count.
@@ -901,7 +907,10 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   its arrival's flash up for the place it lands in: a chapter that cuts somewhere else after it dips to black and zeroes it
   (`vgHallIn`), or Oa's Hall came up washed white.
 - Camera helpers in absolute heights break on raised floors (the pier's deck is 4.2 m up); work
-  relative to the player or a head bone. Cameras placed by offset can land inside crowds and buildings.
+  relative to the player or a head bone. Cameras placed by offset can land inside crowds and buildings. The close-ups
+  (`halClose`, `qwClose`) go by the figure's facing: Hal facing a house's door had his inside the house, its wall or the
+  door's post filling the frame (Varva). Turn him to whoever he's talking to, and hand control over with his back to
+  open ground.
 - Spawn enemies relative to the player, not the arena, and above what's really there (`topAt`): Okaara's Orange Lanterns
   spawned at a heap's nominal height came up inside it and stayed there. A camera placed by offset in a scene of props
   (the hoard) lands inside them: pull it in toward what it looks at (`okSafe`), and keep the spots a figure stands on in a
@@ -940,6 +949,11 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - Camera and aim rays must skip invisible walls and dynamic bodies.
 - `removeFromPhysics` frees the controller with the body (`kcc` null): `place()` while he was out of the world (a
   rift, the car) reached into the freed one and threw (`enableAutostep` of undefined).
+- Rapier's autostep climbs only from a stride of about 3 cm, and a small character's frame at 60 fps is less: the cat,
+  slowed on each blocked frame, stood at an 11 cm kerb in the alley for good. `Stray.js` tries a blocked step again at
+  4 cm; a ball as small as the kerb also meets its edge at 49 degrees, a wall at the default 45 (`setMaxSlopeClimbAngle`).
+- A companion is a ghost to Hal unless it's `solid` (`Fear.companion`: a kinematic capsule, there only while he has
+  control, in `camIgnore`): he walked through Laira.
 
 **Rendering**
 - One NaN pixel becomes black blocks under bloom (keep the guard; don't normalise zero vectors).
@@ -969,6 +983,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   edge-on and vanishes under a view-angle falloff: draw a thin core faded near the camera (`Wake`).
 - A bright point light on glossy pale stone (or polished steel: the mortuary's drawers) blooms into a white sun:
   roughness 0.6 or more under it.
+- A figure's light kept at its head or body lights it from inside: Laira's chin, throat and shoulders burned turning red,
+  and the cat's coat went salmon. Keep it off them (in front and above).
 - three.js leaves out a shader define whose value is `false` (`#define X false` never appears, and `X ? a : b`
   doesn't compile): give defines 0 or 1. A shader that fails to compile draws nothing and logs little.
 - An impostor painted into a texture: draw it premultiplied on clear black, and divide by alpha when sampling,

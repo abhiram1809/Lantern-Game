@@ -7,7 +7,7 @@ import { damp, clamp } from '../engine/Time.js';
 
 const HALF = 0.6, RADIUS = 0.27, CENTER = HALF + RADIUS, SKIN = 0.02;
 const PIVOT = 1.0; // the body pitches and banks about this height in flight
-const _dir = new THREE.Vector3(), _pivot = new THREE.Vector3(), _right = new THREE.Vector3(), _want = new THREE.Vector3();
+const _dir = new THREE.Vector3(), _pivot = new THREE.Vector3(), _right = new THREE.Vector3(), _want = new THREE.Vector3(), _mid = new THREE.Vector3(), _side = new THREE.Vector3();
 const _fwd = new THREE.Vector3(), _dv = new THREE.Vector3(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
 const _down = { x: 0, y: -1, z: 0 }, _from = { x: 0, y: 0, z: 0 };
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
@@ -518,6 +518,14 @@ export class Player {
     this.shoulderNow = damp(this.shoulderNow ?? this.shoulder, this.aimShoulder ?? this.shoulder, 4, dt);
     this.liftNow = damp(this.liftNow ?? 0, this.aimLift ?? 0, 4, dt);
     _pivot.addScaledVector(_right, this.shoulderNow).y += this.liftNow;
+    // (the shoulder's offset kept on this side of a wall at his right: from his middle out to it)
+    if (this.physics && this.shoulderNow > 0.05) {
+      _mid.copy(this.object.position).y = _pivot.y;
+      _side.subVectors(_pivot, _mid);
+      const len = _side.length();
+      const hit = len > 1e-3 && this.physics.world.castRay(new RAPIER.Ray(_mid, _side.divideScalar(len)), len + 0.2, true, undefined, undefined, this.collider, undefined, this.camFilter);
+      if (hit) _pivot.copy(_mid).addScaledVector(_side, Math.max(0, (hit.timeOfImpact ?? hit.toi) - 0.2));
+    }
     // in fast flight the camera rides a little higher, looking down onto Hal's back
     const pitch = this.camPitch + this.camFly * 0.28 * smooth(3, 14, speed);
     const cp = Math.cos(pitch);
@@ -527,7 +535,9 @@ export class Player {
     if (this.physics) {
       const ray = new RAPIER.Ray(_pivot, _dir);
       const hit = this.physics.world.castRay(ray, want + 0.2, true, undefined, undefined, this.collider, undefined, this.camFilter);
-      if (hit) dist = Math.max(0.35, Math.min(dist, (hit.timeOfImpact ?? hit.toi) - 0.22));
+      // (as near his back as the wall makes it: a floor of 0.35 m put the camera past a wall he stood just in front of, the
+      // wall itself filling the view)
+      if (hit) dist = Math.max(0.12, Math.min(dist, (hit.timeOfImpact ?? hit.toi) - 0.22));
     }
     this.camDistNow = dist < this.camDistNow ? dist : damp(this.camDistNow, dist, 3, dt);
     this.director.pos.copy(_pivot).addScaledVector(_dir, this.camDistNow);

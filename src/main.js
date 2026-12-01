@@ -85,8 +85,17 @@ if (import.meta.env.DEV && Number(globalThis.localStorage?.gl_seed)) {
 
 export async function boot() {
   document.querySelector('#loading .label').textContent = 'Starting graphics…';
-  // the assets kept in the browser between visits (public/sw.js)
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register(assetUrl('sw.js')).catch(() => {});
+  // the assets kept in the browser between visits (public/sw.js). Not on a local dev server: there the files are on this
+  // machine, and a browser that can't fetch through a worker (the app's browser pane, 2026-12-01: Part Nine's trash bag
+  // and tin failed with ERR_FAILED, never cached, and the cat's chapter stopped) can't fetch its script to update it
+  // either. One left from before is taken off, and the page loaded again once without it.
+  if ('serviceWorker' in navigator) {
+    if (/^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/.test(location.hostname)) {
+      const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
+      for (const r of regs) await r.unregister().catch(() => {});
+      if (navigator.serviceWorker.controller && !sessionStorage.getItem('gl_sw_off')) { sessionStorage.setItem('gl_sw_off', '1'); location.reload(); await new Promise(() => {}); }
+    } else navigator.serviceWorker.register(assetUrl('sw.js')).catch(() => {});
+  }
   const engine = new Engine(document.getElementById('app'));
   ktx2Support(engine.renderer); // (the props', people's and surfaces' compressed textures: engine/Ktx2.js)
   const input = new Input(engine.renderer.domElement);

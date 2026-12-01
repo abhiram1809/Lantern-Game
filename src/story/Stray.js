@@ -163,7 +163,8 @@ export const StrayChapter = {
       trail.update(dt, t, engine.camera, engine.renderer);
       bits.update(dt, t, engine.camera, engine.renderer);
       if (st.bagHeld) this.stBagInHands(st);
-      if (st.glowOnRing) { st.ring.getWorldPosition(st.glow.position); st.redMk.position.copy(cat.position); }
+      // (its lamp over him, not in him: at his body the coat went salmon)
+      if (st.glowOnRing) { st.ring.getWorldPosition(st.glow.position); st.redMk.position.set(cat.position.x, cat.position.y + 2.4, cat.position.z); }
     });
     return st;
   },
@@ -284,6 +285,9 @@ export const StrayChapter = {
     st.kcc.enableAutostep(0.16, 0.06, false);
     st.kcc.enableSnapToGround(0.2);
     st.kcc.setSlideEnabled(true);
+    // (a ball as small as the kerb meets its edge at 49 degrees: at the default 45 that's a wall, and he stuck at the 11 cm
+    // slab across the alley, sliding back off it)
+    st.kcc.setMaxSlopeClimbAngle(1.0);
     st.vy = 0;
     // the alley's ends, while he's in it
     st.pen = [
@@ -361,9 +365,20 @@ export const StrayChapter = {
           const hit = st.f.physics.world.castRay(new RAPIER.Ray({ x: cur.x, y: cur.y + 0.05, z: cur.z }, { x: Math.sin(cat.heading), y: 0, z: Math.cos(cat.heading) }), 0.34, true, undefined, undefined, st.catCollider, undefined, (c) => !c.isSensor());
           if (hit && (hit.timeOfImpact ?? hit.toi) < 0.3) { const s = Math.max(0, ((hit.timeOfImpact ?? hit.toi) - 0.22) / 0.08); mx *= s; mz *= s; }
         }
-        st.kcc.computeColliderMovement(st.catCollider, { x: mx, y: st.vy * dt, z: mz }, undefined, undefined, (c) => !c.isSensor());
-        const m = st.kcc.computedMovement();
-        if (st.kcc.computedGrounded()) st.vy = 0;
+        const solid = (c) => !c.isSensor();
+        st.kcc.computeColliderMovement(st.catCollider, { x: mx, y: st.vy * dt, z: mz }, undefined, undefined, solid);
+        let m = st.kcc.computedMovement(), grounded = st.kcc.computedGrounded();
+        // (a kerb: Rapier's autostep climbs only from a stride of 3 cm or more, and a walking cat's frame is under 2 at
+        // 60 fps; held at one by the slow-down below, he stood at the alley's kerb for good. A blocked step is tried again
+        // at 4 cm, and taken if it climbs)
+        const ask = Math.hypot(mx, mz);
+        if (grounded && ask > 1e-4 && ask < 0.04 && Math.hypot(m.x, m.z) < ask * 0.5) {
+          const s = 0.04 / ask;
+          st.kcc.computeColliderMovement(st.catCollider, { x: mx * s, y: 0, z: mz * s }, undefined, undefined, solid);
+          const up = st.kcc.computedMovement();
+          if (up.y > 0.03 && Math.hypot(up.x, up.z) > ask) { m = up; grounded = st.kcc.computedGrounded(); }
+        }
+        if (grounded) st.vy = 0;
         const next = { x: cur.x + m.x, y: cur.y + m.y, z: cur.z + m.z };
         body.setNextKinematicTranslation(next);
         // (his speed what he managed: walking into a wall, his legs slow with him)

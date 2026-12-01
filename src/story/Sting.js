@@ -10,26 +10,26 @@ import { Ryut, RYUT_PROPS, CRATER, BATTERY_AT, BATTERY_R, LENS_AT, ARRIVE, ryutG
 // Ash and Saarek, Green Lanterns sent by the Guardian Scar to find the Anti-Monitor's body (Saarek can speak with the
 // dead), come to Ryut in Sector 666 and find the Black Central Battery; at its touch Saarek says they've woken something,
 // the dead so loud they deafen him, and two monstrous hands come up out of the ground under them. Ours: the words, the
-// place as built, the hands (`stHand`), and the end: their two rings in the ash going out, and the battery's light.
+// place as built, the hands (`ryHand`), and the end: their two rings in the ash going out, and the battery's light.
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
-export const HANDS_PROP = 'bone_arm'; // (CohiTrippy's skeletal arm, CC BY: `stHand` builds one of bone if it's missing)
-const ARM = { scale: 6.2, flip: true, wrist: 0.19, spin: 0 }; // (`wrist`: how far its wrist is from its middle, toward the fingers) // (how big, and whether its fingers are at its -Z end: stood up by `stHand`)
+export const HANDS_PROP = 'bone_arm'; // (CohiTrippy's skeletal arm, CC BY: `ryHand` builds one of bone if it's missing)
+const ARM = { scale: 6.2, flip: true, wrist: 0.19, spin: 0 }; // (`wrist`: how far its wrist is from its middle, toward the fingers) // (how big, and whether its fingers are at its -Z end: stood up by `ryHand`)
 
 export const StingChapter = {
   async buildSting(stage) {
     stage('props', 0);
     await loadProps([...RYUT_PROPS, HANDS_PROP], (k) => stage('props', k)).catch(console.warn);
     stage('ryut', 0);
-    this.stFor();
+    this.ryFor();
     stage('ryut', 1);
-    await this.warmUp(this.st.set.scene, null, [this.st.set.scene], (k) => stage('shaders', k));
+    await this.warmUp(this.ry.set.scene, null, [this.ry.set.scene], (k) => stage('shaders', k));
   },
 
-  stFor() {
-    if (this.st) return this.st;
+  ryFor() {
+    if (this.ry) return this.ry;
     const ch = this.assets.characters, { engine } = this;
-    const st = (this.st = {});
+    const st = (this.ry = {});
     const set = (st.set = new Ryut({ engine }).build());
     // Ash of Sector 658 (a tattooed purple humanoid: the comics') and Saarek, both from Abin Sur's scan as the Corps' rank
     // and file are; their rings on their hands
@@ -41,21 +41,21 @@ export const StingChapter = {
     saa.su.uEyeGlow.value = 0.2;
     st.rings = [];
     // (no stance of Kilowog's: hands on hips held a slimmer body's arms out; their arms are the mocap's)
-    st.ash = this.companion(set, ash, { spread: 0, adduct: 0.06, look: 0.7, stances: {}, groundStance: true, active: () => this.stActive });
-    st.saa = this.companion(set, saa, { spread: 0, adduct: 0.06, look: 0.7, stances: {}, groundStance: true, active: () => this.stActive });
+    st.ash = this.companion(set, ash, { spread: 0, adduct: 0.06, look: 0.7, stances: {}, groundStance: true, active: () => this.ryActive });
+    st.saa = this.companion(set, saa, { spread: 0, adduct: 0.06, look: 0.7, stances: {}, groundStance: true, active: () => this.ryActive });
     for (const c of [st.ash, st.saa]) { const r = createRing(); this.attachRing(r, c.rig); st.rings.push(r); c.mode = 'script'; c.holder.visible = false; c.ring = r; }
     // the hands, sunk out of sight under the crater
-    st.hands = [0, 1].map((i) => this.stHand(set, i));
+    st.hands = [0, 1].map((i) => this.ryHand(set, i));
     st.dust = new Particles(900, { additive: false, soft: 0.5, puffy: true, gravity: -1.5, drag: 1.2, turbulence: 0.8 });
     set.scene.add(st.dust.points);
-    set.updaters.push((dt, t) => { if (this.stActive) st.dust.update(dt, t, engine.camera, engine.renderer); });
+    set.updaters.push((dt, t) => { if (this.ryActive) st.dust.update(dt, t, engine.camera, engine.renderer); });
     return st;
   },
 
   // One of the hands: the downloaded skeletal hand if it's there, or one built of bone: a palm, four fingers of three
   // joints and a thumb, its forearm's two bones down into the ground. Facing +Z, palm up, fingers up at rest; `curl(k)`
   // closes the fingers; its root at its wrist. (6 m long, palm to fingertips)
-  stHand(set, i) {
+  ryHand(set, i) {
     const root = new THREE.Group(), bone = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.78, metalness: 0.05 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x0c0b0b, roughness: 0.9 });
     const fingers = [];
@@ -126,25 +126,25 @@ export const StingChapter = {
     this.takeControl();
     ui.objective(null);
     ui.clock(this.save.info('ryut').clock);
-    if (!this.st) {
+    if (!this.ry) {
       ui.loadStart('Part Nine · Sector 666', [['props', 'Loading', 1], ['ryut', 'Building Ryut', 2], ['shaders', 'Getting the light right', 3]]);
       await this.buildSting((k, x) => ui.loadStage(k, x));
     }
-    const st = this.st;
+    const st = this.ry;
     this.okActive = false;
     this.hud.show(false);
-    await this.stArrive(st);
-    await this.stBattery(st);
-    await this.stHands(st);
-    await this.stEnd(st);
+    await this.ryArrive(st);
+    await this.ryBattery(st);
+    await this.ryHands(st);
+    await this.ryEnd(st);
     void audio;
   },
 
   // ---- 1. Down out of the black onto the ash, among the dead Manhunters
-  async stArrive(st) {
+  async ryArrive(st) {
     const { ui, director, player, audio, engine } = this, set = st.set, { ash, saa } = st, g = engine.gradeUniforms;
     this.show(set);
-    this.stActive = true;
+    this.ryActive = true;
     this.world = 'ryut';
     g.uFlash.value = 0;
     // (Hal isn't here: the player's figure put away)
@@ -175,24 +175,24 @@ export const StingChapter = {
     await wait(1.2);
     ash.anim.lookAt(this.headOf(saa.rig), 0.6);
     saa.anim.lookAt(() => BATTERY_AT, 0.4);
-    this.stFace(ash, 2.4, 1);
-    await this.stSay(ash, 'ashRy1');
-    this.stFace(saa, 2.2, -1);
-    await this.stSay(saa, 'saRy1');
-    this.stFace(ash, 2.0, 1);
-    await this.stSay(ash, 'ashRy2');
-    this.stFace(saa, 1.8, -1);
-    await this.stSay(saa, 'saRy2');
+    this.ryFace(ash, 2.4, 1);
+    await this.rySay(ash, 'ashRy1');
+    this.ryFace(saa, 2.2, -1);
+    await this.rySay(saa, 'saRy1');
+    this.ryFace(ash, 2.0, 1);
+    await this.rySay(ash, 'ashRy2');
+    this.ryFace(saa, 1.8, -1);
+    await this.rySay(saa, 'saRy2');
   },
 
-  stSay(c, key, extra) { return this.perform(c.body, key, [], extra); },
-  stFace(c, dist = 2.4, side = 1, fov = 36) {
+  rySay(c, key, extra) { return this.perform(c.body, key, [], extra); },
+  ryFace(c, dist = 2.4, side = 1, fov = 36) {
     const h = c.rig.bonePosition('head', V(0, 0, 0)), f = V(Math.sin(c.yaw), 0, Math.cos(c.yaw)), r = V(-f.z, 0, f.x);
     this.director.cut(h.clone().addScaledVector(f, dist).addScaledVector(r, 0.7 * side).add(V(0, -0.1, 0)), h.clone().add(V(0, -0.05, 0)), fov);
   },
 
   // walk one of them to a point (the mocap walk by its speed), facing where it goes
-  async stWalk(c, to, speed = 1.3) {
+  async ryWalk(c, to, speed = 1.3) {
     const from = c.holder.position.clone(), end = to.clone().add(V(0, c.hips, 0)), d = from.distanceTo(end);
     c.mode = 'script';
     c.fly(false);
@@ -209,7 +209,7 @@ export const StingChapter = {
   },
 
   // ---- 2. To the crater: the battery in it; Saarek's hand on it; the dead too loud
-  async stBattery(st) {
+  async ryBattery(st) {
     const { director, audio, engine } = this, set = st.set, { ash, saa } = st, g = engine.gradeUniforms;
     // over the rim and down to it
     const rim = V(CRATER.x, 0, CRATER.z + CRATER.r + 1), sTo = LENS_AT.clone().add(V(0.35, 0, 0.62)), aTo = LENS_AT.clone().add(V(-2.4, 0, 2.6));
@@ -218,14 +218,14 @@ export const StingChapter = {
     director.cut(ARRIVE.clone().add(V(-5, 2.6, 3.5)), BATTERY_AT.clone().add(V(0, 0.4, 0)), 44);
     director.move(rim.clone().add(V(-6, 2.4, 2)), BATTERY_AT.clone().add(V(0, 0.4, 0)), 9, ease.inOut, 40);
     ash.anim.lookAt(() => BATTERY_AT, 0.5);
-    await Promise.all([this.stWalk(saa, sTo, 1.5), wait(0.6).then(() => this.stWalk(ash, aTo, 1.55))]);
+    await Promise.all([this.ryWalk(saa, sTo, 1.5), wait(0.6).then(() => this.ryWalk(ash, aTo, 1.55))]);
     saa.yaw = yawTo(saa.holder.position, BATTERY_AT); saa.holder.rotation.set(0, saa.yaw, 0, 'YXZ');
     ash.yaw = yawTo(ash.holder.position, BATTERY_AT); ash.holder.rotation.set(0, ash.yaw, 0, 'YXZ');
     // the battery, from low beside it, the two of them over it
     director.cut(BATTERY_AT.clone().add(V(4.6, 1.2, BATTERY_R + 4.2)), LENS_AT.clone().add(V(-0.8, 0.4, 1.2)), 40);
     await wait(1.2);
-    this.stFace(ash, 2.2, 1);
-    await this.stSay(ash, 'ashRy3', { skip: false });
+    this.ryFace(ash, 2.2, 1);
+    await this.rySay(ash, 'ashRy3', { skip: false });
     // his hand on it: the dead all at once, his ears
     const hand = V(0, 0, 0), sh = V(0, 0, 0), touch = LENS_AT.clone();
     saa.body.hold('R', true); // (or his BodyLanguage takes the hand back off it as he speaks)
@@ -246,20 +246,20 @@ export const StingChapter = {
     await wait(0.6);
     { const h = saa.rig.bonePosition('head', V(0, 0, 0)), f = V(Math.sin(saa.yaw), 0, Math.cos(saa.yaw)), r = V(-f.z, 0, f.x);
       this.director.cut(h.clone().addScaledVector(r, -1.9).addScaledVector(f, -0.5).add(V(0, 0.1, 0)), h.clone().addScaledVector(f, 0.3).add(V(0, -0.1, 0)), 38); }
-    await this.stSay(saa, 'saRy3', { skip: false });
+    await this.rySay(saa, 'saRy3', { skip: false });
     await wait(0.4);
-    await this.stSay(saa, 'saRy4', { skip: false });
+    await this.rySay(saa, 'saRy4', { skip: false });
     void hand; void sh;
   },
 
   // ---- 3. The ground opens: two hands up out of it under them, and closed
-  async stHands(st) {
+  async ryHands(st) {
     const { director, audio, engine, ui } = this, set = st.set, { ash, saa } = st, g = engine.gradeUniforms;
     const quake = onFrame(() => {});
     director.shake?.(0.3, 4);
     audio.rumble?.(1.2, 4);
-    this.stFace(ash, 2.2, 1);
-    this.stSay(ash, 'ashRy4', { skip: false }).catch(console.warn);
+    this.ryFace(ash, 2.2, 1);
+    this.rySay(ash, 'ashRy4', { skip: false }).catch(console.warn);
     await wait(1.0);
     // up out of the ash under each, dust off it
     const cam = BATTERY_AT.clone().add(V(13, 6, 16));
@@ -298,7 +298,7 @@ export const StingChapter = {
   },
 
   // ---- 4. Their rings in the ash going out; the battery's light; the end of Part Nine
-  async stEnd(st) {
+  async ryEnd(st) {
     const { director, ui, audio } = this, set = st.set;
     // the two rings lying in the ash by the battery
     const spots = [LENS_AT.clone().add(V(-0.09, 0, 1.3)), LENS_AT.clone().add(V(0.06, 0, 1.24))];
@@ -328,7 +328,7 @@ export const StingChapter = {
     audio.pad?.([24.5, 36.7, 49], 0.03, { cutoff: 200, fadeIn: 2 });
     await wait(3.6);
     await ui.fade(1, 2.0);
-    this.stActive = false;
+    this.ryActive = false;
     this.ambience();
     const { RoamSave } = await import('../engine/Save.js');
     const pick = await ui.screen({ kicker: 'Part Nine · Rage', title: 'THE END', subtitle: 'of Part Nine', body: 'Sinestro is free, Laira is dead, and Hal has worn the red and the blue and given them both back. Larfleeze keeps his light. And on Ryut, in Sector 666, the dead are awake. Part Ten, Black Hand, is to come.', buttons: ['Free roam', 'Quit to title'] });

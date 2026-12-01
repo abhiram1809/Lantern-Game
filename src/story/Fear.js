@@ -1690,7 +1690,9 @@ export class Fear extends Sapphire {
   // Someone on Qward who stands, walks, flies after Hal or is placed by the story: the rig under a holder at its hips,
   // so a flight pitches the body about its middle. `mode`: 'stand' (at `home`, idle), 'follow' (at Hal's side in the
   // air), 'script' (the story moves the holder). `active`: while it runs (Qward's chapter's, by default).
-  companion(q, rig, { at = V(0, -50, 0), yaw = 0, spread = 0, adduct = 0, look = 0.7, stances, groundStance = false, active = () => this.qwActive } = {}) {
+  // (`solid`: a body Hal can't walk through, standing where it stands on the ground, while he has control: in a cutscene
+  // his scripted walks pass it, and the camera passes it always)
+  companion(q, rig, { at = V(0, -50, 0), yaw = 0, spread = 0, adduct = 0, look = 0.7, stances, groundStance = false, solid = false, active = () => this.qwActive } = {}) {
     const holder = new THREE.Group(), hips = rig.hipsHeight * rig.root.scale.y;
     holder.add(rig.root);
     rig.root.position.set(0, -hips, 0);
@@ -1713,8 +1715,16 @@ export class Fear extends Sapphire {
       fly: (on) => { if (on === c.flying) return; c.flying = on; anim.play(on ? still(POSES.flyFast, 0.3) : loco, on ? 0.5 : 0.6); },
     };
     c.place(at, yaw);
+    if (solid && q.physics) {
+      const w = q.physics.world, r = 0.3, half = Math.max(0.2, hips * 1.05 - r);
+      c.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -200, 0));
+      c.col = w.createCollider(RAPIER.ColliderDesc.capsule(half, r), c.rb);
+      this.player.camIgnore.add(c.col.handle);
+      c.solidAt = (on) => { const p = holder.position; c.rb.setNextKinematicTranslation(on ? { x: p.x, y: p.y - hips + half + r, z: p.z } : { x: 0, y: -200, z: 0 }); };
+    }
     const aim = new THREE.Vector3(), want = new THREE.Vector3();
     q.updaters.push((dt) => {
+      c.solidAt?.(active() && holder.visible && !c.flying && this.player.control);
       if (!active() || !holder.visible) return;
       if (c.mode === 'follow') {
         // beside him and a little behind, eased toward the place (a spring), the body pitched into the flight

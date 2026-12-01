@@ -208,12 +208,14 @@ export class Varva {
         post.rotation.y = doorYaw;
         post.castShadow = true;
         s.add(post);
+        this.physics.fixedBox(post.position, V(0.11, (dh + 0.1) / 2, 0.16), post.quaternion);
       }
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(fw * 2 + 0.5, 0.24, 0.34), wood);
       lintel.position.copy(at).addScaledVector(fwd, fz + 0.06).setY(dh + 0.1);
       lintel.rotation.y = doorYaw;
       lintel.castShadow = true;
       s.add(lintel);
+      this.physics.fixedBox(lintel.position, V(fw + 0.25, 0.12, 0.17), lintel.quaternion);
       const foot = new THREE.Mesh(new THREE.TorusGeometry(r, 0.22, 6, 48, Math.PI * 2 - dw * 2.2).rotateX(Math.PI / 2), wallMat);
       foot.rotation.y = doorYaw + Math.PI / 2 + dw * 1.1;
       foot.position.copy(at).setY(0.1);
@@ -258,10 +260,11 @@ export class Varva {
     water.position.set(-3.4, 0.5, 5.5);
     s.add(water);
     this.physics.fixedBox(V(-3.4, 0.45, 5.5), V(0.85, 0.45, 0.85));
-    for (const dx of [-0.95, 0.95]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.8, 8), wood); post.position.set(-3.4 + dx, 0.9, 5.5); post.castShadow = true; s.add(post); }
+    for (const dx of [-0.95, 0.95]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.8, 8), wood); post.position.set(-3.4 + dx, 0.9, 5.5); post.castShadow = true; s.add(post); this.physics.fixedBox(post.position, V(0.07, 0.9, 0.07)); }
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 8).rotateZ(Math.PI / 2), wood);
     beam.position.set(-3.4, 1.75, 5.5);
     s.add(beam);
+    this.physics.fixedBox(beam.position, V(1.05, 0.06, 0.06));
     // the fire pit, long cold: a ring of stones
     if (hasProp('rocks')) {
       const names = [2, 3, 4, 5, 6, 7, 8, 9].map((n) => new RegExp(`^Object_${n}$`));

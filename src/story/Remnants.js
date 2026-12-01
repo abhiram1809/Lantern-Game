@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wait, waitFor, tween, ease, onFrame, clamp } from '../engine/Time.js';
+import { wait, waitFor, tween, ease, onFrame, clamp, damp } from '../engine/Time.js';
 import { createRing, createLaira, createAmonSur, yellowLantern, amonYellowEyes, amonFrame } from '../characters/Characters.js';
 import { still, makePose, POSES } from '../characters/Poses.js';
 import { Sinestro } from '../enemies/Sinestro.js';
@@ -20,7 +20,7 @@ const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // where it all happens: the two of them coming down the valley from the west; the gate; Laira at the door; in the rocks,
 // Amon on his knees, Hal before him, Laira behind
-const SKY_IN = V(-170, 70, 40), LAND = V(2.5, 0, 22), LAIRA_LAND = V(-1.5, 0, 21.2);
+const SKY_IN = V(-290, 95, 40), DOWN_AT = V(-90, 60, 40), LAND = V(2.5, 0, 22), LAIRA_LAND = V(-1.5, 0, 21.2);
 const KNEEL = V(ROCKS.x, 0, ROCKS.z + 4), HAL_AT = V(ROCKS.x + 0.6, 0, ROCKS.z + 8.6), LAIRA_AT = V(ROCKS.x - 0.5, 0, ROCKS.z + 1.6);
 const AMON_WAITS = V(ROCKS.x, 6, ROCKS.z - 6);
 const GREEN = new THREE.Color(0.5, 3.2, 1.1);
@@ -53,7 +53,7 @@ export const RemnantsChapter = {
     const lrig = createLaira(ch.laira);
     const lring = createRing();
     this.attachRing(lring, lrig);
-    const laira = this.companion(varva, lrig, { spread: 0, adduct: 0.14, look: 0.8, stances: LAIRA_STANCES, groundStance: true, active: () => this.rnActive }); // (her arms in at her sides)
+    const laira = this.companion(varva, lrig, { spread: 0, adduct: 0.14, look: 0.8, stances: LAIRA_STANCES, groundStance: true, solid: true, active: () => this.rnActive }); // (her arms in at her sides)
     laira.mode = 'script';
     laira.holder.visible = false;
     laira.ring = lring;
@@ -136,43 +136,77 @@ export const RemnantsChapter = {
     await this.rnEnd(rn);
   },
 
-  // Down the valley out of the west at dusk, the two of them, the homestead ahead with no light in it.
+  // Out of the west at dusk over the hills, the two of them, high and slow while they talk, then down the last of it to
+  // the homestead with no light in it. (The flight was a tween of 11 s and the talk outlasted it: they hung upright in
+  // the air over the valley, the dunes behind them.)
   async rnArrive(rn) {
-    const { ui, director, player, audio } = this, laira = rn.laira;
+    const { ui, director, player } = this, laira = rn.laira;
     this.rnEnter(rn);
     ui.loadEnd?.();
-    // Hal held in his flight down the valley (the story flies him), Laira off his right shoulder
-    player.spawn(rn.varva.physics, rn.varva.scene, SKY_IN, yawTo(SKY_IN, LAND));
+    // Hal held in his flight (the story flies him), Laira off his right shoulder
+    const END = LAND.clone().add(V(0, 14, 18)), yaw = yawTo(SKY_IN, END);
+    player.spawn(rn.varva.physics, rn.varva.scene, SKY_IN, yaw);
     const hold = this.sgHold(POSES.flyFast, 0);
-    player.object.rotation.set(0, yawTo(SKY_IN, LAND), 0);
+    player.object.rotation.set(0, yaw, 0);
     laira.holder.visible = true;
     laira.fly(true);
-    const path = (k) => V(0, 0, 0).lerpVectors(SKY_IN, LAND.clone().add(V(0, 14, 18)), k);
-    const side = V(Math.cos(yawTo(SKY_IN, LAND)), 0, -Math.sin(yawTo(SKY_IN, LAND))), fwd = LAND.clone().sub(SKY_IN).setY(0).normalize();
-    const flyIn = tween(11, (k) => {
-      const e = ease.inOut(k), p = path(e);
-      player.object.position.copy(p);
-      const level = 1.25 * (1 - smoothK(Math.max(0, (e - 0.72) / 0.28)));
-      player.pivot?.quaternion.setFromAxisAngle(V(1, 0, 0), level);
-      laira.holder.position.copy(p).addScaledVector(side, -3.4).addScaledVector(fwd, -1.5).add(V(0, 0.6 + Math.sin(k * 9) * 0.15, 0));
-      laira.holder.rotation.set(level, yawTo(SKY_IN, LAND), 0, 'YXZ');
-    }, ease.linear);
-    // the valley from low on the hillside: the two lights coming down it, the moon over the mesas, the homestead ahead
-    director.cut(V(-60, 12, 70), V(-110, 40, 40), 46);
-    director.move(V(-40, 10, 62), V(-20, 10, 20), 10, ease.inOut, 42);
+    const side = V(Math.cos(yaw), 0, -Math.sin(yaw)), fwd = END.clone().sub(SKY_IN).setY(0).normalize();
+    // (level at the talk's pace, slowing short of the way down while they're still at it; then down at speed, upright
+    // only at the last of it)
+    const cruise = SKY_IN.distanceTo(DOWN_AT), down = DOWN_AT.distanceTo(END), fl = { s: 0, v: 6, t: 0, talking: true }, p = V(0, 0, 0);
+    const flown = new Promise((resolve) => {
+      const stop = onFrame((dt) => {
+        if (dt <= 0) return;
+        fl.t += dt;
+        const want = fl.s < cruise ? (fl.talking ? 6 * clamp((cruise - fl.s) / 40, 0.12, 1) : 15) : 15 * clamp((cruise + down - fl.s) / 30, 0.3, 1);
+        fl.v = damp(fl.v, want, 1.5, dt);
+        fl.s = Math.min(fl.talking ? cruise : cruise + down, fl.s + fl.v * dt);
+        let level = 1.25;
+        if (fl.s < cruise) p.lerpVectors(SKY_IN, DOWN_AT, fl.s / cruise);
+        else {
+          const u = (fl.s - cruise) / down;
+          p.lerpVectors(DOWN_AT, END, u);
+          p.y = DOWN_AT.y + (END.y - DOWN_AT.y) * smoothK(u);
+          level *= 1 - smoothK(Math.max(0, (u - 0.6) / 0.4));
+        }
+        player.object.position.copy(p);
+        player.pivot?.quaternion.setFromAxisAngle(V(1, 0, 0), level);
+        laira.holder.position.copy(p).addScaledVector(side, -3.4).addScaledVector(fwd, -1.5).add(V(0, 0.6 + Math.sin(fl.t * 0.8) * 0.15, 0));
+        laira.holder.rotation.set(level, yaw, 0, 'YXZ');
+        if (fl.s >= cruise + down) { stop(); resolve(); }
+      });
+    });
+    // from low on the hillside ahead of them: the two lights coming over the hills out of the dusk
+    const mid = () => _h.copy(laira.holder.position).lerp(player.position, 0.5);
+    const hill = V(-235, 0, 62);
+    hill.y = varvaGround(hill.x, hill.z) + 1.8;
+    director.cut(hill, mid().clone(), 20);
+    let watch = onFrame(() => director.look.lerp(mid(), 0.1));
     await ui.fade(0, 2.2);
     await wait(2.4);
     await this.say('ringRn1');
-    // alongside them as they come down
-    const camAt = () => _a.copy(player.position).addScaledVector(side, 4.2).addScaledVector(fwd, 3.2).add(V(0, 0.9, 0));
-    const lookAt = () => _h.copy(laira.holder.position).lerp(player.position, 0.45).add(V(0, 0.2, 0));
-    director.cut(camAt().clone(), lookAt().clone(), 40);
+    watch();
+    // alongside whoever's talking, from a little below them: the sky behind, not the ground (her side, or his)
+    let her = true;
+    const camAt = () => _a.copy(her ? laira.holder.position : player.position).addScaledVector(side, her ? -4.4 : 4.4).addScaledVector(fwd, 2.8).add(V(0, -2.2, 0));
+    const lookAt = () => _h.copy(laira.holder.position).lerp(player.position, 0.5).add(V(0, 0.5, 0));
+    const shoot = (h) => { her = h; director.cut(camAt().clone(), lookAt().clone(), 40); };
     const ride = onFrame(() => { director.pos.lerp(camAt(), 0.2); director.look.lerp(lookAt(), 0.2); });
+    shoot(true);
     await this.lairaSay(rn, 'lairaRn1');
+    shoot(false);
     await this.say('halRn1');
+    shoot(true);
     await this.lairaSay(rn, 'lairaRn2');
+    fl.talking = false;
+    // on at speed and into the way down with them; then from the valley's floor under it, the two of them coming down out
+    // of the dusk over it
+    await waitFor(() => fl.s >= cruise + down * 0.4);
     ride();
-    await flyIn;
+    director.cut(V(-38, 1.7, 56), mid().clone(), 34);
+    watch = onFrame(() => director.look.lerp(mid(), 0.12));
+    await flown;
+    watch();
     hold.release(V(0, -2, -3));
     // down in front of the gate; Laira beside him
     const lFrom = laira.holder.position.clone(), lTo = LAIRA_LAND.clone().add(V(0, laira.hips, 0));
@@ -211,10 +245,12 @@ export const RemnantsChapter = {
     // she goes in ahead of him; he stops on the threshold; the smoke; we don't go in
     player.lookAt(() => HOUSE.clone().add(V(0, 1.2, 0)), 0.7);
     await this.rnWalkTo(player, DOOR.clone().add(V(0.6, 0, 1.1)), yawTo(DOOR, HOUSE));
-    const inside = HOUSE.clone().add(V(0.4, 0, 0.6));
-    const going = this.rnWalk(laira, atDoor, inside, 1.0);
-    // from inside the yard on Hal's shoulder: her back going in through the smoke into the dark
-    director.cut(player.position.clone().add(V(1.1, 1.6, 1.8)), DOOR.clone().add(V(-0.3, 1.3, -1.5)), 42);
+    // (in by the doorway's middle: from beside the door straight to a point inside, she went through the dome's wall)
+    const inside = HOUSE.clone().add(V(0.4, 0, 0.6)), front = DOOR.clone().add(V(0, 0, 0.55)), through = DOOR.clone().add(V(0, 0, -0.7));
+    const going = this.rnWalk(laira, atDoor, front, 1.0).then((ok) => ok && this.rnWalk(laira, front, through, 1.0)).then((ok) => ok && this.rnWalk(laira, through, inside, 1.0));
+    // from behind him at his left: her back going past him and in through the smoke into the dark (behind his right
+    // shoulder, he filled the doorway and she went in unseen)
+    director.cut(player.position.clone().add(V(-1.2, 1.55, 1.6)), DOOR.clone().add(V(0, 1.2, -1.2)), 44);
     await wait(0.8);
     this.lairaSay(rn, 'lairaRn3', { skip: false }).catch(console.warn);
     await going;
@@ -225,14 +261,21 @@ export const RemnantsChapter = {
     await this.halClose(1.6, -1);
     await this.say('halRn3');
     await wait(1.4);
-    // she comes out
+    // she comes out, seen from the yard as she went in (the close on him was from inside the doorway, in her way out)
     laira.holder.visible = true;
-    const out = DOOR.clone().add(V(-0.5, 0, 0.9));
-    await this.rnWalk(laira, inside, out, 0.7);
+    director.cut(player.position.clone().add(V(-1.2, 1.55, 1.6)), DOOR.clone().add(V(0, 1.2, -1.2)), 44);
+    // (out into the yard, a couple of metres off him, and he turns to her: the close-ups go by their facing, and with him
+    // still facing the house his were inside it, the dome's wall or the door's post filling them)
+    const out = DOOR.clone().add(V(-1.3, 0, 2.1));
+    await this.rnWalk(laira, inside, through, 0.7);
+    await this.rnWalk(laira, through, front, 0.7);
+    player.turnTo(yawTo(player.position, out));
+    await this.rnWalk(laira, front, out, 0.7);
     laira.yaw = yawTo(out, player.position);
     laira.place(out, laira.yaw);
     laira.anim.lookAt(this.headOf(player.rig), 0.4);
     player.lookAt(() => laira.head(), 0.75);
+    player.place(player.position.clone(), yawTo(player.position, out));
     await this.qwClose(laira, 1.4, 1);
     await this.lairaSay(rn, 'lairaRn4');
     // the ring, reading the room
@@ -269,6 +312,8 @@ export const RemnantsChapter = {
       laira.yaw = yawTo(l0, l1);
       laira.holder.rotation.set(1.1 * Math.sin(k * Math.PI), laira.yaw, 0, 'YXZ');
     }, ease.linear).then(() => { laira.anim.play(still(POSES.hover, 0.6), 0.5); laira.holder.rotation.set(0, yawTo(laira.holder.position, AMON_WAITS), 0, 'YXZ'); laira.yaw = laira.holder.rotation.y; });
+    // (him turned the way she's gone: with his back to the big house the camera came up against its door's post and wall)
+    if (!player.flying) player.place(player.position.clone(), yawTo(player.position, ROCKS));
     this.giveControl('Go after Laira');
     this.powers.markerTarget = { pos: AMON_WAITS.clone(), label: 'Amon Sur' };
     await Promise.all([away, new Promise((resolve) => { const stop = onFrame(() => { if (player.position.distanceTo(V(ROCKS.x, player.position.y, ROCKS.z)) < 70) { stop(); resolve(); } }); })]);

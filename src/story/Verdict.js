@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { wait, waitFor, tween, ease, onFrame } from '../engine/Time.js';
 import { Physics } from '../engine/Physics.js';
 import { createRing, createLaira, createCorpsman } from '../characters/Characters.js';
-import { still, POSES } from '../characters/Poses.js';
+import { still, makePose, POSES } from '../characters/Poses.js';
 import { constructMesh } from '../powers/Constructs.js';
 import { Particles } from '../fx/Particles.js';
 import { glowTexture } from '../fx/Textures.js';
@@ -24,6 +24,19 @@ const ELDER_AT = V(HALL_PILLARS[3].x, HALL.y, HALL_PILLARS[3].z);
 const HAL_AT = V(HALL.x + 2.2, HALL.y, HALL.z + 6.2), LAIRA_AT = V(HALL.x - 0.2, HALL.y, HALL.z + 3.4);
 const RED = new THREE.Color(1.5, 0.08, 0.03);
 const _a = V(0, 0, 0), _h = V(0, 0, 0);
+// Laira's own: in the bubble, floating with her arms in at her sides and bent a little (`float`'s, held out from her,
+// read as a scan's A-pose); turned red, the Reds' hunch eased (with her head lifted out of `rageHover`'s, her throat
+// stretched long in the close on her face)
+const LAIRA_FLOAT = makePose({
+  sx: -0.05, cx: -0.1, nx: -0.04, kx: -0.12,
+  aL: [0.3, -0.92, 0.22], eL: 0.6, aR: [-0.28, -0.93, 0.2], eR: 0.5,
+  lLx: -0.12, kL: 0.35, lRx: 0.12, kR: 0.55, fL: 0.6, fR: 0.6,
+});
+const LAIRA_RAGE = makePose({
+  sx: 0.1, cx: 0.08, nx: -0.1, kx: -0.04,
+  aL: [0.34, -0.5, 0.8], eL: 1.05, wL: 0.45, aR: [-0.3, -0.56, 0.78], eR: 0.95, wR: 0.4,
+  lLx: -0.52, kL: 0.95, lRx: -0.3, kR: 1.1, lLz: 0.06, lRz: -0.06, fL: 0.45, fR: 0.5,
+});
 
 // Open space between Oa and Jayd: the galaxy's band (Space's backdrop, built on its own as scenes/Lane.js does), dust
 // streaming past for the speed, no ground.
@@ -137,7 +150,7 @@ export const VerdictChapter = {
     const drig = createLaira(ch.laira, { grey: 1 });
     const dl = this.companion(deep, drig, { spread: 0, adduct: 0.14, look: 0.8, stances: LAIRA_STANCES, groundStance: true, active: () => this.vdDeep });
     dl.mode = 'script';
-    dl.anim.play(still(POSES.float, 0.4), 0);
+    dl.anim.play(still(LAIRA_FLOAT, 0.4), 0);
     vd.dl = dl;
     const bubble = constructMesh(new THREE.SphereGeometry(1.4, 40, 24), { uPattern: 1, uScale: 0.25, outline: 0.016 });
     bubble.userData.set('uOpacity', 0.45);
@@ -326,7 +339,7 @@ export const VerdictChapter = {
     dl.holder.position.copy(B).add(V(0, dl.hips - 0.9, 0));
     dl.holder.rotation.set(0, Math.PI * 0.85, 0, 'YXZ');
     dl.yaw = Math.PI * 0.85;
-    dl.anim.play(still(POSES.float, 0.4), 0);
+    dl.anim.play(still(LAIRA_FLOAT, 0.4), 0);
     const tether = constructMesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), { uPattern: 0, outline: 0.006 });
     deep.scene.add(tether);
     const tie = onFrame(() => {
@@ -343,12 +356,13 @@ export const VerdictChapter = {
     await ui.fade(0, 1.6);
     await wait(0.8);
     await this.sayAs(hannu.rig, 'hannuVd1');
-    // her in it, close, from in front of her (the bubble's wall thinned while it's between: her face, not its cells)
+    // her in it, close, from in front of her, inside it with her (from outside, its cells ran across her face: the wall
+    // thinned too, for the edges)
     const front = (d, side, up = 0) => {
       const f = V(Math.sin(dl.yaw), 0, Math.cos(dl.yaw));
       return dl.head().clone().addScaledVector(f, d).add(V(f.z * side, up, -f.x * side));
     };
-    director.cut(front(2.3, 0.6, 0.12), dl.head().clone(), 30);
+    director.cut(front(1.0, 0.25, 0.1), dl.head().clone().add(V(0, 0.02, 0)), 44);
     bubble.userData.set('uOpacity', 0.14);
     await this.perform(dl.body, 'lairaVd3');
     await wait(0.8);
@@ -404,9 +418,11 @@ export const VerdictChapter = {
     glow.visible = false;
     // the red up her; her head back
     audio.growl(1.4, 1.5);
-    dl.anim.play(still(POSES.rageHover, 0.3), 0.6);
-    vd.redLight.position.copy(dl.head());
-    const turning = tween(2.6, (k) => { dl.rig.setRed(k); vd.redLight.intensity = 3 + 5 * k; vd.redLight.position.copy(dl.head()); });
+    dl.anim.play(still(LAIRA_RAGE, 0.3), 0.6);
+    // (its light in front of her and over her, not in her head: there it lit her chin, throat and shoulders from inside)
+    const over = () => vd.redLight.position.copy(dl.head()).add(V(Math.sin(dl.yaw) * 0.9, 0.9, Math.cos(dl.yaw) * 0.9));
+    over();
+    const turning = tween(2.6, (k) => { dl.rig.setRed(k); vd.redLight.intensity = 2 + 3 * k; over(); });
     director.cut(front(1.4, -0.4, -0.05), dl.head().clone(), 30);
     await this.say('rringVd2');
     await turning;
