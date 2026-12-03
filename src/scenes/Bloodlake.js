@@ -37,7 +37,11 @@ export const POSTS = Array.from({ length: 10 }, (_, i) => {
   const a = Math.PI * (0.32 + (i / 9) * 1.36); // (round the battery's south side, facing the lake)
   return V(BATTERY_AT.x + Math.cos(a) * 30, 0, BATTERY_AT.z + Math.sin(a) * 30);
 });
-export const HAL_POST = V(-14, 0, -46); // where he's hung, at the dais's edge before the battery
+// where he's hung, on the dais before the battery, facing the lake through the gap between two of the Reds' posts (where
+// it stood, one of theirs was 4 m before him, and along the ring from him their posts stood in every shot of him and of
+// Laira before him)
+const HAL_A = Math.PI * (0.32 + 1.5 * 1.36 / 9);
+export const HAL_POST = V(BATTERY_AT.x + Math.cos(HAL_A) * 27, 0, BATTERY_AT.z + Math.sin(HAL_A) * 27);
 
 // the canyon's middle line: winding east and west as it comes up from the south
 export function canyonX(z) { return 16 * Math.sin((z - CANYON.from) / 42) * smooth(CANYON.from, CANYON.from + 40, z); }
@@ -45,8 +49,9 @@ export const LANDING = V(canyonX(326), 0, 326);
 // how far into the lake (negative inside its shore, in metres, roughly)
 export function lakeDist(x, z) { const e = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz); return (e - 1) * Math.min(LAKE.rx, LAKE.rz); }
 // the spit out to Sinestro's post: distance from its line (shore to post)
+export const SPIT_ROOT = V(40, 0, -40); // (where the spit leaves the shore)
 function spitDist(x, z) {
-  const a = V(40, 0, -40), b = SINESTRO_POST, dx = b.x - a.x, dz = b.z - a.z;
+  const a = SPIT_ROOT, b = SINESTRO_POST, dx = b.x - a.x, dz = b.z - a.z;
   const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
   return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
 }
@@ -275,16 +280,18 @@ export class Bloodlake {
   buildPosts() {
     const mat = new THREE.MeshStandardMaterial({ color: 0x5a0605, roughness: 0.3, metalness: 0.3, emissive: 0x1a0101 });
     this.posts = [];
-    // (`arm`: the fork's arms' length: a prisoner's post is short, its fork at a hung man's wrists)
-    const make = (foot, yaw, h = 10, arm = 3.6) => {
+    // (`arm`: the fork's arms' length; `thin`: a prisoner's post, short and slim, its fork at a hung man's wrists, his back
+    // to its trunk and his legs hanging clear of it: at the Reds' posts' girth they hung inside it)
+    const make = (foot, yaw, h = 10, arm = 3.6, thin = false) => {
       const g = new THREE.Group();
       g.position.copy(foot).setY(bloodGround(foot.x, foot.z) - 0.2);
       g.rotation.y = yaw;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, h, 12).translate(0, h / 2, 0), mat);
+      const [rTop, rFoot, aTip, aRoot] = thin ? [0.17, 0.27, 0.1, 0.17] : [0.45, 0.75, 0.22, 0.4];
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rFoot, h, 12).translate(0, h / 2, 0), mat);
       g.add(trunk);
       const arms = [];
       for (const s of [-1, 1]) {
-        const a = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, arm, 10).translate(0, arm / 2, 0), mat);
+        const a = new THREE.Mesh(new THREE.CylinderGeometry(aTip, aRoot, arm, 10).translate(0, arm / 2, 0), mat);
         a.position.set(0, h - 0.2, 0);
         a.rotation.z = s * 0.62;
         g.add(a);
@@ -292,18 +299,20 @@ export class Bloodlake {
       }
       g.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
       this.scene.add(g);
-      this.physics.fixedBox(V(g.position.x, g.position.y + h / 2, g.position.z), V(0.6, h / 2, 0.6));
+      this.physics.fixedBox(V(g.position.x, g.position.y + h / 2, g.position.z), V(rFoot * 0.8, h / 2, rFoot * 0.8));
       g.updateMatrixWorld(true);
-      // the arms' ends, where a prisoner's wrists are bound, and the fork's top, where a Red crouches
-      const tip = (s) => g.localToWorld(V(-s * Math.sin(0.62) * (arm - 0.15), h - 0.2 + Math.cos(0.62) * (arm - 0.15), 0.32));
-      const post = { group: g, foot: g.position.clone(), yaw, h, top: g.localToWorld(V(0, h + 0.6, 0)), tipL: tip(-1), tipR: tip(1), front: V(Math.sin(yaw), 0, Math.cos(yaw)) };
+      // the arms' ends, where a prisoner's wrists are bound (on their fronts), and the fork's top, where a Red crouches;
+      // `out`, how far before the trunk a hung man's body is (his back to it)
+      const side = Math.sin(0.62) * (arm - 0.15), fwd = aTip + 0.06;
+      const tip = (s) => g.localToWorld(V(-s * side, h - 0.2 + Math.cos(0.62) * (arm - 0.15), fwd));
+      const post = { group: g, foot: g.position.clone(), yaw, h, top: g.localToWorld(V(0, h + 0.6, 0)), tipL: tip(-1), tipR: tip(1), front: V(Math.sin(yaw), 0, Math.cos(yaw)), side, fwd, out: rTop + 0.2 };
       this.posts.push(post);
       return post;
     };
     for (const p of POSTS) make(p, Math.atan2(p.x - BATTERY_AT.x, p.z - BATTERY_AT.z));
     // (the prisoners': short, a hung man's wrists at its arms' ends; facing out over the lake)
-    this.sinestroPost = make(SINESTRO_POST, Math.atan2(LAKE.x - SINESTRO_POST.x, LAKE.z + 20 - SINESTRO_POST.z), 2.6, 1.5);
-    this.halPost = make(HAL_POST, Math.atan2(LAKE.x - HAL_POST.x, LAKE.z + 10 - HAL_POST.z), 2.6, 1.5);
+    this.sinestroPost = make(SINESTRO_POST, Math.atan2(LAKE.x - SINESTRO_POST.x, LAKE.z + 20 - SINESTRO_POST.z), 2.1, 1.25, true);
+    this.halPost = make(HAL_POST, Math.PI / 2 - HAL_A, 2.1, 1.25, true); // (facing straight out from the battery)
   }
 
   // Dead trees over the crater's floor and up the canyon, blackened; fallen trunks and dry branches among them

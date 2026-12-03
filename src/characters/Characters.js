@@ -12,7 +12,7 @@ import { assetUrl } from '../engine/Assets.js';
 const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth' }; // (Part Nine's five, the user's: built and rigged, in their part's list as their chapters come)
 // A rebuilt scan's number, added to its address: the service worker (public/sw.js) hands out the copy it
 // holds for one more visit otherwise (her arms were re-rigged and the old model kept showing).
-const SCAN_VERSION = { sapphire: 3 };
+const SCAN_VERSION = { sapphire: 3, warth: 2 };
 export const PART_SCANS = {
   awakening: [], corps: ['kilowog'], coast: ['carol', 'hammond'], prisoner: ['carol', 'hammond', 'atrocitus', 'kilowog'],
   probation: ['carol', 'katma', 'korCrowd', 'kilowog'], exile: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus'],

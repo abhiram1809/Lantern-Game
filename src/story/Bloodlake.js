@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { wait, waitFor, tween, ease, onFrame, clamp } from '../engine/Time.js';
 import { createRing, createCharacter, createSinestro, yellowLantern, createRedLantern, createSinestroCorpsman, createLaira, JAW } from '../characters/Characters.js';
 import { still, POSES, flight, rageFlight } from '../characters/Poses.js';
@@ -9,6 +10,7 @@ import { FearCorps } from '../enemies/FearCorps.js';
 import { blueRing, redRing, fearRing } from './Exile.js';
 import { Hyperspace } from '../scenes/Hyperspace.js';
 import { Bloodlake, BLOOD_PROPS, LANDING, CANYON, LAKE, BATTERY_AT, SINESTRO_POST, HAL_POST, bloodGround, canyonX } from '../scenes/Bloodlake.js';
+import { LAIRA_STANCES } from './Remnants.js';
 
 // Part Nine's lake of blood (`bloodlake`), mixed into the part's story (story/Rage.js). The comics' (Green Lantern vol. 4
 // #36-37): Hal and the Blue Lanterns come to Ysmault to take Sinestro out of Atrocitus's hands; Hal goes on alone, finds
@@ -72,7 +74,8 @@ export const BloodlakeChapter = {
     const lrig = createLaira(ch.laira, { red: 1 });
     lrig.setRed?.(1);
     this.attachRing(redRing(createRing()), lrig);
-    const laira = this.companion(lake, lrig, { spread: 0.1, look: 0.85, active: () => this.blActive });
+    // (her own stances: Kilowog's hands on his hips held a slim figure's arms out from her sides)
+    const laira = this.companion(lake, lrig, { spread: 0, adduct: 0.14, look: 0.85, stances: LAIRA_STANCES, groundStance: true, active: () => this.blActive });
     laira.mode = 'script';
     laira.holder.visible = false;
     bl.laira = laira;
@@ -186,10 +189,31 @@ export const BloodlakeChapter = {
   // a companion's line (its body language, its mouth)
   blSay(c, key, extra) { return this.perform(c.body, key, [], extra); },
 
+  // The first of `tries` (camera places) that sees each of `at` (points) with nothing fixed between: the dais is ringed by
+  // the Reds' posts with dead trees among them, and a camera set by an offset alone stood behind a post or a trunk
+  blShot(tries, at) {
+    const w = this.bl.lake.physics.world, d = V(0, 0, 0), rot = { x: 0, y: 0, z: 0, w: 1 };
+    const solid = (c) => c.parent()?.isFixed?.() && !c.isSensor() && c.shapeType() !== RAPIER.ShapeType.HeightField;
+    // (a fat line, a ball 0.3 m round, to each point, short of it: what it stands on or hangs from isn't in the way; and
+    // nothing within a metre of the camera, where a post filled half the frame though none was between)
+    const line = new RAPIER.Ball(0.3), room = new RAPIER.Ball(1.0);
+    const clear = (p) => !w.intersectionWithShape(p, rot, room, undefined, undefined, undefined, undefined, solid) && at.every((q) => {
+      d.subVectors(q, p);
+      const len = d.length();
+      if (len < 1.2) return true;
+      d.divideScalar(len);
+      return !w.castShape(p, rot, d, line, 0, len - 0.9, true, undefined, undefined, undefined, undefined, solid);
+    });
+    return tries.find(clear) ?? tries[0];
+  },
+
   // Atrocitus from in front of him (`side` +1 his left, -1 his right), `dist` out, his head a little high in the frame
+  // (the other side, or nearer, if a post or a tree is in the way)
   blAtroShot(dist = 2.6, side = 1, fov = 36) {
     const atro = this.bl.atro, h = atro.rig.bonePosition('head', V(0, 0, 0)), f = V(Math.sin(atro.yaw), 0, Math.cos(atro.yaw)), r = V(f.z, 0, -f.x);
-    this.director.cut(h.clone().addScaledVector(f, dist).addScaledVector(r, side * dist * 0.55).add(V(0, -0.35, 0)), h.clone().add(V(0, -0.15, 0)), fov);
+    const at = (d, s) => h.clone().addScaledVector(f, d).addScaledVector(r, s * d * 0.55).add(V(0, -0.35, 0));
+    const body = atro.rig.bonePosition('chest', V(0, 0, 0)), hips = atro.rig.bonePosition('hips', V(0, 0, 0));
+    this.director.cut(this.blShot([at(dist, side), at(dist, -side), at(dist * 0.75, side), at(dist * 0.75, -side), at(dist * 1.3, side), at(dist * 1.3, -side)], [h, body, hips]), h.clone().add(V(0, -0.15, 0)), fov);
   },
   // (his light once he's down: a glow round him, not a sun over the frame)
   blAtroDown() { const a = this.bl.atro; a.glow.material.opacity = 0.35; a.glow.scale.setScalar(3.4); a.light.intensity = 10; },
@@ -418,13 +442,18 @@ export const BloodlakeChapter = {
     player.animator.reach('R', null);
   },
 
-  // Someone hung on a post: up its front, the wrists at the fork's arms, the legs hanging; the bands on (`c` a companion,
-  // or the player when `c` is null)
+  // Someone hung on a post: his back to its trunk, the wrists at the fork's arms' ends, the arms all but straight (his
+  // weight on them), the legs hanging; the bands on (`c` a companion, or the player when `c` is null). The height is
+  // worked out from his own arms: hung too high his elbows bent out to the tips; too low, against a fat trunk, his legs
+  // were inside it.
   blHang(c, post, bands) {
-    const rig = c ? c.rig : this.player.rig, anim = c ? c.anim : this.player.animator;
-    // (the feet where the wrists, raised, reach the arms' ends: about the arm's length plus the shoulders' height under them)
-    const tipY = (post.tipL.y + post.tipR.y) / 2, reachUp = rig.restPos.upperArm_L.y * rig.root.scale.y + 0.55;
-    const foot = post.foot.clone().addScaledVector(post.front, 0.42).setY(tipY - reachUp);
+    const rig = c ? c.rig : this.player.rig, anim = c ? c.anim : this.player.animator, s = rig.root.scale.y, R = rig.restPos;
+    const arm = (R.upperArm_L.distanceTo(R.foreArm_L) + R.foreArm_L.distanceTo(R.hand_L)) * s;
+    const sh = R.upperArm_L.clone().multiplyScalar(s);
+    const tipY = (post.tipL.y + post.tipR.y) / 2, out = post.out + Math.max(0, -sh.z);
+    const across = post.side - Math.abs(sh.x), back = out + sh.z - post.fwd;
+    const up = Math.sqrt(Math.max(0.01, (arm * 0.96) ** 2 - across * across - back * back));
+    const foot = post.foot.clone().addScaledVector(post.front, out).setY(tipY - up - sh.y);
     if (c) {
       c.mode = 'script';
       c.holder.visible = true;
@@ -435,15 +464,28 @@ export const BloodlakeChapter = {
       this.player.autoAnim = false;
       this.player.object.position.copy(foot);
       this.player.object.rotation.set(0, post.yaw, 0);
+      this.player.yaw = post.yaw; // (his facing too: the close-ups go by it, and with the old one they were behind the post)
+      this.player.yawTarget = undefined;
       this.player.pivot?.quaternion.identity();
+      // (nothing else runs his animator while the story holds him: the IK onto the fork with it)
+      this.bl.hangAnim?.();
+      this.bl.hangAnim = onFrame((dt) => this.player.animator.update(dt));
     }
-    anim.play(still(POSES.hover, 0.4), 0.3);
-    anim.reach('L', () => post.tipL, { rate: 5, pole: V(0, -1, -0.4) });
-    anim.reach('R', () => post.tipR, { rate: 5, pole: V(0, -1, -0.4) });
+    anim.play(still(POSES.hang, 0.4), 0.3);
+    // (the elbows a little down and back: arms that hang from the wrists)
+    anim.reach('L', () => post.tipL, { rate: 5, pole: V(0, -1, -0.6) });
+    anim.reach('R', () => post.tipR, { rate: 5, pole: V(0, -1, -0.6) });
     if (c) { c.body.hold?.('L', true); c.body.hold?.('R', true); }
     for (const b of bands) { b.visible = true; b.userData.set?.('uForm', 1); }
-    void rig;
   },
+  // Hal hung on his post, close: from a little below his face, up past it at the sky (level, the Reds' posts round the
+  // battery stood behind his head)
+  blHungClose(duration = 1.0, side = 1) {
+    const h = this.player.rig.bonePosition('head', V(0, 0, 0)), yaw = this.player.yaw, f = V(Math.sin(yaw), 0, Math.cos(yaw)), r = V(f.z, 0, -f.x);
+    return this.director.move(h.clone().addScaledVector(f, 1.9).addScaledVector(r, -0.5 * side).add(V(0, -0.75, 0)), h.clone().add(V(0, -0.05, 0)), duration, ease.inOut, 36);
+  },
+  // (down off the post: his animator his own again)
+  blUnhang() { this.bl.hangAnim?.(); this.bl.hangAnim = null; },
 
   // ---- 5. Out of the blood: the Reds round him; he can't win this
   async blAmbush(bl) {
@@ -491,30 +533,55 @@ export const BloodlakeChapter = {
   async blTaken(bl) {
     const { director, player, powers, audio, engine, ui } = this, g = engine.gradeUniforms, atro = bl.atro, fc = bl.fc;
     // the Reds held off him, round him
-    for (const m of fc.members) if (m.alive && m.side === 'rage') { m.mode = 'hold'; m.action = null; }
-    const hold = this.sgHold(POSES.hover, 0.3);
-    const hp = player.object.position.clone();
-    hp.y = Math.max(hp.y, bloodGround(hp.x, hp.z));
-    player.object.position.copy(hp);
+    for (const m of fc.members) if (m.alive && m.side === 'rage') { m.endAction(); m.mode = 'hold'; } // (its attack ended: a spew's stream was left on in the air)
+    // Hal down out of the fight onto his feet on the dais, between his post (where he'll be hung) and the battery, to one
+    // side, facing it: the ring brings him there from wherever the fight left him (he hung in the air in one pose through
+    // the whole talk before; set down where he was, the spit's post and Sinestro stood in the shots, or the blood)
+    powers.holster();
+    const lens = bl.lake.lensAt, hpost = bl.lake.halPost, aside = V(hpost.front.z, 0, -hpost.front.x);
+    const land = this.blDry(hpost.foot.clone().addScaledVector(hpost.front, -5).addScaledVector(aside, 3.5));
+    if (player.flying || !player.grounded || player.position.distanceTo(land) > 3) {
+      // (from beside his way down, three fifths along it: the glide turns the camera after him)
+      const way = _b.subVectors(land, player.position).setY(0), mid = player.position.clone().lerp(land, 0.6);
+      if (way.lengthSq() < 1) way.copy(hpost.front);
+      way.normalize();
+      const n = V(way.z, 0, -way.x), beside = (sd, r) => mid.clone().addScaledVector(n, sd * r).setY(Math.max(land.y, bloodGround(mid.x, mid.z)) + 1.8);
+      const cam = this.blShot([beside(1, 11), beside(-1, 11), beside(1, 7), beside(-1, 7)], [land.clone().add(V(0, 1.2, 0)), mid.clone()]);
+      await this.glideTo(land, yawTo(land, lens), [cam, mid.clone(), 50]);
+    } else {
+      this.playerActive = true;
+      player.autoAnim = true;
+      player.animator.play(player.loco, 0.4);
+    }
+    const hp = player.position.clone();
     // down off the battery's crown at him
-    const from = bl.lake.lensAt.clone().add(V(0, 22, 0)), stopAt = hp.clone().addScaledVector(_a.subVectors(bl.lake.lensAt, hp).setY(0).normalize(), 4.2);
-    stopAt.y = Math.max(bloodGround(stopAt.x, stopAt.z), hp.y);
+    const from = lens.clone().add(V(0, 22, 0)), stopAt = hp.clone().addScaledVector(_a.subVectors(lens, hp).setY(0).normalize(), 4.2);
+    stopAt.y = bloodGround(stopAt.x, stopAt.z);
     atro.holder.visible = true;
     atro.place(from, yawTo(from, hp));
     atro.state.k = 1;
     atro.glow.material.opacity = 1;
     atro.light.intensity = 40;
     atro.anim.lookAt(() => player.rig.bonePosition('head', _h), 0.7);
-    player.object.rotation.set(0, yawTo(hp, stopAt), 0);
+    player.turnTo(yawTo(hp, stopAt), 4);
     player.lookAt(() => atro.rig.bonePosition('head', _h), 0.6);
-    director.cut(hp.clone().add(V(-3, 1.6, 3)), from.clone(), 44);
+    // (from behind Hal's shoulder, up at him coming down off the battery)
+    const back = _b.subVectors(hp, stopAt).setY(0).normalize().clone(), halHead = () => player.rig.bonePosition('head', _h);
+    // (over his shoulder, up at him on the battery's crown; then the two of them side on as he comes down before Hal)
+    const over = (sd) => hp.clone().addScaledVector(back, 1.5).add(V(-back.z * 0.7 * sd, 1.8, back.x * 0.7 * sd));
+    director.cut(this.blShot([over(1), over(-1)], [from.clone()]), from.clone(), 50);
+    const meet = stopAt.clone().lerp(hp, 0.5), across0 = V(-back.z, 0, back.x);
+    const twoOn = (sd, d) => meet.clone().addScaledVector(across0, sd * d).add(V(0, 1.7, 0));
+    const twoAt = this.blShot([twoOn(1, 7.5), twoOn(-1, 7.5), twoOn(1, 5.5), twoOn(-1, 5.5)], [hp.clone().add(V(0, 1.4, 0)), stopAt.clone().add(V(0, 1.8, 0))]);
+    let cut = false;
     audio.riser?.(2.4, 0.3);
     await tween(2.4, (k) => {
       const e = ease.out(k);
       atro.holder.position.lerpVectors(from, stopAt, e);
       atro.state.k = 1 - e * 0.85;
       atro.pivot.rotation.x = 1.1 * (1 - e);
-      director.look.lerp(_a.copy(atro.holder.position).add(V(0, 2, 0)), 0.2);
+      if (!cut) director.look.lerp(_a.copy(atro.holder.position).add(V(0, 1.5, 0)), 0.25);
+      if (k > 0.5 && !cut) { cut = true; director.cut(twoAt, meet.clone().add(V(0, 1.6, 0)), 46); }
     }, ease.linear);
     atro.place(stopAt, yawTo(stopAt, hp));
     atro.pivot.rotation.x = 0;
@@ -525,7 +592,13 @@ export const BloodlakeChapter = {
     await this.say('halBl12');
     this.blAtroShot(2.4, -1, 34);
     await this.sayAs(atro.rig, 'atroBl2');
-    // his blood in Hal's face: the light drowned
+    // his blood in Hal's face: the light drowned (the two of them side on, wide enough for where it throws him)
+    let throwBy = 4.5;
+    for (const q = V(0, 0, 0); throwBy > 1.5; throwBy -= 0.5) { q.copy(hp).addScaledVector(back, throwBy); if (bloodGround(q.x, q.z) > LAKE.y + 0.2) break; }
+    const thrown = hp.clone().addScaledVector(back, throwBy), mid = stopAt.clone().lerp(thrown, 0.5), across = V(-back.z, 0, back.x);
+    const sideOn = (s, d) => mid.clone().addScaledVector(across, s * d).add(V(0, 1.9, 0));
+    const seen = [stopAt.clone().add(V(0, 1.8, 0)), hp.clone().add(V(0, 1.3, 0)), thrown.clone().add(V(0, 0.8, 0))];
+    director.cut(this.blShot([sideOn(1, 9), sideOn(-1, 9), sideOn(1, 7), sideOn(-1, 7), sideOn(1, 5.5), sideOn(-1, 5.5)], seen), mid.clone().add(V(0, 1.1, 0)), 50);
     const sp = this.blAtroSpew(bl, () => player.rig.bonePosition('chest', _h), 1.1);
     g.uFlashColor.value.setRGB(1.6, 0.12, 0.05);
     await tween(0.5, (k) => (g.uFlash.value = k * 0.7), ease.in);
@@ -535,9 +608,12 @@ export const BloodlakeChapter = {
     audio.hurt?.();
     director.shake?.(0.5, 0.8);
     player.lookAt(null);
-    player.animator.play(still(POSES.flail, 0.4), 0.2);
-    const back = hp.clone().sub(stopAt).setY(0).normalize(), p0 = player.object.position.clone();
-    tween(1.0, (k) => { player.object.position.copy(p0).addScaledVector(back, 5 * ease.out(k)); player.object.position.y = p0.y + Math.sin(k * Math.PI) * 1.2; }, ease.linear);
+    // thrown back by it, down onto one knee (the story holds his body for the blow)
+    const hold = this.sgHold(POSES.flail, 0.2);
+    const p0 = player.object.position.clone(), p1 = thrown.clone();
+    p1.y = Math.max(bloodGround(p1.x, p1.z), LAKE.y - 0.3);
+    tween(1.0, (k) => { player.object.position.lerpVectors(p0, p1, ease.out(k)); player.object.position.y = p0.y + (p1.y - p0.y) * k + Math.sin(k * Math.PI) * 1.2; }, ease.linear)
+      .then(() => player.animator.play(still(POSES.kneel, 0.6), 0.25));
     await tween(0.9, (k) => (g.uFlash.value = 0.7 * (1 - k)), ease.out);
     await sp;
     this.ringSay('ringBl3');
@@ -546,6 +622,21 @@ export const BloodlakeChapter = {
     // (the Reds back to their posts and out of the way)
     for (const m of fc.members) if (m.side === 'rage' && !bl.perched.includes(m) && !bl.watchers?.includes(m)) { m.alive = false; if (m.tg) { m.tg.alive = false; this.powers.removeTarget(m.tg); } m.gone = true; }
     for (const m of bl.perched) if (m.alive) { const p = bl.lake.posts[bl.perched.indexOf(m)]; m.mode = 'hold'; m.place(p.top.clone().add(V(0, -m.hips * 0.4, 0)), yawTo(p.top, V(LAKE.x, 0, LAKE.z))); m.anim.play(still(POSES.rageHover, 0.4), 0); }
+  },
+
+  // Dry ground under or near a point: where it is if that's out of the blood, else out from the lake's middle toward the
+  // shore, clear of the posts and the battery
+  blDry(p) {
+    const at = V(p.x, 0, p.z), dir = V(p.x - LAKE.x, 0, p.z - LAKE.z);
+    if (dir.lengthSq() < 1) dir.set(0, 0, 1);
+    dir.normalize();
+    for (let i = 0; i < 90; i++, at.addScaledVector(dir, 1)) {
+      const y = bloodGround(at.x, at.z);
+      if (y < LAKE.y + 0.3 || Math.hypot(at.x - BATTERY_AT.x, at.z - BATTERY_AT.z) < 16) continue;
+      if (this.bl.lake.posts.some((q) => Math.hypot(q.foot.x - at.x, q.foot.z - at.z) < 2.5)) continue;
+      return at.setY(y);
+    }
+    return V(p.x, bloodGround(p.x, p.z), p.z);
   },
 
   // Atrocitus's blood at a point, out of his mouth (the convoy's, in this battle)
@@ -576,7 +667,7 @@ export const BloodlakeChapter = {
     sin.anim.lookAt(halHead, 0.5);
     // Atrocitus before the two posts, the battery behind him
     const mid = hp.foot.clone().lerp(bl.lake.sinestroPost.foot, 0.5);
-    const aAt = (bl.aAt = hp.foot.clone().addScaledVector(hp.front, 6).add(V(3, 0, 0)));
+    const aAt = (bl.aAt = hp.foot.clone().addScaledVector(hp.front, 5.4).add(V(hp.front.z * 3, 0, -hp.front.x * 3)));
     aAt.y = bloodGround(aAt.x, aAt.z);
     atro.holder.visible = true;
     atro.place(aAt, yawTo(aAt, hp.foot));
@@ -593,32 +684,53 @@ export const BloodlakeChapter = {
     // Sinestro, from his post
     director.cut(sin.head().clone().addScaledVector(bl.lake.sinestroPost.front, 2.4).add(V(0, -0.2, 0)), sin.head().clone(), 34);
     await this.blSay(sin, 'sinBl5');
-    // Laira down out of the red sky to him
-    const lFrom = aAt.clone().add(V(-20, 30, 12)), lTo = hp.foot.clone().addScaledVector(hp.front, 2.4).add(V(0, 0, 0));
-    lTo.y = bloodGround(lTo.x, lTo.z) + 0.6;
+    // Laira, called down out of the red sky as he says it: him up at her; then her, down onto the shore before Hal's post,
+    // on her feet (she hung over it hunched in a Red's flight before, her arms out like claws)
+    // (3.4 m out before him: nearer, the close-ups on her had his post filling half the frame)
+    const lTo = hp.foot.clone().addScaledVector(hp.front, 3.4), lFrom = lTo.clone().addScaledVector(hp.front, 22).add(V(-hp.front.z * 8, 28, hp.front.x * 8));
+    lTo.y = bloodGround(lTo.x, lTo.z);
     laira.holder.visible = true;
+    laira.mode = 'script';
+    laira.flying = true;
     laira.anim.play(still(POSES.rageHover, 0.4), 0);
     laira.place(lFrom, yawTo(lFrom, lTo));
-    director.cut(aAt.clone().add(V(4, 2, 6)), lFrom.clone(), 44);
-    await this.sayAs(atro.rig, 'atroBl4');
-    const lf = onFrame(() => director.look.lerp(_a.copy(laira.holder.position), 0.15));
+    atro.anim.lookAt(() => laira.head(), 0.6);
+    this.blAtroShot(2.8, -1, 38);
+    const call = this.sayAs(atro.rig, 'atroBl4');
     audio.whoosh?.(1.0, 0.6);
-    await tween(2.2, (k) => { const e = ease.out(k); laira.holder.position.lerpVectors(lFrom, lTo, e).y += laira.hips; laira.holder.rotation.set(0.9 * (1 - e), yawTo(lFrom, lTo), 0, 'YXZ'); }, ease.linear);
-    lf();
+    let upright = false;
+    const dive = tween(3.2, (k) => {
+      laira.holder.position.lerpVectors(lFrom, lTo, ease.inOut(k)).y += laira.hips;
+      laira.holder.rotation.set(0.9 * (1 - smoothK(Math.min(1, Math.max(0, (k - 0.5) / 0.35)))), yawTo(lFrom, lTo), 0, 'YXZ');
+      if (k > 0.55 && !upright) { upright = true; laira.anim.play(still(POSES.descend, 0.5), 0.45); }
+    }, ease.linear);
+    await wait(1.6);
+    // (low on the lake's side of her, on the side away from Atrocitus: her coming down before Hal hung on his)
+    const across = V(hp.front.z, 0, -hp.front.x);
+    if (across.dot(_b.subVectors(aAt, lTo)) > 0) across.negate();
+    // (still, low on the lake's side of where she comes down, Hal hung beyond it: she drops into the frame)
+    const below = (f, s) => lTo.clone().addScaledVector(hp.front, f).addScaledVector(across, s).add(V(0, 1.1, 0));
+    director.cut(this.blShot([below(5.2, 2.6), below(6.5, 1.2), below(4.4, 3.4), below(5.2, -2.6)], [lTo.clone().add(V(0, 1.2, 0)), hp.foot.clone().add(V(0, 2.4, 0))]), lTo.clone().lerp(hp.foot, 0.3).add(V(0, 1.9, 0)), 50);
+    await dive;
+    laira.place(lTo, yawTo(lTo, hp.foot));
+    laira.flying = false;
+    laira.mode = 'stand';
+    laira.anim.play(still(POSES.land, 0.5), 0.12);
+    wait(0.6).then(() => laira.anim.play(laira.loco, 0.5));
+    this.audio.land?.(0.5);
+    await call;
     laira.yaw = yawTo(lTo, hp.foot);
-    laira.holder.rotation.set(0, laira.yaw, 0, 'YXZ');
     laira.anim.lookAt(halHead, 0.7);
     player.lookAt(() => laira.head(), 0.7);
-    atro.anim.lookAt(() => laira.head(), 0.6);
     this.blAtroShot(2.6, -1, 34);
     await this.sayAs(atro.rig, 'atroBl5');
     // her before him: he says her name
     await this.qwClose(laira, 1.2, 1);
-    await this.halClose(1.0, 1);
+    await this.blHungClose(1.0, 1);
     await this.say('halBl13');
     await this.qwClose(laira, 1.0, -1);
     await this.blSay(laira, 'lairaBl1');
-    await this.halClose(1.0, -1);
+    await this.blHungClose(1.0, -1);
     await this.say('halBl14');
     // the blood gathering in her mouth
     await this.qwClose(laira, 0.9, 1);

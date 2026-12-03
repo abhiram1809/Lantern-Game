@@ -4,8 +4,9 @@ import { createRing } from '../characters/Characters.js';
 import { still, POSES, flight, rageFlight } from '../characters/Poses.js';
 import { constructMesh, fearLight, CONSTRUCTS } from '../powers/Constructs.js';
 import { Particles } from '../fx/Particles.js';
+import { createShaft } from '../fx/GreenLight.js';
 import { blueRing, redRing, fearRing } from './Exile.js';
-import { LAKE, bloodGround } from '../scenes/Bloodlake.js';
+import { LAKE, SPIT_ROOT, bloodGround } from '../scenes/Bloodlake.js';
 
 // Part Nine's red ring (`redring`), mixed into the part's story (story/Rage.js), on the lake of blood's set (story/
 // Bloodlake.js). The comics' (Green Lantern vol. 4 #37-38): the Sinestro Corps on Ysmault; chaos; the Blue Lanterns come
@@ -71,6 +72,22 @@ export const RedringChapter = {
     this.director.cut(mid.clone().addScaledVector(n, dist).add(V(0, up + 0.2, 0)), mid.clone().add(V(0, up, 0)), fov);
   },
 
+  // a thin beam of blue light between two points (`span(a, b)` puts it there; `opacity(k)`), made the first time it's wanted
+  rrBeam(bl, i) {
+    bl.beams ??= [];
+    if (bl.beams[i]) return bl.beams[i];
+    const m = createShaft({ from: V(0, 0, 0), to: V(0, -1, 0), radiusFrom: 0.03, radiusTo: 0.08, color: new THREE.Color(0.45, 0.95, 2.2) });
+    m.frustumCulled = false;
+    m.visible = false;
+    bl.lake.scene.add(m);
+    const d = V(0, 0, 0), down = V(0, -1, 0);
+    return (bl.beams[i] = {
+      m,
+      span(a, b) { d.subVectors(b, a); const len = Math.max(0.01, d.length()); m.position.copy(a); m.quaternion.setFromUnitVectors(down, d.divideScalar(len)); m.scale.set(1, len, 1); },
+      opacity(k) { m.material.uniforms.uOpacity.value = k; m.visible = k > 0.005; },
+    });
+  },
+
   // a ring onto the other hand (the left), as attachRing puts one on the right
   rrRingLeft(ring, rig) {
     const hand = rig.bones.hand_L, fore = rig.arm.L.fore, s = 1 / rig.root.scale.x;
@@ -97,7 +114,7 @@ export const RedringChapter = {
     this.blHang(null, hp, bl.bands.hal);
     this.rmDim?.(this.suit, 0.15);
     this.powers.setCharge(2);
-    bl.aAt = hp.foot.clone().addScaledVector(hp.front, 6).add(V(3, 0, 0));
+    bl.aAt = hp.foot.clone().addScaledVector(hp.front, 5.4).add(V(hp.front.z * 3, 0, -hp.front.x * 3)); // (as the lake of blood leaves him)
     bl.aAt.y = bloodGround(bl.aAt.x, bl.aAt.z);
     const atro = bl.atro;
     atro.holder.visible = true;
@@ -105,10 +122,11 @@ export const RedringChapter = {
     atro.state.k = 0.1;
     atro.anim.play(still(POSES.stand, 0.4), 0);
     this.blAtroDown();
-    const lTo = hp.foot.clone().addScaledVector(hp.front, 2.4);
-    lTo.y = bloodGround(lTo.x, lTo.z) + 0.6;
+    const lTo = hp.foot.clone().addScaledVector(hp.front, 3.4); // (where the lake of blood left her)
+    lTo.y = bloodGround(lTo.x, lTo.z);
     bl.laira.holder.visible = true;
-    bl.laira.anim.play(still(POSES.rageHover, 0.4), 0);
+    bl.laira.flying = false;
+    bl.laira.anim.play(bl.laira.loco, 0);
     bl.laira.place(lTo, yawTo(lTo, hp.foot));
     bl.laira.yaw = yawTo(lTo, hp.foot);
     bl.rifts = [V(-12, 34, -10), V(18, 40, -2), V(4, 46, -26)].map((r) => { const rift = this.openRift(lake, V(LAKE.x, 0, LAKE.z).add(r), 10, 1.5, { palette: 'antimatter' }); rift.open = 1; return rift; });
@@ -172,23 +190,53 @@ export const RedringChapter = {
     audio.ringChime?.();
     director.cut(hp.foot.clone().addScaledVector(hp.front, 6).add(V(0, 2, 0)), from.clone(), 50);
     const look = onFrame(() => director.look.lerp(_a.copy(w.holder.position), 0.12));
+    // (then from the side of where they come down, before Hal on his post: they land in it, not behind the camera)
+    const side = V(hp.front.z, 0, -hp.front.x), landing = wAt.clone().lerp(hp.foot, 0.3);
+    const beside = (sd, d) => landing.clone().addScaledVector(side, sd * d).addScaledVector(hp.front, 2).add(V(0, 1.4, 0));
+    const landShot = this.blShot([beside(1, 7), beside(-1, 7), beside(1, 5), beside(-1, 5)], [wAt.clone().add(V(0, 1.2, 0)), hp.foot.clone().add(V(0, 2.2, 0))]);
+    wait(1.6).then(() => { look(); director.cut(landShot, landing.clone().add(V(0, 1.6, 0)), 48); });
     await Promise.all([w, wa].filter(Boolean).map((c) => {
       const p0 = c.holder.position.clone(), to = c === w ? wAt : waAt, p1 = to.clone().add(V(0, c.hips, 0));
-      return tween(2.6, (k) => { const e = ease.inOut(k); c.holder.position.lerpVectors(p0, p1, e); c.holder.rotation.set(1.1 * (1 - e), yawTo(p0, p1), 0, 'YXZ'); }, ease.linear)
+      // (upright for the last of the way down: the flight's pose, his ring arm overhead, came down to the ground with him)
+      let upright = false;
+      return tween(2.6, (k) => {
+        const e = ease.inOut(k);
+        c.holder.position.lerpVectors(p0, p1, e);
+        c.holder.rotation.set(1.1 * (1 - e), yawTo(p0, p1), 0, 'YXZ');
+        if (k > 0.5 && !upright) { upright = true; c.anim.play(still(POSES.descend, 0.5), 0.5); }
+      }, ease.linear)
         .then(() => { c.place(to, yawTo(to, c === w ? hp.foot : V(LAKE.x, 0, LAKE.z))); c.flying = true; c.fly(false); c.anim.play(still(POSES.land, 0.5), 0.1); wait(0.7).then(() => c.anim.play(c.loco, 0.5)); });
     }));
     look();
-    // Walker's light on the bands: they burn away
+    // Walker to him on his post: his word first, then his ring hand up and its light on the bands; they burn away
     w.yaw = yawTo(wAt, hp.foot);
     w.holder.rotation.set(0, w.yaw, 0, 'YXZ');
-    w.anim.reach('R', () => { const sh = w.rig.bonePosition('upperArm_R', V(0, 0, 0)); return sh.addScaledVector(_b.subVectors(player.rig.bonePosition('chest', _h), sh).normalize(), 0.55); }, { rate: 5 });
-    w.body.hold?.('R', true);
+    w.anim.lookAt(() => player.rig.bonePosition('head', _h), 0.6);
     player.lookAt(() => w.head(), 0.6);
+    await wait(0.5);
     await this.qwClose(w, 1.2, 1);
     await this.blSay(w, 'walkerRr1');
+    w.anim.reach('R', () => { const sh = w.rig.bonePosition('upperArm_R', V(0, 0, 0)); return sh.addScaledVector(_b.subVectors(player.rig.bonePosition('chest', _h), sh).normalize(), 0.55); }, { rate: 4 });
+    w.body.hold?.('R', true);
+    // (the two of them side on, Hal hung over him: from whichever side sees both past the post)
+    const chest = player.rig.bonePosition('chest', V(0, 0, 0)), wHand = w.rig.bonePosition('hand_R', V(0, 0, 0));
+    const pair = wAt.clone().lerp(hp.foot, 0.5), toPost = _b.subVectors(hp.foot, wAt).setY(0).normalize().clone(), nrm = V(toPost.z, 0, -toPost.x);
+    const sideOn = (sd, d) => pair.clone().addScaledVector(nrm, sd * d).addScaledVector(hp.front, 1.2).add(V(0, 1.8, 0));
+    this.director.cut(this.blShot([sideOn(1, 5.5), sideOn(-1, 5.5), sideOn(1, 4.2), sideOn(-1, 4.2)], [chest, wHand, w.head()]), pair.clone().add(V(0, 1.8, 0)), 46);
+    await wait(0.7);
+    const beams = [0, 1].map((i) => this.rrBeam(bl, i)), ringAt = V(0, 0, 0);
+    const aim = onFrame(() => { w.rig.bonePosition('hand_R', ringAt); bl.bands.hal.forEach((b, i) => beams[i].span(ringAt, b.position)); });
     audio.constructForm?.(0.9);
     g.uFlashColor?.value.setRGB(0.4, 0.75, 1.6);
-    await tween(1.2, (k) => { g.uFlash.value = 0.25 * Math.sin(k * Math.PI); this.rmDim?.(this.suit, 0.15 + 0.9 * k); powers.setCharge(2 + 98 * k); for (const b of bl.bands.hal) b.userData.set?.('uForm', 1 - k); }, ease.inOut);
+    await tween(1.6, (k) => {
+      for (const b of beams) b.opacity(Math.min(1, k * 5) * (1 - Math.max(0, (k - 0.8) / 0.2)) * 0.9);
+      g.uFlash.value = 0.1 * Math.sin(k * Math.PI); // (at a quarter it washed the frame lavender)
+      this.rmDim?.(this.suit, 0.15 + 0.9 * k);
+      powers.setCharge(2 + 98 * k);
+      for (const b of bl.bands.hal) b.userData.set?.('uForm', 1 - Math.max(0, (k - 0.25) / 0.75));
+    }, ease.inOut);
+    aim();
+    for (const b of beams) b.opacity(0);
     for (const b of bl.bands.hal) b.visible = false;
     w.body.hold?.('R', false);
     w.anim.reach('R', null);
@@ -197,6 +245,7 @@ export const RedringChapter = {
     player.animator.reach('R', null);
     const down = hp.foot.clone().addScaledVector(hp.front, 1.3);
     down.y = bloodGround(down.x, down.z);
+    this.blUnhang();
     player.place(down, yawTo(down, wAt));
     this.playerActive = true; // (hung, the story held his body: his own again)
     player.autoAnim = true;
@@ -265,7 +314,7 @@ export const RedringChapter = {
     hud.tutorial(null);
     ui.objective(null);
     // everyone's hands off him a moment: the fight held
-    for (const m of fc.members) if (m.alive) { m.mode = 'hold'; m.action = null; }
+    for (const m of fc.members) if (m.alive) { m.endAction(); m.mode = 'hold'; } // (its attack ended: a spew's stream was left on in the air)
     // the bands
     const at = sp.foot.clone().addScaledVector(sp.front, 1.3);
     at.y = bloodGround(at.x, at.z);
@@ -539,6 +588,7 @@ export const RedringChapter = {
     atro.holder.visible = false;
     bl.skyFight?.();
     bl.wall.visible = false;
+    if (bl.warth) { bl.warth.body.hold?.('R', false); bl.warth.anim.reach('R', null); } // (his arm held up his wall till now)
     hold.release(V(0, 0, 0));
     this.touchDown?.();
   },
@@ -548,14 +598,31 @@ export const RedringChapter = {
     const { ui, director, player, engine } = this, w = bl.walker, wa = bl.warth, g = engine.gradeUniforms;
     g.uFlash.value = 0;
     await ui.fade(1, 0.6);
-    const at = bl.lairaAt.clone().add(V(-3, 0, 3));
-    at.y = bloodGround(at.x, at.z);
+    // (back along the spit from where she fell, toward the shore: by her, off its end, the three of them stood knee deep
+    // in the blood, or round Sinestro's empty post)
+    const sp = bl.lake.sinestroPost, toShore = V(SPIT_ROOT.x - sp.foot.x, 0, SPIT_ROOT.z - sp.foot.z).normalize();
+    const at = this.blDry(sp.foot.clone().addScaledVector(toShore, 6));
     player.place(at, yawTo(at, bl.lairaAt));
     player.autoAnim = true;
     player.animator.play(player.loco, 0);
-    const wAt = at.clone().add(V(2.2, 0, 1.4)), waAt = at.clone().add(V(-2.6, 0, 1.8));
-    for (const [c, p] of [[w, wAt], [wa, waAt]]) { if (!c) continue; p.y = bloodGround(p.x, p.z); c.flying = true; c.fly(false); c.mode = 'stand'; c.place(p, yawTo(p, at)); c.yaw = yawTo(p, at); c.anim.lookAt(() => player.rig.bonePosition('head', _a), 0.5); c.glow = 0; }
-    director.cut(at.clone().add(V(-4, 2.2, 5)), at.clone().lerp(bl.lairaAt, 0.5).add(V(0, 0.8, 0)), 42);
+    // (Walker and Warth round him: the first of their places that's out of the blood and clear of the others)
+    const clearOf = (p) => bloodGround(p.x, p.z) > LAKE.y + 0.25 && bl.lake.posts.every((q) => Math.hypot(q.foot.x - p.x, q.foot.z - p.z) > 2.2);
+    const spot = (offs, taken) => offs.map((o) => at.clone().add(o)).find((p) => clearOf(p) && taken.every((q) => q.distanceTo(p) > 1.8)) ?? this.blDry(at.clone().add(offs[0]));
+    const wAt = spot([V(2.2, 0, 1.4), V(-2.2, 0, 1.4), V(2.2, 0, -1.4), V(-2.2, 0, -1.4), V(0, 0, 2.6)], [at]);
+    const waAt = spot([V(-2.6, 0, 1.8), V(2.6, 0, 1.8), V(-2.6, 0, -1.8), V(2.6, 0, -1.8), V(0, 0, -3)], [at, wAt]);
+    for (const [c, p] of [[w, wAt], [wa, waAt]]) {
+      if (!c) continue;
+      p.y = bloodGround(p.x, p.z);
+      c.flying = true; c.fly(false); c.mode = 'stand';
+      for (const side of ['L', 'R']) { c.body.hold?.(side, false); c.anim.reach(side, null); } // (whatever their hands held is put down: Warth's still pointed at his wall)
+      c.place(p, yawTo(p, at)); c.yaw = yawTo(p, at);
+      c.anim.lookAt(() => player.rig.bonePosition('head', _a), 0.5);
+      c.glow = 0;
+    }
+    // (the three of them, from wherever Sinestro's empty post and the trees aren't in the way)
+    const seen = [at.clone().add(V(0, 1.4, 0)), wAt.clone().add(V(0, 1.4, 0)), waAt.clone().add(V(0, 1.7, 0))];
+    const round = [[-6, 7], [6, 7], [-7, -5], [7, -5], [0, 8.5], [0, -8.5]].map(([x, z]) => at.clone().add(V(x, 2.4, z))).filter((p) => [at, wAt, waAt].every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 2.2)); // (not over a shoulder of theirs)
+    director.cut(this.blShot(round.length ? round : [at.clone().add(V(0, 2.4, 8.5))], seen), at.clone().lerp(bl.lairaAt, 0.5).add(V(0, 0.8, 0)), 42);
     await ui.fade(0, 0.8);
     await this.say('halRr9');
     // the ring at his hand: it won't come off

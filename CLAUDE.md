@@ -160,9 +160,12 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   the blue transit; Ysmault's lake of blood, a winding canyon up to a crater, the lake a shader surface, the Reds' battery
   built (a lobed glossy globe, gyre bands, the symbol in its lens), forked posts round it; Brother Warth waiting at the
   canyon's mouth; the canyon under the Reds' sentries (`SEEN_Y`: too high for `SEEN_TIME` and two come down);
-  Sinestro hung on a short post on the spit (`blHang`, red bands); the Reds out of the blood, a fight that can't be won
-  (`powers.health` floored); Atrocitus (`cvMakeAtrocitus`, framed by his facing: `blAtroShot`), his blood in Hal's light,
-  Hal hung beside Sinestro, Laira given him; the Sinestro Corps through rifts; on into `redring` with everyone where
+  Sinestro hung on a slim post on the spit (`blHang`: `POSES.hang`, the height from his own arms, red bands); the Reds out
+  of the blood, a fight that can't be won (`powers.health` floored); the ring brings Hal down onto the dais by his own
+  post (`blDry`, `glideTo`), standing; Atrocitus (`cvMakeAtrocitus`, framed by his facing: `blAtroShot`), his blood in
+  Hal's light, Hal hung on his post (in the gap of the Reds' ring of posts facing the lake, `HAL_POST`); Laira called
+  down from over the lake onto her feet before him (her own stances, `LAIRA_STANCES`), given him; every camera there
+  chosen clear of the posts and trees (`blShot`); the Sinestro Corps through rifts; on into `redring` with everyone where
   it leaves them (`bl.captive`; started from `#redring`, `rrSetup` puts them there); `tools/bloodlake-bot.js`),
   **`redring` (built**, `story/Redring.js`, on the lake's set: Walker breaks Hal's bands, his shield against Atrocitus's
   blood, Warth's wall between the Corps; the run to Sinestro's post with both Corps at him, E breaks his bands; his ring
@@ -923,6 +926,10 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   as it is by then, not a fixed one (the pier's night ran with dusk's lamps: `Sapphire.pierLamps`).
 - A goal zone must sit where the player sees the goal, and say on screen why a near miss doesn't count.
 - An interaction placed inside a prop's colliders never shows; prefer a prompt that says why not.
+- The close-ups (`halClose`, `blHungClose`) go by `player.yaw`, not the object's rotation: Hal hung on his post by
+  `object.rotation` alone kept the yaw he had before, and every close-up of him was from behind the post.
+- A FearCorps member held by the story mid-attack keeps its spew's stream on in the air: `m.endAction()` before
+  `m.mode = 'hold'`.
 - Look-at targets outlive cuts: aim heads at what the next shot holds before the fade (Hal turned back
   to a warden still standing at the court), and place walkers in the dark, not after the fade up.
 - meshopt's `simplify` stops at seams and separate pieces (the Buddha's scan didn't lose a triangle at a tenth, a coin pile of
@@ -940,7 +947,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   open ground.
 - Spawn enemies relative to the player, not the arena, and above what's really there (`topAt`): Okaara's Orange Lanterns
   spawned at a heap's nominal height came up inside it and stayed there. A camera placed by offset in a scene of props
-  (the hoard) lands inside them: pull it in toward what it looks at (`okSafe`), and keep the spots a figure stands on in a
+  (the hoard; the lake of blood's ring of posts and its trees: `blShot` tests a fat line to each subject and a metre round
+  the camera against the fixed colliders, and takes the first clear of a few places) lands inside them: pull it in toward what it looks at (`okSafe`), and keep the spots a figure stands on in a
   cutscene clear of props (his perch over the mouth was among the great heap's).
 - A hold-it-on-target test made against the camera lags a moving target (the follow camera eases round: up to 1.4 m off
   with the aim exact): test the way the player has turned it (`camYaw`, `camPitch`), as Walker's ring does (`hpForge`).
@@ -1079,6 +1087,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - Paint over a scan in bind-pose object space; push vertices along position-only directions (normals
   differ across UV seams and crack). A scan's sculpted ring can't be cut out: fold it into skin.
 - Decimating hard-surface armour shatters it; blended weights bend it.
+- A `bind` box that stops at the autorig's neck blend leaves a band of the chest's weight across the face above it:
+  Warth's boxes ended at 1.95 m, the blend's foot, and the trunk's root stretched into a sheet whenever he nodded talking.
+  Run a face's boxes up into the head's own weights (`inspect-weights.mjs` shows the band green).
 - A scan's normal map can be broken where the scan saw little (casual Hal's face: white rims on brows and lips;
   his throat, grey and facing up, mirrored the sky at a grazing angle). Test with `normalMap = null` and the
   reflections off before repainting a texture (`plainHead` in `Characters.js`).
@@ -1193,17 +1204,21 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   the cloud sea is a shader plane; nothing grows on the far spires but more quiver trees. Odym isn't in free roam's
   places, nor in Voyage's tables. Runs on into `bloodlake`.
 - Part Nine's `bloodlake` (2026-11-29): run end to end by script (`tools/bloodlake-bot.js`) from `#bloodlake` (up the
-  canyon on the floor, and once flying over the rim to be seen), checked in captures; not played by hand, voices off,
-  and not yet played on from `odym`. The Reds' sentries are a story's circle, not a search; the ambush is FearCorps'
-  Reds with Hal's health floored, so it ends on a clock (36 s) or at 30 health; the hung figures hold the hover pose
-  with their hands on the fork by IK (their legs hang straight). The lake has no colliders of its own (it's ground a
+  canyon on the floor, and once flying over the rim to be seen; 2026-12-04 again for the user's list: Warth's face, Hal
+  hung in the air through Atrocitus's talk, the posts, Laira's landing, the cameras), checked in captures; not played by
+  hand, voices off, and not yet played on from `odym`. The Reds' sentries are a story's circle, not a search; the ambush
+  is FearCorps' Reds with Hal's health floored, so it ends on a clock (36 s) or at 30 health; hung, the arms reach the
+  fork straight out (a crucifixion more than a Y), the legs in `POSES.hang`. The glide in from far over the lake shows
+  Hal small among the held Reds. The lake has no colliders of its own (it's ground a
   metre down: he can walk into the blood). The battery is built from primitives; the rifts read as flowers, as in the
   siege. Warth only talks in this chapter; Walker and Warth aren't seen in the fight (they come "when it begins": the
   next chapter). Runs on into `redring`.
 - Part Nine's `redring` (2026-11-29): run end to end by script (`tools/bloodlake-bot.js` `start`, `toPost`, `rage`) from
   `#redring`, checked in captures; not played by hand, voices off, and not yet played on from `bloodlake`. The fight to
   the post isn't balanced (the bot ran it with about 100 of 132 health left, never hitting back); the chase is short (the
-  bot caught him in 2 s: a player at boost, a little longer). Laira's body stays on the spit (the comics' Lost Lanterns
+  bot caught him in 2 s: a player at boost, a little longer). Walker and Warth land in a shot of their own, upright, their
+  hands down; Walker's light reaches the bands as two beams from his ring hand after his line; the talk on the shore is
+  back along the spit from Sinestro's post (`SPIT_ROOT`), on dry ground. Laira's body stays on the spit (the comics' Lost Lanterns
   take it later); Hal's red is his suit's glow and seams, not a Red Lantern's uniform, and he has no spew; Walker's
   shield and Warth's wall are construct shapes; the blue wave is a sphere. The Sinestro Corps and the Reds leave by
   tweens, not their battle's minds. Runs on into `hope` (checked by script).

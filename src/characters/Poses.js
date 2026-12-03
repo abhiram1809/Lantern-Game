@@ -277,6 +277,13 @@ export const POSES = {
     aL: [0.42, -0.88, 0.1], eL: 0.42, aR: [-0.42, -0.88, 0.1], eR: 0.42,
     lLx: -0.12, kL: 0.32, lRx: 0.1, kR: 0.52, lLz: 0.04, lRz: -0.04, fL: 0.55, fR: 0.5,
   }),
+  // Hung by the wrists (Part Nine's posts on Ysmault): the arms up and out to the bonds (the IK puts the hands on them),
+  // the body straight under them, the head bowed a little, the legs hanging with the knees loose and the toes down
+  hang: makePose({
+    sx: 0.02, cx: -0.04, nx: 0.2, kx: 0.12,
+    aL: [0.62, 0.74, -0.12], eL: 0.12, aR: [-0.62, 0.74, -0.12], eR: 0.12,
+    lLx: -0.04, kL: 0.14, lRx: 0.05, kR: 0.26, lLz: 0.03, lRz: -0.03, fL: 0.62, fR: 0.55,
+  }),
   // A Red Lantern hanging in the air (Part Nine): hunched over its rage, head pushed forward, arms out in front and
   // bent with the hands turned down like claws, knees drawn up under it
   rageHover: makePose({

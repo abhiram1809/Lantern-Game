@@ -162,7 +162,10 @@ const MODELS = [
   // weights had; the sash's side panels to the hips, which the hands' had, so they tore when an arm came up; his arms
   // are thicker than the rig's reach, and their undersides stayed with the chest, a sheet under a raised arm: `armRadius`)
   { name: 'warth', src: 'assets/raw/Brother-Warth-2m.glb', facing: 1, tris: 90000, height: 2.35,
-    rig: { armMinX: 0.13, armRadius: 1.7, bind: [{ bone: 'head', box: [-0.13, 1.27, 0.2, 0.13, 1.95, 0.7] }, { bone: 'head', box: [-0.36, 1.62, 0.16, 0.36, 1.95, 0.7] },
+    // (the face's boxes run up into the head's own weights, past the neck's blend at 1.95 m: a band of the chest's across the
+    // trunk's root stretched into a sheet as he nodded talking; `box` three takes it to behind the trunk's root)
+    rig: { armMinX: 0.13, armRadius: 1.7, bind: [{ bone: 'head', box: [-0.13, 1.27, 0.2, 0.13, 2.1, 0.7] }, { bone: 'head', box: [-0.36, 1.62, 0.16, 0.36, 2.1, 0.7] },
+      { bone: 'head', box: [-0.17, 1.88, 0.0, 0.17, 2.1, 0.7] },
       { bone: 'hips', box: [0.36, 0.5, -0.45, 0.52, 0.98, 0.45] }, { bone: 'hips', box: [-0.52, 0.5, -0.45, -0.36, 0.98, 0.45] },
       { bone: 'head', box: [0.17, 1.9, -0.2, 0.46, 2.25, 0.22] }, { bone: 'head', box: [-0.46, 1.9, -0.2, -0.17, 2.25, 0.22] }] } },
   { name: 'larfleeze', src: 'assets/raw/Larfleeze-2m.glb', facing: 1, tris: 90000, height: 1.7, rig: { neckMid: 0.79, chin: [1.24, 0.28], jawBack: 0.08, arms: [[0.22, 1.25, -0.03], [0.37, 0.98, -0.02], [0.485, 0.76, 0.04]],
