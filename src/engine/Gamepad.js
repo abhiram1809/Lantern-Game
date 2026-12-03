@@ -11,12 +11,18 @@ import { Save } from './Save.js';
 
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'LS', 'RS', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
 const DEAD = 0.18; // the sticks' dead zone (radial)
+const EDGE = 0.92; // ...and its outer edge: past it a stick is at full tilt (a worn one never reaches 1)
 const TRIGGER = [0.35, 0.22]; // a trigger counts as pressed past the first, let go under the second
 const HOLD = 0.45; // s: a button with two jobs, tapped or held
 const REPEAT = [0.38, 0.12]; // s: a direction held in a menu steps again after the first, then every second
-const LOOK = { yaw: 900, pitch: 640 }; // px a second at full tilt, in the mouse's own units (Player.updateCamera)
-export const LOOK_SPEEDS = [['Low', 0.6], ['Medium', 1], ['High', 1.45], ['Very high', 2]];
+// The right stick's look: px a second at full tilt, in the mouse's own units (Player.steerCamera: 1000 is 149 degrees a
+// second), and the tilt to the power of `curve` (fine near the middle, quick at the edge). Held at the edge, the turn
+// speeds up as console games do it, so turning round is quick: after `after` s, to `boost` times as fast in `ramp` s.
+const LOOK = { yaw: 1000, pitch: 760, curve: 1.6 };
+const TURN = { after: 0.15, ramp: 0.35, boost: 1.75 };
+export const LOOK_SPEEDS = [['Low', 0.6], ['Medium', 1], ['High', 1.4], ['Very high', 1.9], ['Fastest', 2.6]];
 
+const DIRS = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
 const ARROWS = { UP: 'ArrowUp', DOWN: 'ArrowDown', LEFT: 'ArrowLeft', RIGHT: 'ArrowRight' };
 // What each button presses, by where he is: a code (or several) held while the button is, or { tap, hold }, two jobs.
 // `stick: 'arrows'` makes the left stick a d-pad (with the d-pad's repeats).
@@ -35,6 +41,7 @@ export const LAYOUTS = {
 // The menus over the game, highlighted and clicked: the topmost shown wins. `back` is what B presses (a button whose
 // words say back, or a key).
 const MENUS = [
+  { root: '#pause.show.any', items: 'button:not([disabled])', any: true }, // (paused because the window was left: any button carries on)
   { root: '#pause.show', items: 'button:not([disabled])', back: 'button' },
   { root: '#screen.show', items: 'button:not([disabled])', back: 'button' },
   { root: '#choice.show', items: '.options button' },
@@ -75,9 +82,11 @@ const pressedOf = (b, name, was) => {
 const dead = (x, y) => {
   const m = Math.hypot(x, y);
   if (m < DEAD) return [0, 0, 0];
-  const k = Math.min(1, (m - DEAD) / (1 - DEAD)) / m;
-  return [x * k, y * k, Math.min(1, m * k)];
+  const r = Math.min(1, (m - DEAD) / (EDGE - DEAD));
+  return [(x / m) * r, (y / m) * r, r];
 };
+// a controller being used: a button down or a stick pushed
+const touched = (g) => g.buttons.some((b) => b.pressed) || g.axes.some((a) => Math.abs(a) > 0.5);
 const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
 export class Gamepad {
@@ -93,11 +102,18 @@ export class Gamepad {
     this.focus = null;
     this.mode = null;
     this.last = performance.now();
+    this.index = null; // the controller read: the one last touched
+    this.stamps = new Map(); // index -> its data's last timestamp
+    this.edgeT = 0; // s the right stick's been at its edge
     this.load();
     input.gamepad = this;
     input.onDevice.add((p) => (usingPad = p));
     addEventListener('gamepadconnected', (e) => { this.name = e.gamepad.id; this.onConnect?.(e.gamepad, true); });
     addEventListener('gamepaddisconnected', (e) => { this.releaseAll(); this.onConnect?.(e.gamepad, false); });
+    // the window left (a password prompt over it, another app): nothing held stays held, and its frames' time starts
+    // again when it's back
+    addEventListener('blur', () => this.releaseAll());
+    addEventListener('focus', () => { this.last = performance.now(); this.edgeT = 0; });
   }
 
   load() {
@@ -107,10 +123,19 @@ export class Gamepad {
     this.rumbleOn = Save.setting('padRumble') !== false;
   }
 
-  get pad() {
-    const list = navigator.getGamepads?.() ?? [];
-    let best = null;
-    for (const g of list) if (g?.connected && (!best || (g.mapping === 'standard' && best.mapping !== 'standard'))) best = g;
+  // The controller read: the one last touched. (After the window's lost focus a controller can come back as a second
+  // entry while the first stays listed with its values frozen: only one whose data is still changing can take over.)
+  get pad() { return this.choose(false); }
+  choose(watch = true) {
+    const list = [...(navigator.getGamepads?.() ?? [])].filter((g) => g?.connected);
+    let best = list.find((g) => g.index === this.index) ?? null;
+    if (watch) for (const g of list) { // (once a frame, from poll)
+      const live = this.stamps.get(g.index) !== g.timestamp;
+      this.stamps.set(g.index, g.timestamp);
+      if (g !== best && live && touched(g)) best = g;
+    }
+    best ??= list.find((g) => g.mapping === 'standard') ?? list[0] ?? null;
+    this.index = best?.index ?? null;
     return best;
   }
   get connected() { return !!this.pad; }
@@ -139,10 +164,11 @@ export class Gamepad {
 
   // ---------------------------------------------------------------- each frame
   poll() {
-    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000);
+    // (a slow frame keeps its whole time, or the look slows with the frame rate; a long gap is the page coming back)
+    const now = performance.now(), gap = (now - this.last) / 1000, dt = gap > 0.25 ? 1 / 60 : gap;
     this.last = now;
     for (const c of this.pulse.splice(0)) this.key(c, false);
-    const input = this.input, pad = input.pad, gp = this.on ? this.pad : null;
+    const input = this.input, pad = input.pad, gp = this.on ? this.choose() : null;
     if (!gp) {
       if (this.down.size) this.releaseAll();
       pad.on = false;
@@ -181,10 +207,12 @@ export class Gamepad {
     pad.mx = onFoot ? lx : 0;
     pad.mz = onFoot ? -ly : 0;
     pad.aim = rm > 0.35 ? { x: rx, y: ry } : lm > 0.35 ? { x: lx, y: ly } : null; // (the construct wheel's pointer)
-    // the right stick looks (a curve: fine near the middle, quick at the edge)
+    // the right stick looks: its tilt to a power (rx, ry are its direction times its tilt), the turn faster held at the edge
+    this.edgeT = rm >= 1 ? this.edgeT + dt : 0;
     if (input.lookEnabled && rm > 0 && !menu) {
-      const k = rm * this.lookSpeed * dt;
-      input.look.dx += rx * k * LOOK.yaw;
+      const k = rm ** (LOOK.curve - 1) * this.lookSpeed * dt;
+      const boost = 1 + (TURN.boost - 1) * Math.min(1, Math.max(0, (this.edgeT - TURN.after) / TURN.ramp));
+      input.look.dx += rx * k * LOOK.yaw * boost;
       input.look.dy += (this.invert ? -ry : ry) * k * LOOK.pitch;
     }
     // L3 runs (and boosts in flight) until the stick comes back to the middle
@@ -241,6 +269,11 @@ export class Gamepad {
     const root = document.querySelector(m.root);
     const items = [...root.querySelectorAll(m.items)].filter(visible);
     if (!items.includes(this.focus)) this.setFocus(items.includes(document.activeElement) ? document.activeElement : items[0] ?? null);
+    if (m.any) { // (any button carries on, the first touch too; a direction makes it the menu it is when paused by hand)
+      if (DIRS.some((n) => fresh[n]) || Math.hypot(lx, ly) > 0.55) root.classList.remove('any');
+      else if (NAMES.some((n) => fresh[n])) root.querySelector('button[data-i="0"]')?.click();
+      return;
+    }
     this.direction(btn, lx, ly, now, (d) => { if (!woke) this.step(items, d); });
     if (fresh.A) this.focus?.click();
     if (fresh.B && m.back) {

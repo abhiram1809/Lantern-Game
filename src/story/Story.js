@@ -58,7 +58,10 @@ export class Story {
     this.current = null;
     this.focus = null;
     this.loops = [];
-    input.onLockLost = () => this.pause();
+    // (the mouse let go while the window still has focus is the player's Esc; without focus it's another window over the
+    // game, a password prompt, as leaving the window is: then any button or a click carries on)
+    input.onLockLost = () => this.pause({ auto: !document.hasFocus() });
+    addEventListener('blur', () => this.pause({ auto: true }));
     window.addEventListener('keydown', (e) => {
       if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) {
         if (e.code === 'Escape' && this.overlay && !this.paused) { this.overlay(); return; } // (an interface over the game, the inventory: Esc closes it, not the game)
@@ -276,8 +279,10 @@ export class Story {
   ringSay(key) { return this.powers.say(LINES[key].text); }
 
   // ---------------------------------------------------------------- pause menu
-  async pause() {
-    if (this.paused || !this.started || document.querySelector('#screen.show')) return;
+  async pause({ auto = false } = {}) {
+    if (this.paused) { if (auto && performance.now() - this.pausedAt < 400) this.ui.el.pause.classList.add('any'); return; } // (the lock's loss came first)
+    if (!this.started || document.querySelector('#screen.show')) return;
+    this.pausedAt = performance.now();
     this.powers.closeWheel();
     this.paused = true;
     this.engine.paused = true;
@@ -285,9 +290,9 @@ export class Story {
     this.voice.pause();
     const wasLook = this.input.lookEnabled;
     const cp = this.save.info(this.checkpointId);
-    for (;;) {
+    for (let first = true; ; first = false) {
       const pick = await this.ui.pauseMenu({
-        kicker: 'Paused', title: 'GREEN LANTERN', stack: true,
+        kicker: 'Paused', title: 'GREEN LANTERN', stack: true, anyKey: auto && first,
         buttons: ['Resume', { label: 'Restart checkpoint', sub: cp.label }, 'Chapters', { label: 'Settings', sub: 'Voices · controller' }, 'Quit to title'],
         small: 'Progress saves automatically at each checkpoint',
       });
@@ -308,6 +313,7 @@ export class Story {
     this.audio.ctx?.resume();
     this.voice.resume();
     this.input.setLook(look && (this.player.control || this.freeLook));
+    if (!this.input.usingPad) this.input.lock(); // (Resume clicked: the mouse is back in without a second click on the game)
   }
 
   // Menu of this part's checkpoints reached so far; resolves with an id or null (back).

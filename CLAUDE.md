@@ -471,9 +471,16 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   the jet, on foot) and presses that layout's keys (`LAYOUTS`) as `keydown`/`keyup` events (the mouse's buttons by
   `Input.press`), so nothing reading keys knows the difference. The sticks are `input.pad` (`mx`/`mz` the move, on
   foot only; `lx`, `lt`, `rt` the car's and jet's analog; `aim` the construct wheel's pointer); the right stick is
-  mouse look. A `{ tap, hold }` button has two jobs (View: map or travel; ▶: inventory or ring stats). The menus
+  mouse look: its tilt to a power (`LOOK.curve`), the turn sped up held at the edge (`TURN`), integrated over each frame's
+  real time (a slow frame keeps its whole time; the old cap at 0.1 s slowed the look under 10 fps). The pad read is the one
+  last touched whose data is still changing (`choose`: after a focus loss a controller can come back as a second entry
+  while the first stays listed, frozen). A `{ tap, hold }` button has two jobs (View: map or travel; ▶: inventory or ring stats). The menus
   (`MENUS`: the pause menu, cards, the story's choices, the inventory, and the diner's `#pick`) get a highlight
   (`pad-focus`) moved by the stick and d-pad and clicked with A; B clicks the button whose words say back.
+- Leaving the window (`blur`, or the mouse's lock lost without focus) pauses the game itself (`Story.pause({ auto })`):
+  that pause card is `#pause.any`, where any button or a click off its buttons resumes (a direction makes it the plain
+  menu). Resume clicked takes the mouse's lock back at once (`input.lock()`, the click's gesture); the controller never
+  needs the lock. Settings' controller layout card has a live readout of the sticks and triggers (`readout`).
 - `input.usingPad` is whichever was touched last; the hints follow it: `padText(html, ctx)` turns a hint's `<b>K</b>`
   keys into buttons (`GLYPHS` by context), `padKey` a prompt's. Settings (`ui/Settings.js`, Part One's store: `pad`,
   `padLook`, `padInvert`, `padRumble`); `input.rumble(strong, weak, ms)` on blows taken, blocked and parried.

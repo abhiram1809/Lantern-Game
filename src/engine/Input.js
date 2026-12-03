@@ -28,12 +28,14 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => this.release(e.code));
     window.addEventListener('blur', () => this.keys.clear());
+    // (a click anywhere, the pause menu's too, is the mouse's: its Resume then locks it, Story.resume)
+    window.addEventListener('mousedown', (e) => { if (e.isTrusted) this.device(false); }, true);
     dom.addEventListener('mousedown', (e) => {
       this.device(false);
       this.pressed.add('Click');
       this.press(`Mouse${e.button}`);
       if (!this.lookEnabled) return;
-      if (dom.requestPointerLock && !this.locked) dom.requestPointerLock()?.catch?.(() => {});
+      this.lock();
       this.dragging = true;
     });
     window.addEventListener('mouseup', (e) => {
@@ -96,6 +98,10 @@ export class Input {
     const { x, z } = this.moveAxis(), m = Math.hypot(x, z);
     return !this.pad.on || m >= 1 ? 1 : Math.max(0.3, Math.min(1, m / 0.85));
   }
+
+  // The mouse taken for looking (a click's or a key's gesture lets the browser lock it: Story.resume takes it back with
+  // the click on Resume)
+  lock() { if (this.lookEnabled && !this.locked) this.dom.requestPointerLock?.()?.catch?.(() => {}); }
 
   setLook(enabled) {
     this.lookEnabled = enabled;

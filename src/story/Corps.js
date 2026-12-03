@@ -979,9 +979,9 @@ export class Corps extends Story {
     if (id) await this.travelTo(id);
   }
 
-  async pause() {
+  async pause(...args) {
     this.chart.close(null);
-    return super.pause();
+    return super.pause(...args);
   }
 
   // A trip between charted worlds: the short voyage, then Hal arrives in flight above the place.

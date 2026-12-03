@@ -132,13 +132,16 @@ greys out the edges of the view. A crash restarts the flight.
 **A controller** (an Xbox or PlayStation pad, or any the browser reads with the standard layout) plays the
 whole game: plug it in and press a button on it. Its buttons change with where Hal is, and the hints and
 prompts on screen name them while it's the one in use. **Settings** (on the title and in the pause menu)
-turns it on or off, sets how fast the right stick looks, inverts it, turns the vibration off, and shows
-every button. On Xbox names (PlayStation: A is ✕, B ○, X □, Y △):
+turns it on or off, sets how fast the right stick looks (Low to Fastest), inverts it, turns the vibration
+off, and shows every button with a live test of the sticks and triggers. The look is gentle near the stick's
+middle, and held at its edge the turn speeds up. When the game's window loses focus (another app, a password
+prompt over it) the game pauses, and any button on the controller, or a click, carries on (a click takes the
+mouse back in too). On Xbox names (PlayStation: A is ✕, B ○, X □, Y △):
 
 | Button | On foot and flying | His car | The jet |
 | --- | --- | --- | --- |
 | Left stick | Move (tilt it a little to walk slowly); L3 runs, or boosts in flight, until the stick's let go | Steer | Roll |
-| Right stick | Look | Look round | Point where to fly |
+| Right stick | Look (held at the edge, faster) | Look round | Point where to fly |
 | A | Twice: take off, drop out of flight; held in flight: climb; skips a line | Handbrake | Wheel brakes |
 | B | Held in flight: descend | View | View |
 | X | Interact; high in flight, the star chart | Get out (stopped) | Get out (stopped) |

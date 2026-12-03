@@ -50,6 +50,7 @@ export class UI {
       if (this.shownPrompt) this.prompt(...this.shownPrompt);
       if (this.controlsShown) this.controls(true);
       for (const el of document.querySelectorAll('.small[data-pad]')) el.innerHTML = input.usingPad ? el.dataset.pad : el.dataset.kb;
+      document.body.classList.toggle('pad', input.usingPad); // (no mouse pointer over the game while the controller plays it)
     });
   }
 
@@ -329,9 +330,11 @@ export class UI {
 
   // The pause menu uses its own layer so it can open over anything.
   pauseMenu(opts) { return this.card(this.el.pause, opts); }
-  closePause() { this.el.pause.classList.remove('show'); this.el.pause.innerHTML = ''; }
+  closePause() { this.el.pause.classList.remove('show', 'any'); this.el.pause.innerHTML = ''; }
 
-  card(el, { kicker = '', title = '', subtitle = '', body = '', small = '', smallPad = '', emblem = false, buttons = ['Continue'], stack = false }) {
+  // `anyKey`: the pause the game made itself when its window was left: any button on the controller (engine/Gamepad.js)
+  // or a click off the buttons carries on, the first button (Resume)
+  card(el, { kicker = '', title = '', subtitle = '', body = '', small = '', smallPad = '', emblem = false, buttons = ['Continue'], stack = false, anyKey = false }) {
     const btn = (b, i) => {
       const o = typeof b === 'string' ? { label: b } : b;
       return `<button data-i="${i}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}${o.sub ? `<span class="sub">${esc(o.sub)}</span>` : ''}</button>`;
@@ -343,7 +346,10 @@ export class UI {
       ${subtitle ? `<h2>${subtitle}</h2>` : ''}
       ${body ? `<p>${body}</p>` : ''}
       <div class="buttons${stack ? ' stack' : ''}">${buttons.map(btn).join('')}</div>
-      ${small ? `<div class="small"${smallPad ? ` data-kb="${esc(small)}" data-pad="${esc(smallPad)}"` : ''}>${smallPad && this.input.usingPad ? smallPad : small}</div>` : ''}`;
+      ${small ? `<div class="small"${smallPad ? ` data-kb="${esc(small)}" data-pad="${esc(smallPad)}"` : ''}>${smallPad && this.input.usingPad ? smallPad : small}</div>` : ''}
+      ${anyKey ? '<div class="anykey">Press any button or click to carry on</div>' : ''}`;
+    el.classList.toggle('any', anyKey);
+    el.onclick = anyKey ? (e) => { if (el.classList.contains('any') && !e.target.closest('button')) el.querySelector('button[data-i="0"]')?.click(); } : null;
     el.classList.add('show');
     this.input.setLook(false);
     return new Promise((resolve) => {

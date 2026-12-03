@@ -663,6 +663,14 @@ body.chart #hud, body.chart #controls, body.chart #vitals, body.chart #ringhud, 
 @media (max-height: 700px) { #inventory .row { font-size: 12px; } #inventory .inv-stats .rows { gap: 2px; } #inventory .app .tile { width: 38px; height: 38px; } }
 
 /* the controller (engine/Gamepad.js): the highlight it moves through a menu, its buttons in prompts, its layout card */
+#pause .anykey { font: 600 13px/1.8 var(--hud-font); letter-spacing: 0.24em; text-transform: uppercase; color: var(--green); animation: anykey 1.6s ease-in-out infinite alternate; }
+#pause:not(.any) .anykey { display: none; }
+@keyframes anykey { from { opacity: 0.55; } to { opacity: 1; } }
+body.pad, body.pad * { cursor: none !important; }
+.padlive { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.padlive .m { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.padlive .bar { position: relative; width: 70px; height: 6px; border-radius: 3px; background: rgba(93, 255, 149, 0.14); overflow: hidden; }
+.padlive .bar i { position: absolute; inset: 0 auto 0 0; background: var(--green); }
 #pause button.pad-focus, #screen button.pad-focus { background: rgba(30, 120, 60, 0.5); box-shadow: 0 0 24px var(--green-soft), inset 0 0 0 1px var(--green); outline: none; }
 #choice button.pad-focus { background: rgba(30, 120, 60, 0.45); box-shadow: 0 0 24px var(--green-soft), inset 0 0 0 1px var(--green); transform: translateY(-2px); outline: none; }
 #pick button.pad-focus { color: #fff; background: rgba(255, 255, 255, 0.1); box-shadow: inset 2px 0 0 #ffd9a0; outline: none; }
