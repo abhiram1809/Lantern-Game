@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { JAW, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern } from '/src/characters/Characters.js';
+import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern } from '/src/characters/Characters.js';
 import { redRing, fearRing, orangeRing, blueRing } from '/src/story/Exile.js';
 import { Animator } from '/src/characters/Rig.js';
 import { still, POSES } from '/src/characters/Poses.js';
@@ -35,6 +35,7 @@ let current = null;
 const ABIN = ['redlantern', 'sinestro', 'amon', 'scorps', 'guard'];
 const MAKE = {
   laira: (g, o) => createLaira(g, { red: o.red }),
+  katma: (g) => createKatma(g, { uniform: true }),
   redlantern: (g) => createRedLantern(g, { seed: 3 }),
   sinestro: (g, o) => { const r = createSinestro(g); yellowLantern(r, o.yellow); return r; },
   amon: (g, o) => { const r = createAmonSur(g); yellowLantern(r, o.yellow); amonYellowEyes(r, o.yellow); return r; },
@@ -96,6 +97,18 @@ window.close = async ([x, y, z], d = 0.6, name = 'fig_close', yaw = 0) => {
   cam.lookAt(x, y, z);
   renderer.render(scene, cam);
   cam.aspect = W / H; cam.updateProjectionMatrix();
+  await fetch(`/__shot?name=${name}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+};
+// from a point at a point (world), close: `closeAt({ x, y, z }, target, name)` (a ring's fit: tools' ringViews)
+window.closeAt = async (from, to, name = 'fig_at', fov = 24) => {
+  renderer.setSize(800, 800);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, 800, 800);
+  cam.aspect = 1; cam.fov = fov; cam.near = 0.005; cam.updateProjectionMatrix();
+  cam.position.set(from.x, from.y, from.z);
+  cam.lookAt(to.x, to.y, to.z);
+  renderer.render(scene, cam);
+  cam.aspect = W / H; cam.near = 0.05; cam.updateProjectionMatrix();
   await fetch(`/__shot?name=${name}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
 };
 // a red ring on its own, face on, close

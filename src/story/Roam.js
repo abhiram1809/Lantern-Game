@@ -6,7 +6,7 @@ import { voyage } from './Voyage.js';
 import { StreetLife } from './KorugarLife.js';
 import { POWER_KEYS } from './Story.js';
 import { POSES, still, makePose } from '../characters/Poses.js';
-import { createKatma, createKorugarian, createStarSapphire, createAgapo } from '../characters/Characters.js';
+import { createKatma, createKorugarian, createStarSapphire, createAgapo, createRing } from '../characters/Characters.js';
 import { Animator } from '../characters/Rig.js';
 import { Locomotion } from '../characters/Mocap.js';
 import { BodyLanguage } from '../characters/BodyLanguage.js';
@@ -1200,7 +1200,7 @@ export class Roam extends Exile {
       const wares = [['Fruit from the terraces', 10, 'halEat1'], ['Warm bread', 18, 'halEat2'], ['A carved emblem', 0, 'halKorEmblem']];
       stalls.forEach((st, i) => { const v = posts.find((q) => q.tag === `vendor${i}`); if (v) kor.interact({ position: st.front, radius: 1.0, look: st.at.clone().setY(1.0), label: `Take something · ${v.label}`, action: give(v.tag, v.label, [wares[i]], v.kind === 'woman' ? 'korVenGiveF' : 'korVenGiveM') }); });
     }
-    this.korKatma ??= this.addTalker(kor, createKatma(this.assets.characters.katma, { uniform: true }), V(-3.5, 0, 9.5), 0.3, ['katmaW1', 'katmaW2', 'katmaW3']);
+    this.korKatma ??= this.addTalker(kor, (() => { const r = createKatma(this.assets.characters.katma, { uniform: true }); this.attachRing(createRing(), r); return r; })(), V(-3.5, 0, 9.5), 0.3, ['katmaW1', 'katmaW2', 'katmaW3']);
     this.lanternSpots(kor);
   }
 

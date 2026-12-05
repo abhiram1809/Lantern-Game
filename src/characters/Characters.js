@@ -231,7 +231,8 @@ function plainHead(rig) {
 }
 
 // Abin Sur, from his own scan: the suit's green panels glow faintly until he dies.
-export const createAbinSur = (gltf) => createCharacter(gltf, { glow: 0.32, jaw: JAW.abin });
+// (his ring is sculpted on his hand: `scanRing`, so attachRing leaves ours inside it)
+export const createAbinSur = (gltf) => Object.assign(createCharacter(gltf, { glow: 0.32, jaw: JAW.abin }), { scanRing: true });
 
 // Kilowog, the Corps' drill sergeant, from his own scan.
 export const createKilowog = (gltf) => createCharacter(gltf, { glow: 0.6, roughMin: 0.45, jaw: JAW.kilowog });
@@ -730,18 +731,110 @@ export function createLightFigure(gltf, { jaw = null, light = 'green' } = {}) {
 // fingers of the right hand. Those derived from it who aren't him (Sinestro, whose ring is ours and
 // can be taken; Korugar's people) get the hand without it: each vertex of the fingers that isn't skin
 // folded onto the nearest skin vertex of the hand, with its normal and texture coordinate, and flagged
-// (`aRingless`) for the shader to paint as skin. Worked out once per scan and shared.
+// (`aRingless`) for the shader to paint as skin. Worked out once per scan and shared. Katma's scan has
+// a green lump on her middle finger for hers (`KATMA_RING`): folded the same way, she wears ours, on
+// the finger, like everyone else (the user, 2026-12-05).
 const RINGLESS = new WeakMap();
-function withoutScanRing(rig) {
+// (each texel of the hand: 'skin', 'ring' or neither. His skin is the pink of his hands; anything else on
+// the fingers is the band, its green and its dark metal both: the metal's a dark brown, 64/32/32, under the floor)
+const ABIN_RING = (r, g, b) => (r > 88 && r > g * 1.2 && r > b * 0.95 ? 'skin' : 'ring');
+// (hers is the green alone: the creases between her fingers are a dark red, and skin)
+const KATMA_RING = (r, g, b) => (g > r && g > b * 1.05 ? 'ring' : 'skin');
+function withoutScanRing(rig, kind = ABIN_RING, snap = true) {
   const hand = rig.bones.hand_R;
   for (const m of rig.meshes) {
     const src = m.geometry;
-    if (!RINGLESS.has(src)) RINGLESS.set(src, ringlessGeometry(src, m.material.map, m.skeleton.bones.indexOf(hand), m.skeleton.boneInverses[m.skeleton.bones.indexOf(hand)]));
+    if (!RINGLESS.has(src)) RINGLESS.set(src, ringlessGeometry(src, m.material.map, m.skeleton.bones.indexOf(hand), m.skeleton.boneInverses[m.skeleton.bones.indexOf(hand)], kind, snap));
     m.geometry = RINGLESS.get(src) ?? src;
+    if (!snap) pressScanRing(rig, m);
     detailLevels(m.geometry); // (its detail levels now, while it loads: Rig.js)
   }
 }
-function ringlessGeometry(src, map, hi, inverse) {
+// A lump on one finger (Katma's), pressed down onto the finger it sits on rather than snapped to the nearest skin:
+// snapped, its vertices went to the next finger's too, and its triangles made a tent of stretched texture between them.
+// The finger's line and size there are what a ring is fitted to (`Rig.ringSeat`, which leaves the lump's triangles
+// out): each point of the lump goes onto that oval a little inside the band, then they're smoothed with the skin round
+// them held (over the knuckle the oval isn't the hand), by place, so a seam's twin vertices stay together; their
+// normals from the new faces. The shader paints them the skin's colour round it (`aRingless`, `foldSkin`). Once a scan.
+function pressScanRing(rig, m) {
+  const geo = m.geometry, flag = geo.attributes.aRingless, I = geo.index;
+  if (!flag || !I || geo.userData.pressed) return;
+  geo.userData.pressed = true;
+  const seat = rig.ringSeat('R', 'middle');
+  if (!seat) return;
+  const sk = m.skeleton, hi = sk.bones.indexOf(rig.bones.hand_R);
+  const toBone = new THREE.Matrix4().multiplyMatrices(sk.boneInverses[hi], m.bindMatrix), back = toBone.clone().invert(), nBack = new THREE.Matrix3().getNormalMatrix(back);
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  // (by place: each point of the lump, and the skin it touches)
+  const key = (i) => `${Math.round(pos.getX(i) * 1e5)},${Math.round(pos.getY(i) * 1e5)},${Math.round(pos.getZ(i) * 1e5)}`;
+  const groups = new Map(), of = new Int32Array(pos.count).fill(-1), pts = [], free = [];
+  const groupOf = (i) => {
+    if (of[i] >= 0) return of[i];
+    const k = key(i);
+    let g = groups.get(k);
+    if (g === undefined) { g = pts.length; groups.set(k, g); pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(toBone)); free.push(false); }
+    if (flag.getX(i) > 0.5) free[g] = true;
+    return (of[i] = g);
+  };
+  const near = new Map();
+  for (let t = 0; t < I.count; t += 3) {
+    const tri = [I.getX(t), I.getX(t + 1), I.getX(t + 2)];
+    if (!tri.some((i) => flag.getX(i) > 0.5)) continue;
+    const gs = tri.map(groupOf);
+    for (const g of gs) { if (!near.has(g)) near.set(g, new Set()); for (const h of gs) if (h !== g) near.get(g).add(h); }
+  }
+  // (a seam's twin of a pressed point that no pressed triangle touches goes with it)
+  for (let i = 0; i < pos.count; i++) if (of[i] < 0) { const g = groups.get(key(i)); if (g !== undefined) of[i] = g; }
+  const across = new THREE.Vector3().crossVectors(seat.up, seat.dir), rad = new THREE.Vector3();
+  // (onto the finger's oval: those on the finger itself, past its web, stay on it; over the knuckle they're let go)
+  const onto = (v, only) => {
+    const a = rad.subVectors(v, seat.pos).dot(seat.dir);
+    if (only && a < -0.008) return;
+    rad.addScaledVector(seat.dir, -a);
+    const t = Math.atan2(rad.dot(seat.up) / seat.rw, rad.dot(across) / seat.ru);
+    v.copy(seat.pos).addScaledVector(seat.dir, a).addScaledVector(across, Math.cos(t) * seat.ru * 0.94).addScaledVector(seat.up, Math.sin(t) * seat.rw * 0.94);
+  };
+  for (let g = 0; g < pts.length; g++) if (free[g]) onto(pts[g], false);
+  const next = pts.map((p) => p.clone());
+  for (let it = 0; it < 60; it++) {
+    for (const [g, ns] of near) {
+      if (!free[g]) continue;
+      const q = next[g].set(0, 0, 0);
+      for (const h of ns) q.add(pts[h]);
+      q.multiplyScalar(1 / ns.size).lerp(pts[g], 0.4);
+    }
+    for (const [g] of near) if (free[g]) onto(pts[g].copy(next[g]), true);
+  }
+  for (let i = 0; i < pos.count; i++) {
+    if (of[i] < 0 || !free[of[i]]) continue;
+    const v = rad.copy(pts[of[i]]).applyMatrix4(back);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  // (the normals from the faces now round each pressed point)
+  if (nor) {
+    const sum = new Map(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), fn = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    for (let t = 0; t < I.count; t += 3) {
+      const tri = [I.getX(t), I.getX(t + 1), I.getX(t + 2)];
+      if (!tri.some((i) => of[i] >= 0 && free[of[i]])) continue;
+      A.fromBufferAttribute(pos, tri[0]); B.fromBufferAttribute(pos, tri[1]); C.fromBufferAttribute(pos, tri[2]);
+      fn.crossVectors(e1.subVectors(B, A), e2.subVectors(C, A));
+      for (const i of tri) { const g = of[i]; if (g < 0 || !free[g]) continue; if (!sum.has(g)) sum.set(g, new THREE.Vector3()); sum.get(g).add(fn); }
+    }
+    for (let i = 0; i < pos.count; i++) {
+      const g = of[i];
+      if (g < 0 || !free[g] || !sum.has(g)) continue;
+      const n = rad.copy(sum.get(g)).normalize();
+      nor.setXYZ(i, n.x, n.y, n.z);
+    }
+    nor.needsUpdate = true;
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
+  // (from now on its ring is fitted to the finger as pressed, and over where the lump was: Rig.ringSeat)
+  geo.userData.seatGeo = null;
+  geo.userData.ringAt = geo.userData.foldAt;
+}
+function ringlessGeometry(src, map, hi, inverse, kind, snap = true) {
   const img = map?.image;
   if (hi < 0 || !img?.width) return src;
   const c = document.createElement('canvas');
@@ -750,6 +843,7 @@ function ringlessGeometry(src, map, hi, inverse) {
   g.drawImage(img, 0, 0);
   const px = g.getImageData(0, 0, c.width, c.height).data;
   const geo = src.clone();
+  geo.userData = {}; // (its own: a clone shares its source's, and the ring seats cached in it are this shape's)
   const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
   const wrist = new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert());
   const v = new THREE.Vector3(), ring = [], skin = [];
@@ -762,15 +856,31 @@ function ringlessGeometry(src, map, hi, inverse) {
     if (d < 0.03) continue;
     const x = Math.min(c.width - 1, Math.max(0, Math.floor(uv.getX(i) * c.width)));
     const y = Math.min(c.height - 1, Math.max(0, Math.floor((map.flipY ? 1 - uv.getY(i) : uv.getY(i)) * c.height)));
-    const o = (y * c.width + x) * 4, r = px[o], gg = px[o + 1], b = px[o + 2];
-    // (skin is the pink of his hands; anything else on the fingers is the band: its green and its
-    // dark metal both)
-    const isSkin = r > 88 && r > gg * 1.2 && r > b * 0.95; // (the band's dark metal is a dark brown, 64/32/32: under the floor)
-    if (!isSkin && d > 0.055) ring.push(i); else if (isSkin) skin.push(i);
+    const o = (y * c.width + x) * 4, k = kind(px[o], px[o + 1], px[o + 2]);
+    if (k === 'ring' && d > 0.055) ring.push(i); else if (k === 'skin') skin.push(i);
   }
   if (!ring.length || !skin.length) return src;
   const sp = skin.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i));
-  for (const i of ring) {
+  // (the skin's colour near the ring, for a shader that paints the folded points over: sRGB, 0 to 1)
+  {
+    const mid = ring.reduce((a, i) => a.add(v.fromBufferAttribute(pos, i)), new THREE.Vector3()).multiplyScalar(1 / ring.length);
+    // (the skin's lit middle: its creases and shadows left out, from the 40th to the 90th in brightness)
+    const cols = [];
+    for (const i of skin) {
+      if (v.fromBufferAttribute(pos, i).distanceTo(mid) > 0.035) continue;
+      const x = Math.min(c.width - 1, Math.max(0, Math.floor(uv.getX(i) * c.width)));
+      const y = Math.min(c.height - 1, Math.max(0, Math.floor((map.flipY ? 1 - uv.getY(i) : uv.getY(i)) * c.height)));
+      const o = (y * c.width + x) * 4;
+      cols.push([px[o], px[o + 1], px[o + 2]]);
+    }
+    cols.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
+    const lit = cols.slice(Math.floor(cols.length * 0.4), Math.ceil(cols.length * 0.9));
+    if (lit.length) geo.userData.foldSkin = [0, 1, 2].map((k) => lit.reduce((t, x) => t + x[k], 0) / lit.length / 255);
+    // (and where it was, and how far it reached)
+    geo.userData.foldAt = mid.toArray();
+    geo.userData.foldR = Math.max(...ring.map((i) => v.fromBufferAttribute(pos, i).distanceTo(mid)));
+  }
+  for (const i of snap ? ring : []) {
     v.fromBufferAttribute(pos, i);
     let best = 0, bd = Infinity;
     for (let j = 0; j < sp.length; j++) { const dd = sp[j].distanceToSquared(v); if (dd < bd) { bd = dd; best = j; } }
@@ -786,6 +896,7 @@ function ringlessGeometry(src, map, hi, inverse) {
   const flag = new Float32Array(pos.count);
   for (const i of ring) flag[i] = 1;
   geo.setAttribute('aRingless', new THREE.BufferAttribute(flag, 1));
+  if (!snap) geo.userData.seatGeo = src; // (its finger measured with the lump on, whole: Rig.ringSeat)
   geo.computeBoundingSphere();
   return geo;
 }
@@ -1089,6 +1200,7 @@ export function amonYellowEyes(rig, k) {
 // one of Korugar's women from her: the regime's grey, another skin and hair.
 export function createKatma(gltf, { uniform = false, citizen = false, seed = 1 } = {}) {
   const rig = createCharacter(gltf, { glow: uniform ? 0.6 : 0, roughMin: 0.5, jaw: JAW.katma });
+  withoutScanRing(rig, KATMA_RING, false); // (the lump on her middle finger that was her ring, pressed into it: ours goes there, attachRing)
   let s = seed * 7919 + 104729;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   const kt = (rig.kt = {
@@ -1099,17 +1211,29 @@ export function createKatma(gltf, { uniform = false, citizen = false, seed = 1 }
     uHairK: { value: citizen ? new THREE.Color().setHSL(rnd() * 0.08, 0.4, 0.1 + rnd() * 0.5) : new THREE.Color(0, 0, 0) },
     uCitizen: { value: citizen ? 1 : 0 },
   });
+  const fs = rig.meshes[0]?.geometry.userData.foldSkin, fa = rig.meshes[0]?.geometry.userData.foldAt;
+  kt.uFoldSkin = { value: fs ? new THREE.Color().setRGB(fs[0], fs[1], fs[2], THREE.SRGBColorSpace) : new THREE.Color(0.5, 0.15, 0.12) };
+  kt.uFoldAt = { value: new THREE.Vector4(...(fa ?? [0, -9, 0]), rig.meshes[0]?.geometry.userData.foldR ?? 0.01) };
   for (const m of rig.meshes) {
-    const mat = m.material, base = mat.onBeforeCompile;
+    const mat = m.material, base = mat.onBeforeCompile, folded = !!m.geometry.attributes.aRingless;
     mat.onBeforeCompile = (sh, r) => {
       base(sh, r);
       Object.assign(sh.uniforms, kt);
+      if (folded) {
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float aRingless; varying float vKFold;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n        vKFold = aRingless;');
+      }
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\n#define KATMA_EMBLEM_Y 1.325\nuniform float uResist, uCitizen;\nuniform vec3 uPanel, uSuitK, uSkinK, uHairK;')
+        .replace('#include <common>', `#include <common>\n#define KATMA_EMBLEM_Y 1.325\nuniform float uResist, uCitizen;\nuniform vec3 uPanel, uSuitK, uSkinK, uHairK, uFoldSkin;\nuniform vec4 uFoldAt;\n${folded ? 'varying float vKFold;' : '#define vKFold 0.0'}`)
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n        normal = normalize(mix(normal, nonPerturbedNormal, (1.0 - smoothstep(0.07, 0.085, length(vDPos.xy - vec2(0.0, KATMA_EMBLEM_Y)))) * smoothstep(0.02, 0.06, vDPos.z) * uResist));')
         .replace('diffuseColor.rgb *= uTint;', `
+        // (the lump on her finger that was her ring, pressed in: her skin, there and wherever its green reaches round it;
+        // nor does it glow or shine as the ring did)
+        float kFd = distance(vDPos, uFoldAt.xyz);
+        float kFold = max(max(vKFold, 1.0 - smoothstep(uFoldAt.w * 0.85, uFoldAt.w * 1.15, kFd)), (1.0 - smoothstep(0.018, 0.03, kFd)) * smoothstep(0.0, 0.12, (diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) / max(diffuseColor.g, 0.01)));
         {
-          vec3 kc = diffuseColor.rgb;
+          vec3 kc = mix(diffuseColor.rgb, uFoldSkin, kFold);
           float kLum = dot(kc, vec3(0.299, 0.587, 0.114));
           float kGreen = smoothstep(0.06, 0.2, (kc.g - max(kc.r, kc.b)) / max(kc.g, 0.01)) * step(vDPos.y, 1.6);
           // (the Lantern emblem on her chest: painted out with the panel, its relief flattened below)
@@ -1125,8 +1249,11 @@ export function createKatma(gltf, { uniform = false, citizen = false, seed = 1 }
           diffuseColor.rgb = kc;
         }
         diffuseColor.rgb *= uTint;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('totalEmissiveRadiance += uGlowCol * gm * uGlow;', 'totalEmissiveRadiance += uGlowCol * gm * uGlow * (1.0 - kFold);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n        metalnessFactor *= 1.0 - kFold;\n        roughnessFactor = mix(roughnessFactor, 0.6, kFold);');
     };
-    mat.customProgramCacheKey = () => 'gl-katma';
+    mat.customProgramCacheKey = () => (folded ? 'gl-katma-f' : 'gl-katma');
   }
   if (citizen) { const k = 0.93 + rnd() * 0.06; rig.root.scale.set(k, k, k); }
   return rig;
@@ -1419,6 +1546,24 @@ export function createRing() {
   group.add(crown);
   group.userData.materials = [metal, faceMat];
   return group;
+}
+
+// A ring's band made to a finger `ru` across and `rw` through (half of each, metres: its local x and y), its face as wide
+// as the finger allows and seated on the band (attachRing, from `Rig.ringSeat`); the bands' shapes are shared by size.
+// `fitRing(ring, 0)` puts it back as it was made
+const BANDS = new Map(), BAND_TUBE = 0.0021, FACE_H = 0.0055;
+export function fitRing(ring, ru, rw = ru) {
+  const [band, crown] = ring.children, key = Math.round(ru * 4000);
+  if (!band?.geometry || !crown) return;
+  ring.userData.plain ??= { geo: band.geometry, y: crown.position.y };
+  if (!ru) { band.geometry = ring.userData.plain.geo; band.scale.setScalar(1); crown.scale.setScalar(1); crown.position.y = ring.userData.plain.y; return; } // (as made)
+  ru = key / 4000;
+  if (!BANDS.has(key)) BANDS.set(key, new THREE.TorusGeometry(ru + BAND_TUBE, BAND_TUBE, 12, 48));
+  band.geometry = BANDS.get(key);
+  band.scale.set(1, rw / ru, 1);
+  const face = Math.min(0.0105, Math.max(0.0075, ru * 0.85)) / 0.0095;
+  crown.scale.set(face, FACE_H / 0.006, face);
+  crown.position.y = rw + 0.001 + FACE_H / 2; // (sunk into the band's top: on the finger, not on a stalk)
 }
 
 // The power battery: a lathed lantern body with glowing panes.

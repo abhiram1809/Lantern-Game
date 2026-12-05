@@ -6,9 +6,10 @@ import { Save, CorpsSave, allUnlocks, LifeSave } from '../engine/Save.js';
 import { applyRing, ringProgress, announceLevel, chaptersXp, levelOf, CHAPTER_XP, FREE } from './Life.js';
 import { Player } from '../characters/Player.js';
 import { Animator } from '../characters/Rig.js';
+import { rotateBoneWorld } from '../characters/IK.js';
 import { MocapClip } from '../characters/Mocap.js';
 import { POSES, still, asleep, makePose, blendInto } from '../characters/Poses.js';
-import { createHal, createAbinSur, createRing, createLantern, JAW } from '../characters/Characters.js';
+import { createHal, createAbinSur, createRing, fitRing, createLantern, JAW } from '../characters/Characters.js';
 import { Bedroom, BED } from '../scenes/Bedroom.js';
 import { Dream } from '../scenes/Dream.js';
 import { Hyperspace } from '../scenes/Hyperspace.js';
@@ -1113,13 +1114,64 @@ export class Story {
     await waitFor(() => player.position.distanceTo(ABIN_SPOT) < 3.6);
   }
 
-  attachRing(ring, rig) {
-    const hand = rig.bones.hand_R, fore = rig.arm.R.fore;
+  // A ring on a finger of the right hand (the middle one: the comics' Hal), its face out of the back of the hand, its band
+  // fitted to the finger (`Rig.ringSeat`). A scan with its own ring sculpted on (Abin Sur's, Katma's: `scanRing`), or
+  // whose fingers don't come apart, has it on the hand's line at the knuckles, inside the hand (its light still there)
+  attachRing(ring, rig, finger = 'middle', side = 'R') {
+    const hand = rig.bones[`hand_${side}`], seat = rig.scanRing ? null : rig.ringSeat?.(side, finger), f = rig._fingers?.sides[side];
+    ring.userData.onFinger = seat?.a ?? null; // (how far down the hand: the gym's fingerBones moves it onto the fingers)
+    if (seat) {
+      // (on the gym's finger bones, where it has them, so it curls with the finger)
+      const on = f && seat.a > f.k1 - 0.004 ? f.b1 : hand;
+      on.add(ring);
+      ring.position.copy(seat.pos);
+      if (on !== hand) ring.position.sub(f.b1.position);
+      ring.quaternion.setFromRotationMatrix(_ringM.makeBasis(_ringX.crossVectors(seat.up, seat.dir), seat.up, seat.dir));
+      ring.scale.setScalar(1 / rig.root.scale.x);
+      fitRing(ring, seat.ru * rig.root.scale.x, seat.rw * rig.root.scale.x);
+      return;
+    }
+    const fore = rig.arm[side].fore;
     hand.add(ring);
+    fitRing(ring, 0);
     const s = 1 / rig.root.scale.x;
     ring.position.copy(fore).multiplyScalar(0.088 * s);
     ring.quaternion.setFromUnitVectors(V(0, 0, 1), fore);
     ring.scale.setScalar(1.25 * s);
+  }
+
+  // A hand turned after the arm's IK to show what's on it: the back of it (a ring's face) toward `back()` and the fingers
+  // along `along()` (world directions, functions), eased in at `rate`. The forearm takes the roll about its own line (a
+  // hand turned at the wrist alone wrings the wrist's skin), the hand the rest. Returns a function that eases it out.
+  showHand(anim, rig, side, back, along, rate = 3) {
+    const p = rig.palm(side), Lt = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(p.along, p.normal), p.along, p.normal).transpose();
+    const base = anim.post, m = new THREE.Matrix4(), want = new THREE.Quaternion(), qh = new THREE.Quaternion(), qd = new THREE.Quaternion(), qp = new THREE.Quaternion();
+    const A = V(0, 0, 0), N = V(0, 0, 0), C = V(0, 0, 0), ax = V(0, 0, 0), e = V(0, 0, 0);
+    let w = 0, out = false;
+    const post = (r, dt) => {
+      base?.(r, dt);
+      w = Math.max(0, Math.min(1, w + (out ? -dt : dt) * rate));
+      if (w <= 0 && out) { if (anim.post === post) anim.post = base; return; }
+      const hand = rig.bones[`hand_${side}`], fore = hand.parent;
+      N.copy(back()).negate().normalize();
+      A.copy(along()).addScaledVector(N, -A.dot(N)).normalize();
+      C.crossVectors(A, N);
+      want.setFromRotationMatrix(m.makeBasis(C, A, N).multiply(Lt));
+      // (the roll about the forearm's line from the elbow to the wrist, to the forearm)
+      hand.getWorldQuaternion(qh);
+      qd.copy(want).multiply(qh.invert());
+      ax.subVectors(hand.getWorldPosition(e), fore.getWorldPosition(ax)).normalize();
+      const d = qd.x * ax.x + qd.y * ax.y + qd.z * ax.z;
+      qp.set(ax.x * d, ax.y * d, ax.z * d, qd.w).normalize();
+      if (qp.w < 0) qp.set(-qp.x, -qp.y, -qp.z, -qp.w); // (the short way round)
+      rotateBoneWorld(fore, qp.slerp(_qI, 1 - w));
+      fore.updateMatrixWorld(true);
+      hand.parent.getWorldQuaternion(qp).invert();
+      hand.quaternion.slerp(qp.multiply(want), w);
+      hand.updateMatrixWorld(true);
+    };
+    anim.post = post;
+    return () => { out = true; };
   }
 
   headOf(rig) {
@@ -1794,4 +1846,5 @@ export class Story {
 }
 
 const _rp = new THREE.Vector3(), _rq = new THREE.Vector3();
+const _ringM = new THREE.Matrix4(), _ringX = new THREE.Vector3(), _qI = new THREE.Quaternion();
 const _green = new THREE.Color(0.3, 1, 0.5);

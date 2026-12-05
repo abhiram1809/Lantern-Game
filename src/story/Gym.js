@@ -83,6 +83,8 @@ export function fingerBones(rig) {
     b1.name = `fingers_${side}`; b2.name = `fingertips_${side}`;
     b1.position.copy(p1); b2.position.copy(p2);
     hand.add(b1); b1.add(b2);
+    // (a ring on a finger past the knuckles goes onto them, to curl with it: attachRing)
+    for (const ch of [...hand.children]) if (ch.userData.onFinger > k1 - 0.004) { ch.position.sub(p1); b1.add(ch); }
     const inv1 = new THREE.Matrix4().makeTranslation(-p1.x, -p1.y, -p1.z).multiply(sk.boneInverses[hi]);
     const inv2 = new THREE.Matrix4().makeTranslation(-p2.x, -p2.y, -p2.z).multiply(inv1);
     const i1 = sk.bones.length, i2 = i1 + 1;

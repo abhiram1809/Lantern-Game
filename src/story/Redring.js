@@ -90,11 +90,7 @@ export const RedringChapter = {
 
   // a ring onto the other hand (the left), as attachRing puts one on the right
   rrRingLeft(ring, rig) {
-    const hand = rig.bones.hand_L, fore = rig.arm.L.fore, s = 1 / rig.root.scale.x;
-    hand.add(ring);
-    ring.position.copy(fore).multiplyScalar(0.088 * s);
-    ring.quaternion.setFromUnitVectors(V(0, 0, 1), fore);
-    ring.scale.setScalar(1.25 * s);
+    this.attachRing(ring, rig, 'middle', 'L');
   },
 
   // ---- the state the lake of blood ends in, when the chapter starts here: Hal and Sinestro hung, Laira before Hal,
@@ -534,9 +530,8 @@ export const RedringChapter = {
     await wait(0.9);
     this.rrTwo(hHand(), wHand(), 1.5, 0, sin.holder.position, 34);
     ring.removeFromParent();
-    // (onto Hal's right hand, beside the green: a little further down his finger)
-    this.attachRing(ring, player.rig);
-    ring.position.multiplyScalar(0.8);
+    // (onto Hal's right hand, on the finger beside the green)
+    this.attachRing(ring, player.rig, 'ring');
     await this.blSay(w, 'walkerRr4');
     w.anim.reach('R', null);
     player.animator.reach('R', null);

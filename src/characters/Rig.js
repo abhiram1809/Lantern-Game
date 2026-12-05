@@ -106,6 +106,7 @@ export const PARENT = {
 const CHILD = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', upperArm_L: 'foreArm_L', foreArm_L: 'hand_L', upperArm_R: 'foreArm_R', foreArm_R: 'hand_R', thigh_L: 'shin_L', shin_L: 'foot_L', thigh_R: 'shin_R', shin_R: 'foot_R' };
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const _sv = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _axis = new THREE.Vector3(), _e = new THREE.Euler();
 
 // A pose as local bone rotations (in BONE_ORDER) plus the hips' offset from rest.
@@ -219,6 +220,120 @@ export class Rig {
     let lo = Infinity, hi = -Infinity;
     for (const p of pts) { const h = p.clone().sub(centre).dot(normal); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     return (this._palm[side] = { centre, normal, along: along.sub(normal.clone().multiplyScalar(along.dot(normal))).normalize(), thick: hi - lo, surface: hi });
+  }
+
+  // Where a ring goes on one finger ('index', 'middle', 'ring', 'little'), in the hand bone's frame: the mesh cut across
+  // the hand every 2.5 mm or so; where the four fingers come apart into loops of their own, the one wanted is followed
+  // back to its web and the ring set a little past it. `pos` the finger's middle there, `dir` along it, `up` out of the
+  // back of the hand, `ru` and `rw` its half breadth and half thickness there. Shared by every rig of the scan (its geometry); null where the scan's fingers
+  // don't come apart (a mitten, a glove of one piece).
+  ringSeat(side = 'R', finger = 'middle') {
+    const mesh = this.meshes[0], bone = this.bones[`hand_${side}`], sk = mesh?.skeleton, bi = sk?.bones.indexOf(bone) ?? -1;
+    if (bi < 0) return null;
+    // (a scan whose own ring was pressed into its finger is measured as it was made: `seatGeo`, Characters.js)
+    const geo0 = mesh.userData.lod?.levels?.[0] ?? mesh.geometry, geo = geo0.userData.seatGeo ?? geo0, key = `${side}:${finger}`;
+    const seats = (geo.userData.ringSeats ??= {});
+    if (key in seats) return seats[key];
+    seats[key] = null;
+    const pal = this.palm(side), A = pal.along, N = pal.normal, C = new THREE.Vector3().crossVectors(A, N).normalize();
+    // (the hand's bone and what's under it: the gym's finger bones)
+    const fam = new Set();
+    sk.bones.forEach((b, i) => { for (let o = b; o; o = o.parent) if (o === bone) { fam.add(i); break; } });
+    const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, I = geo.index;
+    const toBone = new THREE.Matrix4().multiplyMatrices(sk.boneInverses[bi], mesh.bindMatrix), seen = new Map();
+    const folded = geo.attributes.aRingless; // (a scan's own ring folded into the skin: its triangles bridge the fingers, unless pressed onto the finger)
+    const at = (i) => {
+      let o = seen.get(i);
+      if (o !== undefined) return o;
+      if (!geo.userData.pressed && folded?.getX(i) > 0.5) { seen.set(i, null); return null; }
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (fam.has(SI.getComponent(i, k))) w += SW.getComponent(i, k);
+      o = null;
+      if (w >= 0.5) { o = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(toBone); o.key = `${Math.round(o.x * 1e4)},${Math.round(o.y * 1e4)},${Math.round(o.z * 1e4)}`; }
+      seen.set(i, o);
+      return o;
+    };
+    const tris = [], n = I ? I.count : P.count;
+    for (let t = 0; t < n; t += 3) {
+      const a = at(I ? I.getX(t) : t), b = at(I ? I.getX(t + 1) : t + 1), c = at(I ? I.getX(t + 2) : t + 2);
+      if (a && b && c) tris.push([a, b, c]);
+    }
+    if (tris.length < 200) return null;
+    let aMax = 0;
+    for (const t of tris) for (const p of t) aMax = Math.max(aMax, p.dot(A));
+    // the loops the mesh makes cut by the plane through `o` square to `nrm`: each loop's middle in the plane's (u, w),
+    // its breadth along u and w, and its points
+    const cut = (o, nrm, u, w) => {
+      const up = new Map(), pts = new Map(), d = o.dot(nrm);
+      const find = (k) => { while (up.get(k) !== k) { up.set(k, up.get(up.get(k))); k = up.get(k); } return k; };
+      for (const t of tris) {
+        const hits = [];
+        for (let e = 0; e < 3; e++) {
+          const p = t[e], q = t[(e + 1) % 3], sp = p.dot(nrm) - d, sq = q.dot(nrm) - d;
+          if (sp * sq >= 0) continue;
+          const x = _sv.lerpVectors(p, q, sp / (sp - sq));
+          hits.push([p.key < q.key ? p.key + '|' + q.key : q.key + '|' + p.key, x.dot(u), x.dot(w)]);
+        }
+        if (hits.length !== 2) continue;
+        for (const h of hits) if (!up.has(h[0])) { up.set(h[0], h[0]); pts.set(h[0], h); }
+        const x = find(hits[0][0]), y = find(hits[1][0]);
+        if (x !== y) up.set(x, y);
+      }
+      const loops = new Map();
+      for (const k of up.keys()) { const r = find(k); if (!loops.has(r)) loops.set(r, []); loops.get(r).push(pts.get(k)); }
+      return [...loops.values()].filter((l) => l.length >= 6).map((l) => {
+        let c0 = Infinity, c1 = -Infinity, n0 = Infinity, n1 = -Infinity;
+        for (const p of l) { c0 = Math.min(c0, p[1]); c1 = Math.max(c1, p[1]); n0 = Math.min(n0, p[2]); n1 = Math.max(n1, p[2]); }
+        return { a: o.dot(A), c: (c0 + c1) / 2, n: (n0 + n1) / 2, w: c1 - c0, t: n1 - n0, pts: l };
+      }).sort((x, y) => x.c - y.c);
+    };
+    const step = aMax / 70, slices = [];
+    for (let a = aMax * 0.3; a < aMax * 0.97; a += step) slices.push(cut(A.clone().multiplyScalar(a), A, C, N));
+    // the first cut with four fingers' loops in it (and maybe the thumb's: the one off by itself at an end, past a gap
+    // wider than the fingers' own)
+    const fingersOf = (ls) => {
+      if (ls.length === 5) {
+        const g0 = ls[1].c - ls[0].c, g4 = ls[4].c - ls[3].c;
+        return g0 > g4 ? ls.slice(1) : ls.slice(0, 4);
+      }
+      return ls.length === 4 ? ls : null;
+    };
+    const first = slices.findIndex((ls) => fingersOf(ls) && fingersOf(ls).every((l) => l.w < aMax * 0.22));
+    if (first < 0) return null;
+    // which end the thumb's on: the hand nearer the wrist reaches further out on that side than the fingers do
+    const four = fingersOf(slices[first]), low = slices[Math.round(slices.length * 0.15)] ?? [];
+    const lo = Math.min(...low.map((l) => l.c - l.w / 2)), hi = Math.max(...low.map((l) => l.c + l.w / 2));
+    const thumbHigh = hi - (four[3].c + four[3].w / 2) > (four[0].c - four[0].w / 2) - lo;
+    const order = thumbHigh ? [3, 2, 1, 0] : [0, 1, 2, 3];
+    const want = order[{ index: 0, middle: 1, ring: 2, little: 3 }[finger] ?? 1];
+    // follow it back toward the wrist while it stays a loop of its own, the width of a finger: its web
+    let f = four[want], web = first;
+    const near = (ls, l) => ls.reduce((b, x) => (Math.abs(x.c - l.c) < Math.abs((b?.c ?? Infinity) - l.c) ? x : b), null);
+    for (let i = first - 1; i >= 0; i--) {
+      const l = near(slices[i], f);
+      if (!l || Math.abs(l.c - f.c) > f.w * 0.5 || l.w > f.w * 1.5) break;
+      f = l; web = i;
+    }
+    // and forward from there to where the ring sits, a seventeenth of the hand past the web (about a centimetre)
+    const track = (i0, i1) => { let l = f; for (let i = i0 + 1; i <= i1 && i < slices.length; i++) { const x = near(slices[i], l); if (!x || Math.abs(x.c - l.c) > l.w * 0.5) return null; l = x; } return l; };
+    // (or where the scan's own ring was, pressed into the finger: `ringAt`, in the mesh's frame)
+    const at0 = geo.userData.ringAt && _sv.fromArray(geo.userData.ringAt).applyMatrix4(toBone).dot(A);
+    const iRing = at0 ? Math.max(web + 1, Math.round((at0 - aMax * 0.3) / step)) : web + Math.round((aMax * 0.06) / step), r0 = track(web, iRing), r1 = track(web, iRing + 3);
+    if (!r0 || !r1) return null;
+    const mid = (l) => A.clone().multiplyScalar(l.a).addScaledVector(C, l.c).addScaledVector(N, l.n);
+    const p0 = mid(r0), dir = mid(r1).sub(p0).normalize();
+    // the finger cut square to itself there: its loop's middle, and the radius that clears all of it
+    const across = C.clone().addScaledVector(dir, -C.dot(dir)).normalize(), down = new THREE.Vector3().crossVectors(dir, across);
+    if (down.dot(N) < 0) down.negate();
+    const ls = cut(p0, dir, across, down), u0 = p0.dot(across), w0 = p0.dot(down);
+    const l = ls.reduce((b, x) => (Math.hypot(x.c - u0, x.n - w0) < Math.hypot((b?.c ?? Infinity) - u0, (b?.n ?? Infinity) - w0) ? x : b), null);
+    if (!l || Math.hypot(l.c - u0, l.n - w0) > r0.w * 0.5) return null;
+    // (an oval as wide and as thick as the finger, grown until all but the odd point of it is inside: the band touches it
+    // all round, its face on the back of the finger)
+    const hu = l.w / 2, hw = l.t / 2, e = l.pts.map((p) => Math.hypot((p[1] - l.c) / hu, (p[2] - l.n) / hw)).sort((x, y) => x - y);
+    const k = Math.max(1, e[Math.floor(e.length * 0.97)]), pad = aMax * 0.002;
+    const pos = p0.clone().addScaledVector(across, l.c - u0).addScaledVector(down, l.n - w0);
+    return (seats[key] = { pos, dir, up: down.negate(), ru: hu * k + pad, rw: hw * k + pad, a: r0.a, loops: ls.length });
   }
 
   apply(p) {

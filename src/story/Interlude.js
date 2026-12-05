@@ -59,12 +59,13 @@ export const InterludeChapter = {
   // The two rings' light: his blue (and its glow at his hand), her violet; 0 at rest, 1 lit by each other
   inGlow(k, carol = true) {
     const b = this.blueOn?.userData.materials;
-    if (b) { b[0].emissiveIntensity = 0.4 + 1.3 * k; b[1].emissiveIntensity = 0.5 + 1.6 * k; }
+    // (their peaks kept under the bloom's white: at twice this her ring was a ball of light, not a ring)
+    if (b) { b[0].emissiveIntensity = 0.4 + 0.7 * k; b[1].emissiveIntensity = 0.5 + 0.8 * k; }
     const c = carol ? this.carolRing?.userData.materials : null;
-    if (c) { c[0].emissiveIntensity = 0.35 + 1.2 * k; c[1].emissiveIntensity = 0.45 + 1.4 * k; }
+    if (c) { c[0].emissiveIntensity = 0.35 + 0.55 * k; c[1].emissiveIntensity = 0.45 + 0.6 * k; }
   },
 
-  // a glow at the blue ring, a little toward the camera from it (at the ring, inside his glove, the glove hid it)
+  // a glow at the blue ring, a little toward the camera from it (so his finger doesn't hide it)
   inSpark() {
     if (this.inSpr) return this.inSpr;
     const s = (this.inSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,1)', 'rgba(90,150,255,0.35)'), color: new THREE.Color(0.45, 0.8, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })));
@@ -75,7 +76,7 @@ export const InterludeChapter = {
       if (!s.visible) return;
       if (s.parent !== this.ferrisScene.scene) this.ferrisScene.scene.add(s);
       const at = this.blueOn.getWorldPosition(_w);
-      s.position.copy(at).addScaledVector(_a.subVectors(this.engine.camera.position, at).normalize(), 0.08);
+      s.position.copy(at).addScaledVector(_a.subVectors(this.engine.camera.position, at).normalize(), 0.03);
       s.material.opacity = 0.55 * s.k;
       s.scale.setScalar(0.08 + 0.22 * s.k);
     });
@@ -104,7 +105,7 @@ export const InterludeChapter = {
     wait(1.4).then(() => this.bark('halFe0'));
     await waitFor(() => player.position.distanceTo(CAROL_IN) < 4.6);
     this.takeControl();
-    const stand = CAROL_IN.clone().add(V(-0.5, 0, -2.6));
+    const stand = CAROL_IN.clone().add(V(-0.35, 0, -1.5)); // (near enough to talk, and for their hands to meet between them)
     if (player.position.distanceTo(stand) > 0.5) await Promise.race([player.walkTo(stand, player.walkSpeed), wait(6)]);
     player.turnTo(yawTo(stand, CAROL_IN));
     f.focus(CAROL_IN);
@@ -126,6 +127,12 @@ export const InterludeChapter = {
       // his hand up between them, and hers: the two lights
       const lift = V(0, 0, 0);
       player.animator.reach('R', () => { const y = player.yaw; return lift.copy(player.position).add(V(Math.sin(y) * 0.34 - Math.cos(y) * 0.1, 1.22, Math.cos(y) * 0.34 + Math.sin(y) * 0.1)); }, { pole: V(-0.6, -0.8, -0.1), rate: 4 });
+      // (the back of it up, a little to her and to the side the two-shot sees them from, the fingers toward her: the rings
+      // on show, not their bands' undersides; a third of a turn either way off palm-down, which both wrists take)
+      const toCarol = _f.subVectors(carol.root.position, player.position).setY(0).normalize().clone(), fromHal = toCarol.clone().negate();
+      const seen = V(toCarol.z, 0, -toCarol.x);
+      if (seen.dot(_a.subVectors(AIRFRAME, player.position)) > 0) seen.negate();
+      const halShow = this.showHand(player.animator, player.rig, 'R', () => V(0, 1, 0).addScaledVector(toCarol, 0.25).addScaledVector(seen, 0.55), () => toCarol);
       player.lookAt(ringAt, 0.7);
       await wait(0.5);
       await this.halClose(1.0, 1);
@@ -134,13 +141,14 @@ export const InterludeChapter = {
       ca.lookAt(this.headOf(player.rig), 0.6);
       const held = V(0, 0, 0);
       ca.reach('R', () => held.copy(carol.bonePosition('chest', _r)).add(V(Math.sin(carol.root.rotation.y) * 0.38, 0.02, Math.cos(carol.root.rotation.y) * 0.38)), { rate: 3, pole: V(-0.4, -0.85, -0.3) });
+      const carolShow = this.showHand(ca, carol, 'R', () => V(0, 1, 0).addScaledVector(fromHal, 0.25).addScaledVector(seen, 0.55), () => fromHal);
       await this.carolClose(1.0, 1, 30);
       await this.carolSay('carolFe3', [['stopped', () => ca.gesture('tilt', 1, 0.35)]]);
       // (the two of them, the hands between them; the lights come up in each other)
       {
         const hp = player.position, cp = carol.root.position, mid = _a.lerpVectors(hp, cp, 0.5).clone(), d = _f.subVectors(cp, hp).setY(0).normalize().clone(), n = V(d.z, 0, -d.x);
         if (n.dot(_u.subVectors(AIRFRAME, mid)) > 0) n.negate();
-        director.cut(mid.clone().addScaledVector(n, 3.6).add(V(0, 1.4, 0)), mid.clone().add(V(0, 1.2, 0)), 36);
+        director.cut(mid.clone().addScaledVector(n, 2.7).add(V(0, 1.62, 0)), mid.clone().add(V(0, 1.2, 0)), 36); // (a little above the hands: the rings' faces, not their edges)
       }
       audio.ringChime?.();
       await tween(1.4, (k) => { const e = ease.inOut(k); this.inGlow(e); spark.k = e; }, ease.linear);
@@ -150,6 +158,7 @@ export const InterludeChapter = {
       spark.k = 0;
       ca.reach('R', null, { rate: 2.5 });
       player.animator.reach('R', null, { rate: 3 });
+      halShow(); carolShow();
       await this.carolClose(1.1, -1, 30);
       await this.carolSay('carolFe5', [['prototype', () => cb.pointAt(JET_SPOT.clone().setY(2.2), 1.4)], ['heroics', () => ca.gesture('chin', 1, 0.3)]]);
       await this.halClose(0.9, -1);

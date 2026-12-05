@@ -616,6 +616,18 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   ask 2026-11-27), has a smaller head and a full head of white hair swept back (`uCap`: the hairline and its volume in the
   shader, three layers of cards: the mass, a looser outer one, fine hairs along the line). `JAW` holds each scan's mouth
   seam, set by eye with the mouth held open.
+- **Rings sit on a finger** (the user, 2026-12-04: "neither the green ring nor the blue are visible"; on the hand's line they
+  were inside the palm): `attachRing(ring, rig, finger = 'middle', side = 'R')` seats it by `Rig.ringSeat` (the hand's mesh
+  cut across every 2.5 mm, the four fingers' loops followed back to their webs, the ring a centimetre past, cut square to
+  the finger for its size; per scan, ~25 ms the first time) and `fitRing` makes the band to the finger, its face on the
+  back. Hal's green on his right middle finger, the blue beside it on the ring finger (`hpBlue`), Laira's red on his left
+  middle. Abin Sur's own figure keeps his sculpted band (`scanRing`: ours inside his hand); everyone from his scan has it
+  folded away (`withoutScanRing`). Katma's scan's lump of a ring (and so every Corpswoman's) is pressed into her finger
+  (`pressScanRing`: onto the oval her finger is fitted to, smoothed, painted her skin in her shader by `uFoldAt`) and she
+  wears ours over where it was (`ringAt`). Scans whose fingers don't come apart (Saint Walker, Star Sapphire, Kilowog) have
+  it inside the hand; `fitRing(ring, 0)` makes it plain again. A ring shown in a cutscene needs the back of the hand
+  toward the camera: `Story.showHand(anim, rig, side, back, along)` turns it after the IK, the forearm taking the roll
+  (the interlude's morning, where a palm held up showed only the bands' undersides). `tools/figure-test.html` `closeAt`.
 - `Rig.js`: parameter poses (`Poses.js`) and quaternion poses; the `Animator` crossfades generators
   and layers breathing, lean, gestures, look-at (keep it gentle), arm IK (`reach`, blended between
   targets) and foot IK; `animator.post` runs last.
@@ -1234,7 +1246,7 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   off, the flight's landing not flown by the bot, and not yet played on from `hope`. The steady leg carries a player far out
   over the sea (west, off the end of runway 27); out there the sea shows a hard straight seam between two shades of water,
   the field's far water (not this chapter's: seen first here). The two rings "lit by each other" are their emissive turned
-  up and a glow at his; in the morning's two-shot they stand 2.6 m apart. The blue ring isn't on Hal in free roam, nor on
+  up and a glow at his; in the morning they hold their hands out to each other backs up, 1.6 m apart. The blue ring isn't on Hal in free roam, nor on
   his clothes after the chapter.
 - Part Nine's `ryut` (2026-11-29): a cutscene, run end to end from `#ryut` by stepping it (`tools/avarice-bot.js` `step`),
   checked in captures; not played by hand, voices off, not played on from `avarice`. Ash's tattoos aren't there (a purple

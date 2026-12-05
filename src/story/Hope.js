@@ -117,8 +117,7 @@ export const HopeChapter = {
     this.blueOn ??= this.bl?.walkerRing ?? blueRing(createRing());
     if (inside(this.blueOn, rig.root)) return this.blueOn;
     this.blueOn.removeFromParent();
-    this.attachRing(this.blueOn, rig);
-    this.blueOn.position.multiplyScalar(0.8); // (a little further down his finger than the green)
+    this.attachRing(this.blueOn, rig, 'ring'); // (on the finger beside the green)
     return this.blueOn;
   },
 
