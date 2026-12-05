@@ -29,6 +29,7 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
 | Seven, Sapphire | `Sapphire` (`Sapphire.js`) | `gl_sapphire_v1` | ask pier strike hold trail zamaron queen predator return wheel hangar hand |
 | Eight, Fear | `Fear` (`Fear.js`, `Siege.js`, `Inside.js`, `Invasion.js`, `Rematch.js`, `Laws.js`) | `gl_fear_v1` | monday hunted amon rings capture siege parallax invasion rematch laws |
 | Nine, Rage | `Rage` (`Rage.js`, `Stray.js`, `Remnants.js`, `Verdict.js`, `Convoy.js`, `Odym.js`, `Bloodlake.js`, `Redring.js`, `Hope.js`, `Interlude.js`, `Vega.js`, `Okaara.js`, `Avarice.js`, `Sting.js`, `Orange.js`) | `gl_rage_v1` | stray remnants verdict convoy odym bloodlake redring hope interlude vega okaara avarice ryut |
+| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`) | `gl_night_v1` | william crypt |
 | Free roam (after Six) | `FreeRoam` (`Roam.js`) | `gl_roam_v1` | world |
 
 - `world` is **free roam**, a feature of the game, not a part's chapter: opened by Part Six's end and there for every
@@ -236,6 +237,27 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   the Red Lanterns' red; `tools/figure-test.html` `sheet(name)` makes a review sheet of one), built from committed 2 M-triangle copies (`assets/raw/*-2m.glb`,
   `tools/shrink-raw.mjs`: the originals are git-ignored, over 25 MB; `Sayd.glb` is a copy of Larfleeze's, hers is
   `Sayd-Correct.glb`). Dex-Starr is a download (`characters/Cat.js`, below).
+- **Part Ten, "Blackest Night", is being built** (the user's go, 2026-12-06: my three-act outline, their answers and the four
+  models they're making, Nekron, Indigo-1, Arin Sur and the Entity, are in memory's `part-ten-plan`; Green Lantern only, no
+  other DC heroes). Built: **`william`** (`story/William.js`, `scenes/HandHouse.js`: the Hand family's funeral home from the
+  street at 2 AM, a Spanish Revival house built, not downloaded, its upstairs windows put out one at a time, `setWindow`; the
+  killing never shown, the user's choice; the basement (Part Seven's `Mortuary`), Hand on his table with the heart, Scar
+  out of the dark, the first black ring hung in the air before her and onto his hand, `blackHand(rig, k)` up him; on Ryut
+  the battery's rings out in their hundreds, `whRingStream`) and **`crypt`** (`story/Crypt.js`, `scenes/Crypt.js`: the
+  crypt of the Corps under Oa, a well of eight tiers of vaults, each a niche with its veil of light, `setFace`, its body,
+  `empty`, and the seal's eight leaves over the mouth, `setSeal`; Torvin's funeral, the black rings down the well,
+  `crRingRain`, Torvin risen by `blackLantern`'s sweep; Scar kills a Guardian and takes the other; the fight on the floor,
+  the climb past Abin Sur's empty vault, the seal held while Kilowog closes it, Hal out through it last; to a "to be
+  continued" card; `tools/crypt-bot.js`). **The dead** are FearCorps' fifth side, `'death'` (`enemies/FearCorps.js`): every
+  blow says whose light it is (`lightHit`: Hal's by `halLight`, an ally's by its `bolt`); a second light within
+  `DEAD.window` ends one (`finish`: the ring torn off, the body down, `downDeath`), one light alone takes it apart
+  (`apart`, a blow while it's apart scatters it longer) and it rebuilds; its moves are the heart grab (the grab's code,
+  health instead of charge) and black bolts; a `breaker` tears at a post (the seal). The crypt has green light only, so
+  there it's the rebuild that's taught; the two lights were tested with an ally's bolts made violet. **The Black Lantern
+  look** (`Characters.js`): `blackLantern(rig, k)` on any figure of Abin Sur's scan (the sweep of `yellowLantern`, the
+  green to black and the rest to a charcoal by `uYRestK`, the skin a corpse's by `uDead`, the eyes white light, black at the
+  mouth), `createBlackLantern`, the Black Lanterns' own symbol, `drawBlackLanternSymbol` (a hollow triangle pointing down,
+  five bars above it, in a rim: the comics' and the Hand family's mark), `blackRing` (Exile.js).
 - **Each Corps wears its own symbol, never the Green Lantern's recoloured** (the user, 2026-11-29). Abin Sur's scan has the
   Green Lantern emblem sculpted on its chest; a paint layer (`Characters.js` `paintEmblem`: a disc in the bind pose, the
   symbol's mask, the relief's light and occlusion taken off inside it) puts another over it. Every figure from his scan has
@@ -372,7 +394,8 @@ src/scenes/        Bedroom, Dream (+ Inside: Part Eight's), Hyperspace, CrashSit
                    homestead, the valley, the rocks), Odym (Part Nine's Blue Lanterns' plateau over the clouds), Bloodlake
                    (Part Nine's lake of blood on Ysmault, the Red Lanterns' battery), Vega (Part Nine's Vega system: open
                    space, Okaara, the pact's markers), Okaara (Larfleeze's world: the hoard, the great heap, the palace),
-                   Ryut (Part Nine's sting: the ash plain, the black battery), DayCycle
+                   Ryut (Part Nine's sting: the ash plain, the black battery), HandHouse (Part Ten: the funeral home from the
+                   street), Crypt (Part Ten: the crypt of the Corps under Oa), DayCycle
 src/city/          Coast City: Layout (the map), Plan (blocks, streets), Kit, Building, Signs (+ SignWorker, SignDraw,
                    SignDrawWorker), Ahead + OffThread + CityWorker (the build's work in workers), HalsBlock,
                    Interiors, Shops, Stock (the shops' products), HalsHome (Las Palmas), Homes (the residential streets),
@@ -386,7 +409,7 @@ src/enemies/       Drones, Sinestro, Hammond, Atrocitus, Thunderers, StarSapphir
 src/vehicles/      Drive (the car, raycast vehicle), Jet (flight model, mouse aim)
 src/story/         one file per part (table above), Voyage, Roam (free roam), CityLife, DinerLife, KorugarLife,
                    Siege, Inside, Invasion, Rematch and Laws (Part Eight's siege of Oa, what's inside Hal, Coast City,
-                   Sinestro, the new laws; mixed into Fear), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
+                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt (Part Ten), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
                    blue ring's hope key against the orange light), Brawl (the fist fight: two boxers on the gym's Body),
                    Life, Work, Emergencies, Pressure, Trap, Album, Gym (the gym's workouts), Shopping (taking, carrying,
                    paying), Inventory (what Hal has on him), lines.js (all dialogue)
@@ -399,7 +422,7 @@ tools/             asset, prop, people and voice builders, autorig, debug render
                    hood-shots.js + hood-ab.js (the residential streets' views and their costs, build against build), flicker.js,
                    shop-test.js (into a shop, aim, take, pay), prep-products.mjs (the products' downloads cut down),
                    build-parallax.mjs, siege-bot.js, inside-bot.js, invasion-bot.js, rematch-bot.js, laws-bot.js, arkillo-bot.js,
-                   convoy-bot.js, stray-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
+                   convoy-bot.js, stray-bot.js, crypt-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
                    figure-test.html (a scan as the game makes it: `sheet(name)`, `close`, `ringShot`), build-cat.mjs, shrink-raw.mjs (a raw scan cut under 25 MB),
                    check-js.mjs (a module's early errors: `node --experimental-vm-modules tools/check-js.mjs <files>`),
                    head-shots.js (a figure's head from the review views: `heads(prefix, rig)`), blast-test.js (the
@@ -492,7 +515,7 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 
 - `Story` is Part One **and** the shared plumbing: player, camera director, powers, HUD, dialogue,
   pause, the lantern, interactions, collapse. The parts extend it: `Story → Corps`, and
-  `Story → Coast → Prisoner → Probation → Exile → Roam → Sapphire → Fear → Rage` (`Prisoner` also copies Corps'
+  `Story → Coast → Prisoner → Probation → Exile → Roam → Sapphire → Fear → Rage → Night` (`Prisoner` also copies Corps'
   Oa, travel and Guardian methods onto its prototype; the list is at the end of `Prisoner.js`).
 - Each part overrides `get save()`, `steps()` (checkpoint id → async chapter method) and
   `prepare(id)` (the world state a step expects when the game *starts* there). `run(start)` walks the
@@ -810,7 +833,7 @@ tools/             asset, prop, people and voice builders, autorig, debug render
    `window.__game` (`engine`, `story`, `ui`, `input`). Synthetic `KeyboardEvent`s and mouse events on
    the canvas work; two `Space` keydowns within 300 ms fly.
 6. Helpers: `tools/texture-probe.js` (the textures on the GPU by owner and file; `ab()` draws one frame
-   with the textures from before a rebuild and after), `tools/story-monitor.js` (`run()` steps a chapter
+   with the textures from before a rebuild and after), `tools/story-monitor.js` (`run()` steps a chapter (`cuts`: a capture after every camera cut)
    with the engine paused, logs lines and flags bones moving faster than a body can, whole-body flights
    included; `around(prefix, rig)` saves close-ups of a figure and its hands in whatever pose it's in), `tools/fight-bots.js`,
    `tools/sapphire-bot.js`, `tools/people-test.js`, `tools/propview.html?src=…`.
@@ -917,6 +940,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   `Gamepad.js` (`LAYOUTS`, `where()`, `MENUS`), and a new hint's keys need `GLYPHS`.
 
 **Story flow**
+- Taken out of the player's hands in the air (a cut mid-flight), Hal is let down to the floor by the ring: hold him where he
+  is through the cut (`player.place` each frame) and `player.airborne` after, or the next fight starts 36 m below it (the crypt).
 - A story's decision is `ui.choice` (big, in the middle; `numbers` for 1, 2 keys, `kicker`, `scrim`, `delay` before it
   takes an answer), never `ui.pick`, the small menu at the side for ordering at a counter: the Hall's went unseen
   while the user pressed Enter through the lines before it. `#choice`'s buttons were left in after a choice and,
@@ -1195,6 +1220,13 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   (built on my defaults while they slept).
 - Star Sapphire's model: weak feet and tiara, a pale fin on each forearm; the night sea's moon glint
   shows as pixelated patches. No Zamaron models yet (the Guardian generator starts from a male scan).
+- Part Ten's `william` and `crypt` (2026-12-06): run end to end by script (`tools/story-monitor.js` with `cuts` for the
+  cutscenes, `tools/crypt-bot.js` for the crypt: the fight, the climb, the seal held at 18% and 74% in two runs) from their
+  hashes and played on from `william` into `crypt`, checked in captures; not played by hand, voices rendered but timed off.
+  Hand's hands hold the heart a little above his chest; Scar's ring comes out of her as a glow at her mouth (no gore). The
+  crypt is all green light: the dead's silver symbol reads green in it. The seal's leaves are flat blades on pins, no
+  mechanism; the dead tearing at it are FearCorps' breakers hung under it. The Guardian Scar kills lies where he falls; the
+  other goes into a black shroud and is gone. The rings' fall is small glints and smoke, hard to see from the floor.
 - Part Nine's `stray` (2026-11-29): run end to end by script (`tools/stray-bot.js`, the cat played by the keys, both sniffs
   and straight to the tin) from `#stray` and played on into `convoy`, checked in captures; not played by hand, voices
   off. The cat has no jaw (his hiss and the spew are his arch, sound and light); his ring is on his tail (as I remember

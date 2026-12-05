@@ -1637,6 +1637,15 @@ export function orangeRing(ring) {
   face.needsUpdate = true;
   return ring;
 }
+// a Black Lantern's (Part Ten): black metal with a dark sheen, its face their symbol, pale
+export function blackRing(ring) {
+  const [metal, face] = ring.userData.materials;
+  metal.color.set(0x0a0a0d); metal.emissive.set(0x140f22); metal.emissiveIntensity = 0.6; metal.roughness = 0.3; metal.metalness = 0.85;
+  face.map = face.emissiveMap = symbolTexture('black', 'face');
+  face.emissive.set(0x8a88a0); face.emissiveIntensity = 1.2;
+  face.needsUpdate = true;
+  return ring;
+}
 export function fearRing(ring) {
   const [metal, face] = ring.userData.materials;
   metal.color.set(0xffc230); metal.emissive.set(0xffa010);

@@ -46,6 +46,15 @@ import { Particles } from '../fx/Particles.js';
 //   or it's had its fill.
 // Beaten, its light comes apart and goes back to the dark.
 //
+// The Black Lanterns (Part Ten: `side` 'death'): the dead, raised by black rings. A light alone can't keep one down (the
+// comics': only the white light, or two of the emotional spectrum's lights together, end them): beaten by one light it comes
+// apart (`apart`) and its ring pulls it back together a few seconds later; hit by one light and then by another within
+// `DEAD.window` (`lightHit`: each blow says whose light it is, Hal's green, an ally's bolt its own) its ring is torn off
+// and the body falls still (`finish`). A blow while it's apart scatters it longer. Theirs, with tells as the others':
+// - heart: arms out and the black gathering at its hands (0.7 s), then a rush at him; blocked, thrown off; parried, wide
+//   open; if it reaches him it hangs on him with its hand in his chest (`DEAD.heartDps`) until the shield shoves it off.
+// - bolt: the fighters' three bolts, in their black.
+//
 // Each of theirs is a dynamic capsule in the scene's dynamics (where the ring's impacts look for targets) steered by
 // a damped spring toward where its mind wants it (Sinestro's flight, enemies/Sinestro.js), so blows knock it about.
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -53,7 +62,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const _a = V(0, 0, 0), _b = V(0, 0, 0), _c = V(0, 0, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = V(1, 1, 1);
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _X = V(1, 0, 0), _Z = V(0, 0, 1), _Y = V(0, 1, 0);
 
-export const HEALTH = { fighter: 110, wrecker: 90, red: 140, burner: 120, orange: 130 };
+export const HEALTH = { fighter: 110, wrecker: 90, red: 140, burner: 120, orange: 130, dead: 100 };
 const BOLT = { speed: 30, damage: 5, tell: 0.55, shots: 3, gap: 0.16, life: 3, back: 14 };
 const LANCE = { tell: 0.75, damage: 14, speed: 26, reach: 2.3, time: 1.1 };
 export const CHAIN = { drain: 1 / 70, link: 0.62 };
@@ -62,8 +71,13 @@ export const SPEW = { tell: 0.85, time: 1.25, reach: 15, width: 1.2, dps: 20, tu
 const CLAW = { tell: 0.6, damage: 13, speed: 25, reach: 2.0, time: 1.0 };
 export const GRAB = { tell: 0.7, speed: 22, reach: 2.3, feed: 1.4, drain: 6, dps: 8 };
 const ALLY = { every: [1.6, 2.6], speed: 34, miss: 0.25, breaks: 0.45 };
-const FEAR = new THREE.Color(2.6, 1.7, 0.25), WILL = new THREE.Color(0.35, 2.8, 1.1), LOVE = new THREE.Color(2.0, 0.5, 2.8);
-const SPARK = { fear: [[3.5, 2.2, 0.4, 1], [1.5, 0.5, 0.05, 0]], will: [[0.8, 3.5, 1.4, 1], [0.1, 1.2, 0.4, 0]], love: [[2.8, 0.8, 3.4, 1], [0.9, 0.1, 1.2, 0]], rage: [[3.6, 0.45, 0.15, 1], [1.2, 0.04, 0.02, 0]], avarice: [[3.6, 1.6, 0.3, 1], [1.2, 0.35, 0.02, 0]] };
+export const DEAD = { window: 3.5, apart: 4.2, apartMax: 7, scatter: 0.9, rebuild: 1.5, regrow: 0.75, heartDps: 12, feed: 1.6, speed: 16, tear: 1 / 130 };
+const FEAR = new THREE.Color(2.6, 1.7, 0.25), WILL = new THREE.Color(0.35, 2.8, 1.1), LOVE = new THREE.Color(2.0, 0.5, 2.8), DARK = new THREE.Color(0.018, 0.016, 0.026);
+// each light's bolts (an ally's `bolt` names its light: 'will', 'love', ...; 'death' the Black Lanterns' own, drawn dark)
+const BOLT_COL = { fear: FEAR, will: WILL, love: LOVE, death: DARK };
+const SPARK = { fear: [[3.5, 2.2, 0.4, 1], [1.5, 0.5, 0.05, 0]], will: [[0.8, 3.5, 1.4, 1], [0.1, 1.2, 0.4, 0]], love: [[2.8, 0.8, 3.4, 1], [0.9, 0.1, 1.2, 0]], rage: [[3.6, 0.45, 0.15, 1], [1.2, 0.04, 0.02, 0]], avarice: [[3.6, 1.6, 0.3, 1], [1.2, 0.35, 0.02, 0]], death: [[0.9, 0.85, 1.35, 1], [0.05, 0.04, 0.09, 0]] };
+// (the Black Lanterns' smoke and ash: dark, drawn over, not added)
+const ASH = [[0.03, 0.028, 0.04, 0.7], [0.01, 0.01, 0.014, 0]], TORN = [[1.4, 1.35, 1.9, 1], [0.2, 0.15, 0.35, 0]];
 const EATEN = [[0.6, 2.6, 1.0, 1], [2.4, 1.1, 0.12, 0]], FED = [[0.5, 2.4, 0.9, 1], [1.8, 0.7, 0.06, 0]];
 // (the blood's stream: a dense core of droplets, and flame puffing off it near the mouth)
 const BLOOD = [[2.4, 0.14, 0.04, 1], [0.5, 0.01, 0.005, 0]], FLAME = [[2.0, 0.3, 0.06, 0.8], [0.25, 0.01, 0.005, 0]];
@@ -123,7 +137,7 @@ class Member {
   }
 
   // theirs (the Sinestro Corps or the Reds), not ours
-  get enemy() { return this.side === 'fear' || this.side === 'rage' || this.side === 'avarice'; }
+  get enemy() { return this.side === 'fear' || this.side === 'rage' || this.side === 'avarice' || this.side === 'death'; }
 
   // set somewhere by the story (and its body with it)
   place(p, yaw = this.yaw) {
@@ -153,7 +167,7 @@ class Member {
     const lv = this.rb ? this.rb.linvel() : this.vel;
     const dash = this.action?.dash;
     _a.subVectors(this.goal, this.pos).multiplyScalar(dash ? 5 : 1.8);
-    const maxV = dash ? (this.side === 'rage' ? CLAW.speed : this.side === 'avarice' ? GRAB.speed : LANCE.speed) : this.side === 'rage' ? 18 : this.side === 'avarice' ? (this.stilled > 0 ? 3 : 15) : 14;
+    const maxV = dash ? (this.side === 'rage' ? CLAW.speed : this.side === 'avarice' || this.side === 'death' ? GRAB.speed : LANCE.speed) : this.side === 'rage' ? 18 : this.side === 'avarice' ? (this.stilled > 0 ? 3 : 15) : this.side === 'death' ? DEAD.speed : 14;
     if (_a.length() > maxV) _a.setLength(maxV);
     // apart from the others
     for (const o of C.members) {
@@ -191,6 +205,11 @@ class Member {
 
   hit(amount, point, dir, kind) {
     if (!this.alive) return 0;
+    // (the dead: whose light this is; two lights end it, one alone takes it apart, and apart it's only scattered further)
+    if (this.side === 'death') {
+      if (this.lightHit(kind === 'indigo' ? 'indigo' : this.C.halLight?.(kind) ?? 'will', point)) return amount;
+      if (this.state === 'apart') { this.scatter(point); return 0; }
+    }
     // (the orange light eats green light: only stilled by the blue ring, or opened by a parry, does a blow land)
     if (this.side === 'avarice' && this.stilled <= 0 && this.exposed <= 0) return this.eat(amount, point, kind);
     let k = this.exposed > 0 ? 1.6 : 1;
@@ -203,8 +222,93 @@ class Member {
     // a blow (not the gun's) breaks off a tell
     if (kind !== 'gatling' && this.action && this.action.phase === 'tell') this.endAction(1.0);
     this.C.sparks.emit(10, (q, v) => { q[0] = point.x; q[1] = point.y; q[2] = point.z; v[0] = (Math.random() - 0.5) * 5; v[1] = Math.random() * 3; v[2] = (Math.random() - 0.5) * 5; }, { life: 0.4, size: [0.06, 0], color: SPARK[this.side] ?? SPARK.fear });
-    if (this.tg.health <= 0) this.beaten(dir);
+    if (this.tg.health <= 0) { if (this.side === 'death') this.apart(dir); else this.beaten(dir); }
     return dealt;
+  }
+
+  // ---- the dead: a blow of `light` on it. Another light within the window of the last ends it (its ring torn off: true)
+  lightHit(light, point) {
+    const now = this.C.engine.time, m = this.mark;
+    if (m && m.light !== light && now - m.t < DEAD.window) { this.finish(point); return true; }
+    this.mark = { light, t: now };
+    this.C.onMarked?.(this, light);
+    return false;
+  }
+
+  // beaten by one light: it comes apart where it is, its ring hanging in the black, and pulls itself back together
+  apart(dir) {
+    const C = this.C;
+    this.endAction(DEAD.apart + 1);
+    this.state = 'apart';
+    this.apartT = DEAD.apart;
+    this.rebuildT = 0;
+    this.tg.health = 1; // (still a target: a second light can still end it)
+    this.stagger = DEAD.apart;
+    this.vel.copy(dir ?? _a.set(0, 0, 0)).multiplyScalar(3);
+    const u = this.rig.u;
+    u.uDissolveOn.value = 1; u.uDissolveSign.value = 1; u.uEdgeColor.value.setRGB(0.5, 0.45, 0.8);
+    this.ashBurst(60, 4);
+    C.audio.dissolve?.();
+    C.onApart?.(this);
+  }
+
+  // a blow on it while it's apart: the pieces thrown about, and longer before they come back
+  scatter(point) {
+    this.apartT = Math.min(DEAD.apartMax, this.apartT + DEAD.scatter);
+    this.rebuildT = 0;
+    this.ashBurst(24, 6, point);
+  }
+
+  ashBurst(n, speed, at = null) {
+    const p = at ?? _c.copy(this.pos).setY(this.pos.y + this.hips);
+    const x = p.x, y = p.y, z = p.z;
+    this.C.ash.emit(n, (q, v) => { q[0] = x + (Math.random() - 0.5) * 0.7; q[1] = y + (Math.random() - 0.5) * 1.6; q[2] = z + (Math.random() - 0.5) * 0.7; v[0] = (Math.random() - 0.5) * speed; v[1] = (Math.random() - 0.3) * speed; v[2] = (Math.random() - 0.5) * speed; }, { life: 1.1, size: [0.2, 0.55], color: ASH });
+  }
+
+  // apart: hanging there in its black, then put back together from its ring out
+  updateApart(dt) {
+    const u = this.rig.u;
+    this.goal.copy(this.pos);
+    this.vel.multiplyScalar(Math.max(0, 1 - dt * 2.5));
+    if (this.rb) this.rb.setLinvel({ x: this.vel.x, y: this.vel.y, z: this.vel.z }, true);
+    const p = this.rb?.translation();
+    if (p) this.pos.set(p.x, p.y - this.hips, p.z);
+    this.tg.position.set(this.pos.x, this.pos.y + this.hips + 0.2, this.pos.z);
+    this.apartT -= dt;
+    if (this.apartT > 0) {
+      u.uDissolve.value = damp(u.uDissolve.value, 1.15, 6, dt);
+      if (Math.random() < dt * 14) this.ashBurst(2, 1.2);
+    } else {
+      this.rebuildT += dt;
+      const k = Math.min(1, this.rebuildT / DEAD.rebuild);
+      u.uDissolveSign.value = -1; u.uDissolve.value = -0.1 + 1.25 * k; // (back from the feet up, as it went)
+      if (Math.random() < dt * 20) this.C.ash.emit(2, (q, v) => { q[0] = this.pos.x + (Math.random() - 0.5) * 3; q[1] = this.pos.y + this.hips + (Math.random() - 0.5) * 3; q[2] = this.pos.z + (Math.random() - 0.5) * 3; v[0] = (this.pos.x - q[0]) * 2.5; v[1] = (this.pos.y + this.hips - q[1]) * 2.5; v[2] = (this.pos.z - q[2]) * 2.5; }, { life: 0.4, size: [0.25, 0.08], color: ASH });
+      if (k >= 1) {
+        u.uDissolveOn.value = 0; u.uDissolveSign.value = 1; u.uDissolve.value = 0;
+        this.state = 'fight';
+        this.tg.health = this.tg.maxHealth * DEAD.regrow;
+        this.stagger = 0;
+        this.cool = 0.8 + Math.random();
+        this.mark = null;
+        this.C.onRebuilt?.(this);
+      }
+    }
+    this.animate(dt);
+  }
+
+  // two lights on it: the black ring torn off its finger and burned away, and the body falls, only a body
+  finish(point) {
+    const C = this.C;
+    const at = this.ringAt(V(0, 0, 0));
+    C.sparks.emit(40, (q, v) => { q[0] = at.x; q[1] = at.y; q[2] = at.z; v[0] = (Math.random() - 0.5) * 7; v[1] = Math.random() * 5; v[2] = (Math.random() - 0.5) * 7; }, { life: 0.6, size: [0.09, 0], color: TORN });
+    this.ashBurst(40, 3, point);
+    if (this.ring) this.ring.visible = false;
+    C.audio.shatter?.();
+    const u = this.rig.u;
+    if (this.state === 'apart') { u.uDissolveSign.value = -1; u.uDissolve.value = -0.1; this.rebuilding = true; } // (what was apart falls back into a body, still)
+    this.finished = true;
+    this.beaten(_a.subVectors(this.pos, C.player.position).setY(0).normalize());
+    C.onFinished?.(this);
   }
 
   // a blow of green light swallowed: none of it lands, its light pulled into the figure, which it feeds
@@ -221,7 +325,7 @@ class Member {
 
   // (a wrecker whose chain breaks turns on Hal for a while)
   breakChain() {
-    if ((this.kind === 'wrecker' || this.kind === 'burner') && this.state !== 'fight') { this.state = 'fight'; this.fightT = 6 + Math.random() * 3; if (this.action?.post) this.endAction(1.2); }
+    if ((this.kind === 'wrecker' || this.kind === 'burner' || this.kind === 'breaker') && this.state !== 'fight') { this.state = 'fight'; this.fightT = this.kind === 'breaker' ? 3 + Math.random() * 2 : 6 + Math.random() * 3; if (this.action?.post) this.endAction(1.2); if (this.kind === 'breaker') { this.point(null); const m = this.rb?.mass() ?? 1; this.rb?.applyImpulse({ x: 0, y: -9 * m, z: 0 }, true); this.stagger = Math.max(this.stagger, 0.8); } } // (a breaker knocked off its post goes down the well a way)
     if (this.chainK <= 0) return;
     if (this.chainK > 0.5) this.C.audio.parry?.();
     this.chainK = 0;
@@ -282,11 +386,13 @@ class Member {
     }
     if (this.mode === 'hold') return this.animate(dt);
     if (this.state === 'down') return this.down(dt);
+    if (this.state === 'apart') return this.updateApart(dt);
     let look = _c.copy(hal);
     look.y += 1.2;
     if (this.side === 'will') look = this.thinkAlly(dt) ?? look;
     else if (this.side === 'rage') look = this.thinkRage(dt, hal) ?? look;
     else if (this.side === 'avarice') look = this.thinkAvarice(dt, hal) ?? look;
+    else if (this.side === 'death') look = this.thinkDeath(dt, hal) ?? look;
     else if (this.kind === 'wrecker' && this.state !== 'fight') look = this.thinkWrecker(dt) ?? look;
     else this.thinkFighter(dt, hal);
     this.fly(dt, look);
@@ -346,6 +452,30 @@ class Member {
     return null;
   }
 
+  // ---- the dead: close round him, slow and sure, at him for his heart or their black bolts from further off
+  thinkDeath(dt, hal) {
+    const C = this.C;
+    // (a breaker: at its post first, tearing at it; hit, it turns on him a while, and back)
+    if (this.kind === 'breaker' && this.state !== 'fight') return this.thinkBreaker(dt);
+    if (this.kind === 'breaker') { this.fightT -= dt; if (this.fightT <= 0 && !this.action && this.tower && !this.tower.down) { this.state = 'arrive'; return null; } }
+    if (this.action) { this.runAction(dt, hal); return this.action?.look?.() ?? null; }
+    this.orbit += this.orbitDir * dt * 0.38;
+    if (Math.random() < dt * 0.12) this.orbitDir *= -1;
+    if (Math.random() < dt * 0.1) this.alt = (Math.random() - 0.45) * 4;
+    const hover = this.exposed > 0 || this.stagger > 0.3, r = Math.min(this.range, 6.5 + (this.range - 11) * 0.6);
+    if (!hover) this.goal.set(hal.x + Math.sin(this.orbit) * r, hal.y + 0.6 + this.alt, hal.z + Math.cos(this.orbit) * r);
+    else this.goal.copy(this.pos);
+    // (a trail of their black off them as they go)
+    if (Math.random() < dt * 6) this.ashBurst(1, 0.6);
+    this.cool -= dt;
+    if (this.cool <= 0 && !hover && C.take(this)) {
+      if (!C.sees(this, C.halChest())) { this.endAction(0.6); this.orbitDir *= -1; return null; }
+      const d = this.pos.distanceTo(hal);
+      this.begin(d > 9 && Math.random() < 0.6 ? 'bolt' : 'grab');
+    }
+    return null;
+  }
+
   begin(kind, opts = {}) {
     const a = (this.action = { kind, phase: 'tell', t: 0, shots: 0, ...opts });
     if (kind === 'grab') {
@@ -399,7 +529,8 @@ class Member {
     if (a.kind === 'grab') {
       if (a.phase === 'tell') {
         this.goal.copy(this.pos);
-        C.gather(this.rig.bonePosition('hand_R', _c), a.t / GRAB.tell, 0.6, SPARK.avarice);
+        C.gather(this.rig.bonePosition('hand_R', _c), a.t / GRAB.tell, 0.6, this.side === 'death' ? SPARK.death : SPARK.avarice);
+        if (this.side === 'death' && Math.random() < dt * 20) C.ash.emit(1, (q, v) => { this.rig.bonePosition('hand_R', _b); q[0] = _b.x; q[1] = _b.y; q[2] = _b.z; v[0] = (Math.random() - 0.5) * 0.6; v[1] = 0.4; v[2] = (Math.random() - 0.5) * 0.6; }, { life: 0.5, size: [0.12, 0.3], color: ASH });
         if (a.t >= GRAB.tell) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = C.halChest().clone(); a.dir = _a.subVectors(a.to, this.pos).normalize().clone(); C.audio.whoosh?.(0.6, 0.6); }
       } else if (a.phase === 'dash') {
         this.goal.copy(a.to).addScaledVector(a.dir, 3).y -= this.hips;
@@ -413,14 +544,15 @@ class Member {
         }
         if (a.t > 1.1) this.endAction(2.2);
       } else {
-        // hung on him, drinking the ring's light
+        // hung on him, drinking the ring's light (the dead: its hand in his chest, for his heart)
         this.goal.copy(C.halChest()).addScaledVector(a.dir, -1.0).y -= this.hips + 0.15;
-        P.charge = Math.max(0, P.charge - GRAB.drain * dt);
+        const dead = this.side === 'death';
+        if (!dead) P.charge = Math.max(0, P.charge - GRAB.drain * dt);
         a.hurt = (a.hurt ?? 0) + dt;
-        if (a.hurt > 0.5) { a.hurt = 0; P.damage(GRAB.dps * 0.5, this.pos); }
-        C.feedFx(this);
+        if (a.hurt > 0.5) { a.hurt = 0; P.damage((dead ? DEAD.heartDps : GRAB.dps) * 0.5, this.pos); }
+        if (dead) { this.point(() => C.halChest()); C.heartFx(this); if (!a.told) { a.told = true; C.onHeart?.(this); } } else C.feedFx(this);
         if (P.shield && !P.shield.ending) { C.audio.clash?.(); this.shove(hal); this.endAction(2); return; }
-        if (a.t > GRAB.feed) this.endAction(2.6 + Math.random());
+        if (a.t > (dead ? DEAD.feed : GRAB.feed)) this.endAction(2.6 + Math.random());
       }
       return;
     }
@@ -546,6 +678,24 @@ class Member {
     return anchor;
   }
 
+  // one of the dead at its post (the crypt's seal): under it, its hands on it, tearing (`DEAD.tear` a second)
+  thinkBreaker(dt) {
+    const tw = this.tower;
+    if (!tw || tw.down) { this.state = 'fight'; this.fightT = 1e9; return null; }
+    this.slotA ??= Math.random() * Math.PI * 2;
+    const anchor = (this.anchor ??= V(0, 0, 0));
+    tw.anchor(0.6, this.slotA, anchor);
+    this.goal.copy(anchor).y -= 1.3 + this.hips;
+    if (this.state === 'arrive' && this.pos.distanceTo(this.goal) < 2.2) { this.state = 'tear'; this.C.audio.growl?.(0.6, 0.8); }
+    if (this.state === 'tear') {
+      tw.wreckers++;
+      if (this.C.wrecking && !tw.held && this.stagger <= 0) tw.integrity = Math.max(0, tw.integrity - DEAD.tear * (tw.drain ?? 1) * dt);
+      if (!this.pointing) this.point(anchor);
+      if (Math.random() < dt * 8) this.ashBurst(1, 1.2, anchor);
+    }
+    return anchor;
+  }
+
   // the mouth, where the blood comes out: in front of the head, along the way it faces
   mouthAt(out) {
     this.rig.bonePosition('head', out);
@@ -606,6 +756,7 @@ class Member {
     const C = this.C;
     if (this.side === 'rage') return this.downRage(dt);
     if (this.side === 'avarice') return this.downAvarice(dt);
+    if (this.side === 'death') return this.downDeath(dt);
     this.vel.multiplyScalar(Math.max(0, 1 - dt * 1.5));
     this.vel.y -= dt * 2;
     this.pos.addScaledVector(this.vel, dt);
@@ -669,6 +820,31 @@ class Member {
     this.animate(dt);
   }
 
+  // one of the dead ended: what was apart back together at once, then it falls (to whatever's under it, or out of the
+  // battle's floor), lies there a body, and goes to ash
+  downDeath(dt) {
+    const C = this.C, u = this.rig.u;
+    if (this.rebuilding) { u.uDissolve.value = Math.min(1.2, u.uDissolve.value + dt * 3); if (u.uDissolve.value >= 1.2) { this.rebuilding = false; u.uDissolveOn.value = 0; u.uDissolveSign.value = 1; u.uDissolve.value = 0; } }
+    if (this.restY === undefined) this.restY = C.groundUnder?.(this.pos) ?? C.floor;
+    if (!this.lying) {
+      this.vel.x *= Math.max(0, 1 - dt * 1.5); this.vel.z *= Math.max(0, 1 - dt * 1.5);
+      this.vel.y -= dt * 14;
+      this.pos.addScaledVector(this.vel, dt);
+      // (limp: tipped over onto its back as it goes)
+      this.pivot.rotation.x = damp(this.pivot.rotation.x, -1.45, 2.5, dt);
+      this.flyState.k = damp(this.flyState.k, 0, 3, dt);
+      if (this.pos.y + this.hips <= this.restY + 0.22) { this.pos.y = this.restY + 0.2 - this.hips; this.lying = true; this.t = 0; C.audio.impact?.(0.3); this.ashBurst(20, 1.5); }
+    } else if (this.t > (C.bodiesStay ?? 6)) {
+      // (and to ash, from the feet up)
+      const k = Math.min(1, (this.t - (C.bodiesStay ?? 6)) / 2.4);
+      u.uDissolveOn.value = 1; u.uDissolveSign.value = 1; u.uEdgeColor.value.setRGB(0.2, 0.18, 0.3);
+      u.uDissolve.value = -0.1 + 1.25 * k;
+      if (Math.random() < 0.5) this.ashBurst(1, 0.6);
+      if (k >= 1) { this.gone = true; this.holder.removeFromParent(); }
+    }
+    this.animate(dt);
+  }
+
   // ---- ours: at the post, a bolt at whoever's nearest it (wreckers first), every few seconds
   thinkAlly(dt) {
     const C = this.C, tw = this.tower;
@@ -723,11 +899,14 @@ export class FearCorps {
     this.sparks = new Particles(600, { additive: true, gravity: -6, drag: 0.6 });
     this.flare = new Particles(300, { additive: true, drag: 3 });
     this.blood = new Particles(1800, { additive: true, drag: 0.5 }); // (the Reds')
-    scene.add(this.sparks.points, this.flare.points, this.blood.points);
+    this.ash = new Particles(1400, { additive: false, soft: 0.5, puffy: true, gravity: 0.4, drag: 1.4, turbulence: 0.7 }); // (the Black Lanterns')
+    scene.add(this.sparks.points, this.flare.points, this.blood.points, this.ash.points);
     const boltGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.1, 6).rotateX(Math.PI / 2);
     this.boltMesh = {};
-    for (const side of ['fear', 'will', 'love']) {
-      const m = new THREE.InstancedMesh(boltGeo, new THREE.MeshBasicMaterial({ color: (side === 'fear' ? FEAR : side === 'love' ? LOVE : WILL).clone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 96);
+    for (const side of Object.keys(BOLT_COL)) {
+      // (the dead's black drawn over what's behind it, not added to it)
+      const dark = side === 'death';
+      const m = new THREE.InstancedMesh(dark ? boltGeo.clone().scale(1.4, 1.4, 1) : boltGeo, new THREE.MeshBasicMaterial({ color: BOLT_COL[side].clone(), transparent: true, opacity: dark ? 0.92 : 1, blending: dark ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false }), 96);
       m.count = 0;
       m.frustumCulled = false;
       scene.add(m);
@@ -772,6 +951,12 @@ export class FearCorps {
     return !hit || hit.timeOfImpact > len - 0.8;
   }
   isMember(c) { return this.members.some((m) => m.col === c); }
+
+  // the height of whatever fixed thing is under a point (the floor of the battle's space if nothing is)
+  groundUnder(p) {
+    const hit = this.physics.world.castRay(new RAPIER.Ray({ x: p.x, y: p.y + 1.5, z: p.z }, { x: 0, y: -1, z: 0 }), 400, true, undefined, undefined, undefined, undefined, (c) => c.handle !== this.player.collider?.handle && !this.isMember(c) && !c.isSensor() && c.parent()?.isFixed?.() !== false);
+    return hit ? p.y + 1.5 - hit.timeOfImpact : this.floor;
+  }
 
   removeBody(m) {
     if (!m.rb) return;
@@ -839,6 +1024,13 @@ export class FearCorps {
     this.sparks.emit(2, (q, v) => { const s = Math.random(); q[0] = from.x + (to.x - from.x) * s * 0.3; q[1] = from.y + (to.y - from.y) * s * 0.3; q[2] = from.z + (to.z - from.z) * s * 0.3; v[0] = (to.x - q[0]) * 4; v[1] = (to.y - q[1]) * 4; v[2] = (to.z - q[2]) * 4; }, { life: 0.25, size: [0.06, 0.02], color: FED });
   }
 
+  // one of the dead with its hand in his chest: his light pulled out of him as dark motes into its hand
+  heartFx(m) {
+    const from = this.halChest(), to = m.rig.bonePosition('hand_R', _b);
+    this.ash.emit(1, (q, v) => { const s = Math.random() * 0.3; q[0] = from.x + (to.x - from.x) * s; q[1] = from.y + (to.y - from.y) * s; q[2] = from.z + (to.z - from.z) * s; v[0] = (to.x - q[0]) * 3; v[1] = (to.y - q[1]) * 3; v[2] = (to.z - q[2]) * 3; }, { life: 0.3, size: [0.1, 0.03], color: ASH });
+    this.sparks.emit(1, (q, v) => { q[0] = from.x; q[1] = from.y; q[2] = from.z; v[0] = (to.x - from.x) * 3; v[1] = (to.y - from.y) * 3; v[2] = (to.z - from.z) * 3; }, { life: 0.25, size: [0.05, 0.01], color: FED });
+  }
+
   // how far a stream from `from` along `dir` gets before something solid stops it (a rock; not the shield, not one of
   // them, not Hal)
   reachOf(m, from, dir, max) {
@@ -851,7 +1043,8 @@ export class FearCorps {
   charge(m, k) {
     if (Math.random() > 0.6) return;
     const at = m.hand;
-    this.flare.emit(1, (q, v) => { q[0] = at.x; q[1] = at.y; q[2] = at.z; v[0] = v[1] = v[2] = 0; }, { life: 0.12, size: [0.25 + 0.6 * Math.min(1, k), 0], color: [[3, 2, 0.4, 1], [1.5, 0.6, 0.05, 0]] });
+    this.flare.emit(1, (q, v) => { q[0] = at.x; q[1] = at.y; q[2] = at.z; v[0] = v[1] = v[2] = 0; }, { life: 0.12, size: [0.25 + 0.6 * Math.min(1, k), 0], color: m.side === 'death' ? SPARK.death : [[3, 2, 0.4, 1], [1.5, 0.6, 0.05, 0]] });
+    if (m.side === 'death') this.ash.emit(1, (q, v) => { q[0] = at.x; q[1] = at.y; q[2] = at.z; v[0] = (Math.random() - 0.5) * 0.5; v[1] = 0.3; v[2] = (Math.random() - 0.5) * 0.5; }, { life: 0.4, size: [0.15, 0.35], color: ASH });
   }
 
   fire(m, from) {
@@ -859,8 +1052,9 @@ export class FearCorps {
     if (p.flying) at.addScaledVector(p.vel, lead * 0.8);
     at.x += (Math.random() - 0.5) * 0.9; at.y += (Math.random() - 0.5) * 0.6; at.z += (Math.random() - 0.5) * 0.9;
     const vel = at.sub(from).normalize().multiplyScalar(BOLT.speed);
-    this.bolts.push({ side: 'fear', pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m });
-    this.flare.emit(5, (q, v) => { q[0] = from.x; q[1] = from.y; q[2] = from.z; v[0] = vel.x * 0.05 + (Math.random() - 0.5); v[1] = vel.y * 0.05 + (Math.random() - 0.5); v[2] = vel.z * 0.05 + (Math.random() - 0.5); }, { life: 0.16, size: [0.3, 0], color: [[4, 2.6, 0.5, 1], [2, 0.7, 0.05, 0]] });
+    const dead = m.side === 'death';
+    this.bolts.push({ side: dead ? 'death' : 'fear', enemy: true, pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m });
+    this.flare.emit(5, (q, v) => { q[0] = from.x; q[1] = from.y; q[2] = from.z; v[0] = vel.x * 0.05 + (Math.random() - 0.5); v[1] = vel.y * 0.05 + (Math.random() - 0.5); v[2] = vel.z * 0.05 + (Math.random() - 0.5); }, { life: 0.16, size: [0.3, 0], color: dead ? SPARK.death : [[4, 2.6, 0.5, 1], [2, 0.7, 0.05, 0]] });
     this.audio.droneShot?.();
   }
 
@@ -869,7 +1063,7 @@ export class FearCorps {
     const miss = Math.random() < ALLY.miss;
     if (miss) at.add(_a.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).setLength(3 + Math.random() * 2));
     const vel = at.sub(from).normalize().multiplyScalar(ALLY.speed);
-    this.bolts.push({ side: m.bolt === 'love' ? 'love' : 'will', pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m, target: miss ? null : target });
+    this.bolts.push({ side: BOLT_COL[m.bolt] && m.bolt !== 'death' ? m.bolt : 'will', light: m.bolt ?? 'will', pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m, target: miss ? null : target });
   }
 
   lanceFor(m) {
@@ -901,10 +1095,10 @@ export class FearCorps {
       b.t += dt;
       b.prev.copy(b.pos);
       if (b.back && b.owner.alive) b.vel.lerp(_a.subVectors(b.owner.tg.position, b.pos).setLength(BOLT.speed * 1.3), Math.min(1, dt * 8));
-      if (b.side !== 'fear' && b.target?.alive) b.vel.lerp(_a.subVectors(b.target.tg?.position ?? b.target.pos, b.pos).setLength(ALLY.speed), Math.min(1, dt * 4));
+      if (!b.enemy && b.target?.alive) b.vel.lerp(_a.subVectors(b.target.tg?.position ?? b.target.pos, b.pos).setLength(ALLY.speed), Math.min(1, dt * 4));
       b.pos.addScaledVector(b.vel, dt);
       let done = b.t > BOLT.life;
-      if (b.side !== 'fear') {
+      if (!b.enemy) {
         const tg = b.target;
         if (tg?.alive && b.pos.distanceTo(tg.tg?.position ?? tg.pos) < 1.1) {
           this.allyHit(tg, b.owner, b.pos);
@@ -928,7 +1122,7 @@ export class FearCorps {
               if (!P.shield.blocks(b.prev)) P.shield.ripple(at);
               this.audio.shieldHit?.(0.5);
             } else if (h === player.collider?.handle) { P.damage(BOLT.damage, b.prev); this.onHurtHal?.(b.owner); }
-            this.impact(at, 'fear');
+            this.impact(at, b.side);
             done = true;
           }
         }
@@ -937,7 +1131,7 @@ export class FearCorps {
       if (!done) keep.push(b);
     }
     this.bolts = keep;
-    for (const side of ['fear', 'will', 'love']) {
+    for (const side of Object.keys(this.boltMesh)) {
       const mesh = this.boltMesh[side];
       let n = 0;
       for (const b of keep) {
@@ -957,11 +1151,17 @@ export class FearCorps {
     if (!m.alive) return;
     // (green light is the orange's food, as Hal's constructs are: violet it can't take)
     if (m.side === 'avarice' && m.stilled <= 0 && m.exposed <= 0 && by.bolt !== 'love') { m.eat(by.damage, at, 'bolt'); return; }
+    // (the dead: the bolt's light marks it, or with another's ends it; apart, it only scatters it)
+    if (m.side === 'death') {
+      if (m.lightHit(by.bolt ?? 'will', at)) { this.impact(at, BOLT_COL[by.bolt] ? by.bolt : 'will'); return; }
+      if (m.state === 'apart') { m.scatter(at); return; }
+    }
     m.tg.health -= by.damage;
     m.flash = 0.12;
     if (m.state === 'chain' && Math.random() < ALLY.breaks) { m.breakChain(); m.state = 'arrive'; m.stagger = 0.5; }
+    if (m.state === 'tear' && Math.random() < ALLY.breaks) m.breakChain();
     this.impact(at, by.bolt === 'love' ? 'love' : 'will');
-    if (m.tg.health <= 0) m.beaten(_a.subVectors(m.pos, by.pos).normalize());
+    if (m.tg.health <= 0) { if (m.side === 'death') m.apart(_a.subVectors(m.pos, by.pos).normalize()); else m.beaten(_a.subVectors(m.pos, by.pos).normalize()); }
   }
 
   impact(at, side) {
@@ -1004,6 +1204,7 @@ export class FearCorps {
     this.sparks.update(dt, t, cam, r);
     this.flare.update(dt, t, cam, r);
     this.blood.update(dt, t, cam, r);
+    this.ash.update(dt, t, cam, r);
   }
 
   // one of them taken out of the battle by the story (not beaten: its rig handed back through onGone)

@@ -13,7 +13,7 @@ import { settingsMenu } from './ui/Settings.js';
 import { assetUrl, trackAssets } from './engine/Assets.js';
 import { loadCharacters, CORE_SCAN_COUNT, PART_SCANS } from './characters/Characters.js';
 import { Story, chapterMenu } from './story/Story.js';
-import { Save, CorpsSave, CoastSave, PrisonerSave, ProbationSave, ExileSave, SapphireSave, FearSave, RageSave, RoamSave, PARTS, partOf, takeResume, latestCheckpoint, freeRoamOpen, moveFreeRoam } from './engine/Save.js';
+import { Save, CorpsSave, CoastSave, PrisonerSave, ProbationSave, ExileSave, SapphireSave, FearSave, RageSave, NightSave, RoamSave, PARTS, partOf, takeResume, latestCheckpoint, freeRoamOpen, moveFreeRoam } from './engine/Save.js';
 
 const POSTERS = ['airforce', 'jets', 'testpilot', 'flightseat', 'sidewall', 'squadron', 'whitejet'];
 // the loading screen's stages after the title, [key, what it says, its share of the bar] (the shares
@@ -59,6 +59,9 @@ LOAD_PLANS.hope = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym
 LOAD_PLANS.bloodlake = [['code', 'Loading chapter files', 1], ['props', 'Loading Ysmault', 1], ['scene', 'Building the lake of blood', 2], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.odym = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym', 1], ['scene', 'Building the plateau', 2], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.convoy = [['code', 'Loading chapter files', 1], ['props', 'Loading the lane', 1], ['scene', 'Building the convoy', 2], ['shaders', 'Getting the light right', 2]];
+// Part Ten: the funeral home (its street and its basement, and Ryut's battery), the crypt on Oa
+LOAD_PLANS.william = [['code', 'Loading chapter files', 1], ['props', 'Loading the house', 2], ['scene', 'Building the street and the room', 2], ['ryut', 'Building Ryut', 1], ['shaders', 'Getting the light right', 2]];
+LOAD_PLANS.crypt = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['crypt', 'Building the crypt', 2], ['shaders', 'Getting the light right', 3]];
 // each part's code, loaded when it's chosen (Part Six's brings the whole valley and its town with it)
 const PART_CODE = {
   corps: () => import('./story/Corps.js').then((m) => m.Corps),
@@ -69,6 +72,7 @@ const PART_CODE = {
   sapphire: () => import('./story/Sapphire.js').then((m) => m.Sapphire),
   fear: () => import('./story/Fear.js').then((m) => m.Fear),
   rage: () => import('./story/Rage.js').then((m) => m.Rage),
+  night: () => import('./story/Night.js').then((m) => m.Night),
   roam: () => import('./story/Roam.js').then((m) => m.FreeRoam), // (free roam: its own, every part's after Six)
 };
 
@@ -182,7 +186,7 @@ export async function boot() {
 
 // Title card: Begin, or Continue (the checkpoint played last, in whichever part) / Parts / Chapters
 // / New game once there's a save; Part Two once Part One is finished, Part Three once Part Two is, and
-// so on to Part Nine. A restart from the pause menu reloads the page and lands here with the
+// so on to Part Ten. A restart from the pause menu reloads the page and lands here with the
 // checkpoint to resume. Resolves with { part, id }.
 async function titleFlow(ui, settings) {
   const resume = takeResume();
@@ -194,7 +198,7 @@ async function titleFlow(ui, settings) {
     return r;
   }
   for (;;) {
-    const save = Save.load(), corps = CorpsSave.load(), coast = CoastSave.load(), prisoner = PrisonerSave.load(), probation = ProbationSave.load(), exile = ExileSave.load(), sapphire = SapphireSave.load(), fear = FearSave.load(), rage = RageSave.load();
+    const save = Save.load(), corps = CorpsSave.load(), coast = CoastSave.load(), prisoner = PrisonerSave.load(), probation = ProbationSave.load(), exile = ExileSave.load(), sapphire = SapphireSave.load(), fear = FearSave.load(), rage = RageSave.load(), night = NightSave.load();
     // Part One's end card went on to Part Two before `free` was saved, so those saves still read
     // "The ring's power" (the user, 2026-11-18: "stuck at the ring's power chapter"). Part One is done.
     if (save.checkpoint === 'powers' && corps.reached.length && !save.reached.includes('free')) Save.update((d) => { d.checkpoint = 'free'; d.reached.push('free'); });
@@ -208,6 +212,7 @@ async function titleFlow(ui, settings) {
       ...(exile.reached.includes('yellow') || sapphire.reached.length ? [SapphireSave] : []),
       ...(sapphire.reached.includes('hand') || fear.reached.length ? [FearSave] : []),
       ...(fear.reached.includes('laws') || rage.reached.length ? [RageSave] : []),
+      ...(rage.reached.includes('ryut') || night.reached.length ? [NightSave] : []),
     ];
     const short = (p) => p.label.split(' · ')[0], last = short(parts.at(-1)).replace('Part ', '');
     const latest = latestCheckpoint();

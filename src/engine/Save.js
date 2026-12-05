@@ -150,6 +150,15 @@ export const RAGE_CHECKPOINTS = [
   { id: 'ryut', label: 'Sector 666', clock: 'RYUT · SECTOR 666' },
 ];
 
+// Part Ten, "Blackest Night" (the user's go, 2026-12-06, from my outline the day before: memory's part-ten-plan): Geoff
+// Johns's Blackest Night (2009-10) without the rest of the DC universe. Act One, Rise: Black Hand's origin (Green Lantern
+// vol. 4 #43), the crypt on Oa, Coast City's day of remembrance; Act Two, the leaders of the Corps gathered; Act Three,
+// Coast City, Nekron, the white light. Listed as each chapter is built.
+export const NIGHT_CHECKPOINTS = [
+  { id: 'william', label: 'William Hand', clock: 'COAST CITY · 1:56 AM' },
+  { id: 'crypt', label: 'The crypt', clock: 'OA · THE CRYPT OF THE CORPS' },
+];
+
 function readCookie(key) {
   const m = document.cookie.match(new RegExp(`(?:^|; )${key}=([^;]*)`));
   return m ? decodeURIComponent(m[1]) : null;
@@ -234,8 +243,9 @@ export const ExileSave = createSave({ part: 'exile', key: 'gl_exile_v1', checkpo
 export const SapphireSave = createSave({ part: 'sapphire', key: 'gl_sapphire_v1', checkpoints: SAPPHIRE_CHECKPOINTS, label: 'Part Seven · Sapphire', first: 'ask' });
 export const FearSave = createSave({ part: 'fear', key: 'gl_fear_v1', checkpoints: FEAR_CHECKPOINTS, label: 'Part Eight · Fear', first: 'monday' });
 export const RageSave = createSave({ part: 'rage', key: 'gl_rage_v1', checkpoints: RAGE_CHECKPOINTS, label: 'Part Nine · Rage', first: 'stray' });
+export const NightSave = createSave({ part: 'night', key: 'gl_night_v1', checkpoints: NIGHT_CHECKPOINTS, label: 'Part Ten · Blackest Night', first: 'william' });
 export const RoamSave = createSave({ part: 'roam', key: 'gl_roam_v1', checkpoints: ROAM_CHECKPOINTS, label: 'Free roam', first: 'world' });
-export const PARTS = { awakening: Save, corps: CorpsSave, coast: CoastSave, prisoner: PrisonerSave, probation: ProbationSave, exile: ExileSave, sapphire: SapphireSave, fear: FearSave, rage: RageSave, roam: RoamSave };
+export const PARTS = { awakening: Save, corps: CorpsSave, coast: CoastSave, prisoner: PrisonerSave, probation: ProbationSave, exile: ExileSave, sapphire: SapphireSave, fear: FearSave, rage: RageSave, night: NightSave, roam: RoamSave };
 
 // Free roam is open once Part Six is finished.
 export const freeRoamOpen = () => ExileSave.load().reached.includes('yellow') || RoamSave.load().reached.length > 0;

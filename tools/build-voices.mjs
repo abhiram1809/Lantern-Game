@@ -488,6 +488,28 @@ const CHARACTERS = {
     fx: [['hp', 80], ['highshelf', 6000, -2], ['comp', { thr: -20, ratio: 2.5 }], ['reverb', { rt: 1.6, pre: 0.02, wet: 0.16, damp: 0.45 }]],
     tail: 0.4,
   },
+  // Part Ten: a black power ring (the dead's call: "Rise"), William Hand risen, and Torvin of the crypt, dead
+  blring: {
+    desc: 'A black power ring: a dead, hollow whisper, very low, many voices under it, no breath in it',
+    voice: { mix: [['am_onyx', 0.6], ['bf_isabella', 0.4]] }, speed: 0.8, f0: 0, formant: 0.9,
+    fx: [['hp', 60], ['octave', 0.5, 0.5, 0.006], ['octave', 0.75, 0.2, 0.012], ['lp', 5200], ['sat', 1.6, 0.3], ['comp', { thr: -24, ratio: 4 }],
+      ['reverb', { rt: 2.6, pre: 0.03, wet: 0.3, damp: 0.5, er: 0.2 }]],
+    tail: 0.9,
+  },
+  dhand: {
+    desc: 'William Hand, dead and risen: his own quiet voice gone flat and slow and cold, the dark under it',
+    voice: 'am_echo', speed: 0.84, f0: 100, formant: 0.96,
+    fx: [['hp', 70], ['octave', 0.5, 0.22, 0.008], ['lowshelf', 180, 2], ['peak', 2600, 1, 1], ['comp', { thr: -20, ratio: 3 }],
+      ['reverb', { rt: 1.4, pre: 0.01, wet: 0.2, damp: 0.4 }]],
+    tail: 0.5,
+  },
+  dtorvin: {
+    desc: 'Torvin, a Green Lantern, dead and risen as a Black Lantern: a rough alien voice gone hollow and bitter, the dark under it',
+    voice: 'am_michael', speed: 0.9, f0: 96, formant: 0.93,
+    fx: [['hp', 70], ['octave', 0.5, 0.3, 0.008], ['growl', 30, 0.08], ['lowshelf', 160, 2], ['comp', { thr: -20, ratio: 3 }],
+      ['reverb', { rt: 1.6, pre: 0.02, wet: 0.22, damp: 0.45 }]],
+    tail: 0.5,
+  },
   // (Ophidian, the light's own voice once it names itself: the orange light's, as it was)
   ophidian: {
     desc: 'Ophidian, the entity of avarice in the orange battery: low, close, coaxing, many voices whispering under it',

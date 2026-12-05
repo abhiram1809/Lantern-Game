@@ -65,6 +65,11 @@ the Blue Lanterns, who takes Hal to Odym, where Ganthet and Sayd have something 
 Lanterns' lake of blood, where Sinestro hangs over the blood and Hal goes in alone to get him; and what Laira's red ring
 does when she's gone. (After Geoff Johns's "Rage of the Red Lanterns", 2008; "Agent
 Orange", 2009, is its second act, still to come.)
+**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; being built, two chapters so far): two in the
+morning outside the Hand family's funeral home, its windows going dark one at a time; in its basement the Guardian Scar
+and the first black ring, and William Hand rises; on Oa, Torvin's funeral in the crypt of the Corps, until the black
+rings come down the well and the dead get up, again and again; Scar's betrayal; and the climb out with the crypt's dead
+behind you. (After Geoff Johns's *Blackest Night*, 2009-10, without the rest of the DC universe.)
 
 ## Run
 
@@ -199,12 +204,12 @@ and a health bar mark it, and hits pop damage numbers.
 
 Progress saves automatically at each checkpoint, to `localStorage` with a cookie mirror as a
 fallback. Each part has its own save (`gl_awakening_v1`, `gl_corps_v1`, `gl_coast_v1`,
-`gl_prisoner_v1`, `gl_probation_v1`, `gl_exile_v1`, `gl_sapphire_v1`, `gl_fear_v1`); constructs
+`gl_prisoner_v1`, `gl_probation_v1`, `gl_exile_v1`, `gl_sapphire_v1`, `gl_fear_v1`, `gl_rage_v1`, `gl_night_v1`); constructs
 learned in any carry over. The title screen offers **Continue**, **New game** and **Chapters** (any
 checkpoint reached so far), **Part Two: The Corps** once Part One is finished, and **Part Three:
 Coast City** once Part Two is, **Part Four: The Prisoner** once Part Three is, **Part Five:
 Probation** once Part Four is, **Part Six: Exile** once Part Five is, **Part Seven: Sapphire** once Part Six
-has reached the yellow light, **Part Eight: Fear** once Part Seven is finished, and **Part Nine: Rage** once Part Eight is (each part's end card goes to free roam, where the next part is offered). The pause menu can resume, restart the current checkpoint, jump to a
+has reached the yellow light, **Part Eight: Fear** once Part Seven is finished, **Part Nine: Rage** once Part Eight is, and **Part Ten: Blackest Night** once Part Nine is (each part's end card goes to free roam, where the next part is offered). The pause menu can resume, restart the current checkpoint, jump to a
 chapter, open Settings (voices and the controller), or quit to the title.
 
 | Checkpoint | Where it puts you |
@@ -342,6 +347,13 @@ Part Nine:
 | `okaara` | Okaara: down over Larfleeze's hoard with the squad; the Orange Lanterns out of the heaps; Gretti taken; into the great heap after Larfleeze; his story |
 | `avarice` | Agent Orange: the orange battery in Hal's hands; Ophidian, and Laira as the light shows her; Larfleeze takes it back; the fight; the blue ring's question; the ring gone |
 | `ryut` | Sector 666: Ash and Saarek on Ryut; the black battery; the hands out of the ground; the end of Part Nine |
+
+Part Ten:
+
+| Checkpoint | Where it puts you |
+| --- | --- |
+| `william` | William Hand: the Hand family's funeral home from the street at two in the morning; the basement, Scar, the first black ring; Ryut's battery |
+| `crypt` | The crypt: Torvin's funeral under Oa; the black rings into the vaults; Scar's betrayal; the dead on the floor, up the well, the seal |
 
 For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#lantern`.
 
@@ -972,6 +984,27 @@ of the Red Lanterns*, #36-38), its second "Agent Orange" (#39-42). Built so far:
    are so loud he can't hear: "We woke it." Two monstrous hands come up out of the ground under them. Their rings lie in
    the ash and go out. (The comics', the prelude to *Blackest Night*: Ash and Saarek, Scar's errand, Saarek and the dead,
    the battery, the hands. Ours: the words, Ryut as built, the rings in the ash.) **The end of Part Nine.**
+
+### Part Ten: Blackest Night
+
+Geoff Johns's *Blackest Night* (*Green Lantern* vol. 4 #43-52, *Blackest Night* #0-8, 2009-10), Green Lantern only. Being
+built: its first two chapters.
+
+1. **William Hand** (the cold open): Coastville, two in the morning. The Hand family's funeral home from across the street,
+   its family's windows lit upstairs, going dark one at a time; one sound, and the crickets stop. In the basement William
+   Hand lies on his own table with the heart of Atrocitus's machine in his hands. Scar comes out of the dark, pleased with
+   what he's given, and brings up the first black ring: "William Hand of Earth. Rise." The black goes up him; he sits up,
+   his eyes white. He calls the dead, and on Ryut the black battery sends out its rings. (The comics', *Green Lantern*
+   vol. 4 #43: Hand kills his family and himself, and Scar raises him the first Black Lantern; the family's mark is the
+   Black Lanterns' symbol. Ours: what's shown of it, which is none of the killing; the house; the words but the ring's.)
+2. **The crypt**: on Oa, the Corps bury Torvin, killed by the Reds in the convoy, in the crypt of the Corps, a well of
+   vaults under the city. Then the black rings come down the well into the vaults, and Torvin gets up out of his. A Guardian
+   orders him back to his rest; Scar kills him from behind, takes the other into her black, and leaves up the well. The
+   dead come out of the vaults: green light knocks them apart, and they put themselves back together. Kilowog calls them
+   up the well; Abin Sur's vault is empty; at the mouth he closes the seal while Hal keeps the dead off it, and goes out
+   through it last. (The comics', *Blackest Night* #1: Scar kills a Guardian and makes prisoners of the rest, the black
+   rings take the crypt on Oa; only light with another light beside it ends one of the dead. Ours: Torvin's funeral, the
+   crypt as built, the fight, the climb and the seal, the words but the ring's.)
 
 ## Characters and movement
 

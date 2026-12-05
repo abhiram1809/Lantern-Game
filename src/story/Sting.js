@@ -331,7 +331,7 @@ export const StingChapter = {
     this.ryActive = false;
     this.ambience();
     const { RoamSave } = await import('../engine/Save.js');
-    const pick = await ui.screen({ kicker: 'Part Nine · Rage', title: 'THE END', subtitle: 'of Part Nine', body: 'Sinestro is free, Laira is dead, and Hal has worn the red and the blue and given them both back. Larfleeze keeps his light. And on Ryut, in Sector 666, the dead are awake. Part Ten, Black Hand, is to come.', buttons: ['Free roam', 'Quit to title'] });
+    const pick = await ui.screen({ kicker: 'Part Nine · Rage', title: 'THE END', subtitle: 'of Part Nine', body: 'Sinestro is free, Laira is dead, and Hal has worn the red and the blue and given them both back. Larfleeze keeps his light. And on Ryut, in Sector 666, the dead are awake. Part Ten, Blackest Night, opens from the title.', buttons: ['Free roam', 'Quit to title'] });
     if (pick === 0) { RoamSave.resumeAfterReload('world'); await new Promise(() => {}); return; }
     location.hash = '';
     location.reload();

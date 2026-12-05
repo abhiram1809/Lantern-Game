@@ -7,13 +7,14 @@
 // shot), and saves a capture `lag` seconds into every line (`__game.shot`) to `SHOT_DIR`.
 // The engine is left paused (`__game.engine.paused`), so only these steps move the game: with the pane in
 // view the game's own loop ran on beside them, a line came at a different time each run, and by the time a
-// second call looked at a pose the story had moved on. `onFrame(M, s)` may set `M.done` to stop at a moment.
+// second call looked at a pose the story had moved on. `onFrame(M, s)` may set `M.done` to stop at a moment. `cuts`
+// (seconds) also saves a capture that long after every cut of the camera (a cutscene's shots that have no line in them).
 const ch = new MessageChannel();
 let res = null;
 ch.port1.onmessage = () => { const r = res; res = null; r?.(); };
 export const yieldNow = () => new Promise((r) => { res = r; ch.port2.postMessage(0); });
 
-export function run(step, prefix, { maxT = 240, lag = 1.3, every = 0, max = 48, onFrame } = {}) {
+export function run(step, prefix, { maxT = 240, lag = 1.3, every = 0, max = 48, cuts = 0, onFrame } = {}) {
   const M = (window.M = { done: false, t: 0, flags: [], lines: [], shots: 0, err: null, pend: [] });
   (async () => {
     try {
@@ -25,12 +26,17 @@ export function run(step, prefix, { maxT = 240, lag = 1.3, every = 0, max = 48, 
       g.engine.paused = true;
       ui.say = (o) => { M.lines.push(`${M.t.toFixed(1)} ${o.who}: ${String(o.text).slice(0, 46)}`); M.pend.push(M.t + lag); return say0(o); };
       ui.say.__raw = say0; // (a second run on the same page wraps the game's own, not the first run's)
+      if (cuts) {
+        const d = s.director, cut0 = d.cut.__raw ?? d.cut.bind(d);
+        d.cut = (...a) => { M.pend.push(M.t + cuts); M.pend.sort((x, y) => x - y); M.lines.push(`${M.t.toFixed(1)} (cut)`); return cut0(...a); };
+        d.cut.__raw = cut0;
+      }
       const bones = ['head', 'hand_L', 'hand_R', 'foot_L', 'foot_R', 'hips'], prev = {};
       let started = false;
       for (let i = 0; i < 30 * maxT && !M.done; i++) {
         g.engine.frame(1 / 30, false);
         if (i % 5 === 0) await yieldNow();
-        if (!started) { if (document.querySelector('#loading')?.className !== 'done') continue; started = true; }
+        if (!started) { if (g.ui.load && document.querySelector('#loading')?.className !== 'done') continue; started = true; } // (ui.load goes null at once; the class waits for a frame the stepping never gives it)
         M.t += 1 / 30;
         onFrame?.(M, s);
         for (const [name, rig] of [['hal', p.rig], ['carol', s.carol], ['sap', s.sap]]) {

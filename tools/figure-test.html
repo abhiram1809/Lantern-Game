@@ -3,7 +3,8 @@
      /tools/figure-test.html then window.sheet('laira', { red: 0 }) saves front, three-quarter, profile and the face through
      the dev server's /__shot (SHOT_DIR). Scans: laira (createLaira), saint_walker, sayd, larfleeze (createCharacter); and
      from Abin Sur's scan redlantern, sinestro (yellow), amon (his ring's), scorps (a Sinestro Corpsman), guard (Korugar's
-     in yellow), with `{ yellow }` for the sweep; atrocitus, arkillo. ringShot(name, 'red' | 'fear'). -->
+     in yellow), blacklantern (`{ seed }`), torvin (a Corpsman with the Black Lanterns' sweep, `{ yellow }`), with `{ yellow }` for the
+     sweep; black_hand (William Hand risen, `{ yellow }`); atrocitus, arkillo. ringShot(name, 'red' | 'fear' | 'black'). -->
 <html>
 <head><meta charset="utf-8"><title>Figure test</title>
 <style>body { margin: 0; background: #1c1c1e; } canvas { display: block; }</style>
@@ -14,8 +15,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern } from '/src/characters/Characters.js';
-import { redRing, fearRing, orangeRing, blueRing } from '/src/story/Exile.js';
+import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern, createCorpsman, createBlackLantern, blackLantern, createWilliamHand, blackHand } from '/src/characters/Characters.js';
+import { redRing, fearRing, orangeRing, blueRing, blackRing } from '/src/story/Exile.js';
 import { Animator } from '/src/characters/Rig.js';
 import { still, POSES } from '/src/characters/Poses.js';
 
@@ -32,7 +33,7 @@ const rim = new THREE.DirectionalLight(0xc8d8ff, 1.2); rim.position.set(-3, 3, -
 scene.add(key, rim, new THREE.HemisphereLight(0xdde6ff, 0x554433, 0.5));
 const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 100);
 let current = null;
-const ABIN = ['redlantern', 'sinestro', 'amon', 'scorps', 'guard'];
+const ABIN = ['redlantern', 'sinestro', 'amon', 'scorps', 'guard', 'blacklantern', 'torvin'];
 const MAKE = {
   laira: (g, o) => createLaira(g, { red: o.red }),
   katma: (g) => createKatma(g, { uniform: true }),
@@ -48,15 +49,18 @@ const MAKE = {
   larfleeze: (g) => createCharacter(g, { glow: 0, roughMin: 0.45, jaw: JAW.larfleeze }),
   warth: (g) => createCharacter(g, { glow: 0, roughMin: 0.4 }),
   scar: (g) => createScar(g),
+  blacklantern: (g, o) => createBlackLantern(g, { seed: o.seed ?? 91 }),
+  torvin: (g, o) => { const r = createCorpsman(g, { seed: 91 }); blackLantern(r, o.yellow); return r; },
+  black_hand: (g, o) => { const r = createWilliamHand(g); blackHand(r, o.yellow); return r; },
   orange_larfleeze: (g) => createLightFigure(g, { light: 'orange' }),
   orange_abin: (g) => createLightFigure(g, { light: 'orange' }),
 };
 // (figures made from another's scan)
-const FILE = { scar: 'sayd', orange_larfleeze: 'larfleeze', orange_abin: 'abin_sur' };
-window.sheet = async (name, { red = 0, yellow = 1, prefix = name, pose = 'stand' } = {}) => {
+const FILE = { scar: 'sayd', orange_larfleeze: 'larfleeze', orange_abin: 'abin_sur', black_hand: 'william_hand' };
+window.sheet = async (name, { red = 0, yellow = 1, seed, prefix = name, pose = 'stand' } = {}) => {
   if (current) scene.remove(current.root);
   const gltf = await new GLTFLoader().loadAsync(`/models/${ABIN.includes(name) ? 'abin_sur' : FILE[name] ?? name}.glb?t=${Date.now()}`);
-  const rig = (MAKE[name] ?? ((g) => createCharacter(g, { glow: 0, roughMin: 0.45 })))(gltf, { red, yellow });
+  const rig = (MAKE[name] ?? ((g) => createCharacter(g, { glow: 0, roughMin: 0.45 })))(gltf, { red, yellow, seed });
   window.rig = rig;
   current = rig;
   scene.add(rig.root);
@@ -114,7 +118,7 @@ window.closeAt = async (from, to, name = 'fig_at', fov = 24) => {
 // a red ring on its own, face on, close
 window.ringShot = async (name = 'ring_red', corps = 'red') => {
   if (current) current.root.visible = false;
-  const ring = ({ red: redRing, fear: fearRing, orange: orangeRing, blue: blueRing }[corps])(createRing());
+  const ring = ({ red: redRing, fear: fearRing, orange: orangeRing, blue: blueRing, black: blackRing }[corps])(createRing());
   ring.scale.setScalar(12);
   ring.rotation.x = Math.PI / 2;
   scene.add(ring);

@@ -172,15 +172,16 @@ export class Mortuary {
       s.add(lamp);
     }
     if (hasProp('wallshelf')) {
-      const sh = prop('wallshelf');
+      const sh = (this.shelf = prop('wallshelf'));
       sh.position.set(-1.75, 0, R.z0 + 0.28);
       shadow(sh);
       s.add(sh);
     }
     // the two fluorescents over the table, on their chains
     this.fixtures = [TABLE.clone().add(V(0, R.h, -0.75)), TABLE.clone().add(V(0, R.h, 0.65))].map((at) => {
-      const g = new THREE.Group();
-      if (hasProp('fluoro')) { const f = prop('fluoro'); f.traverse((m) => { if (m.isMesh) m.castShadow = false; }); g.add(f); f.position.y = -0.52; }
+      const g = new THREE.Group(), lit = [];
+      // (its own materials: the fitting's tubes are lit in its emissive map, and go out with its light, `setLamp`)
+      if (hasProp('fluoro')) { const f = prop('fluoro', { ownMaterials: true }); f.traverse((m) => { if (m.isMesh) { m.castShadow = false; if (m.material.emissiveMap) lit.push(m.material); } }); g.add(f); f.position.y = -0.52; }
       // its tubes' diffuser, lit (the light itself is `buildLights`'s)
       // (a weak white: at 1.4 the bloom made a sun of it behind his head)
       const tube = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 1.12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.82, 0.86, 0.9) }));
@@ -188,7 +189,7 @@ export class Mortuary {
       g.add(tube);
       g.position.copy(at);
       s.add(g);
-      return { group: g, tube, at: at.clone().add(V(0, -0.56, 0)) };
+      return { group: g, tube, lit, at: at.clone().add(V(0, -0.56, 0)) };
     });
   }
 
@@ -215,8 +216,8 @@ export class Mortuary {
     deskBulb.position.copy(desk.position).add(V(0, -0.04, 0));
     s.add(deskBulb);
     this.lamps = [
-      { light: tube(a), power: 7.5, glow: a.tube, at: a.at, k: 1 },
-      { light: tube(b), power: 7.5, glow: b.tube, at: b.at, k: 1 },
+      { light: tube(a), power: 7.5, glow: a.tube, fitting: a.lit, at: a.at, k: 1 },
+      { light: tube(b), power: 7.5, glow: b.tube, fitting: b.lit, at: b.at, k: 1 },
       { light: desk, power: 9, glow: deskBulb, at: desk.position.clone(), k: 1 },
     ];
     for (const l of this.lamps) l.base = l.glow.material.color.clone();
@@ -228,6 +229,7 @@ export class Mortuary {
     l.k = k;
     l.light.intensity = l.power * k;
     l.glow.material.color.copy(l.base).multiplyScalar(Math.max(0.03, k));
+    for (const m of l.fitting ?? []) m.emissiveIntensity = Math.max(0.02, k);
   }
 
   // The heart of the machine: a fist of red crystal, three iron prongs where it was torn out of the rest, a little
