@@ -53,7 +53,7 @@ function shadowTwin(mesh) {
 // frame: this one's is already listed), a tenth's margin back toward the finer. Whatever geometry the mesh is
 // given later (Characters.js's ringless hands) gets its own, worked out between frames, drawn whole till then.
 const LEVELS = [[260, 1], [85, 0.3], [30, 0.1], [0, 0.035]]; // (the height in pixels above which, the share kept)
-const levelsOf = new WeakMap(), _lp = new THREE.Vector3();
+const levelsOf = new WeakMap(), _lp = new THREE.Vector3(), _lq = new THREE.Vector3();
 export function detailLevels(geo) {
   let levels = levelsOf.get(geo);
   if (levels !== undefined || !simplifier) return levels ?? null; // (not yet loaded: asked again when it's drawn)
@@ -87,7 +87,7 @@ function detailByHeight(mesh) {
     }
     const L = lod.levels;
     if (L.length < 2) return;
-    const s = mesh.matrixWorld.getMaxScaleOnAxis(), d = Math.max(0.1, _lp.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position));
+    const s = mesh.matrixWorld.getMaxScaleOnAxis() / (mesh.userData.ownScale ?? 1), d = Math.max(0.1, _lp.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position));
     const focal = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.DEG2RAD * camera.fov / 2));
     const px = (focal * camera.zoom * L[0].boundingSphere.radius * 2 * s) / d;
     let k = lod.k;
@@ -160,6 +160,13 @@ export class Rig {
         o.geometry.computeBoundingSphere();
         o.boundingSphere = o.geometry.boundingSphere.clone();
         o.boundingSphere.radius *= 1.6;
+        // (a mesh node with a scale of its own, under the root's: the scans built from the committed compressed copies keep
+        // the copy's dequantizing 0.49. The skinning cancels it; the culling sphere and the height on screen didn't: the
+        // sphere a ball round the knees, Indigo-1 culled from any camera near her face, and the coarse levels at twice the
+        // distance they should come)
+        root.updateMatrixWorld(true);
+        const own = o.getWorldScale(_lp).x / root.getWorldScale(_lq).x;
+        if (Math.abs(own - 1) > 1e-3) { o.boundingSphere.center.divideScalar(own); o.boundingSphere.radius /= own; o.userData.ownScale = own; }
         o.frustumCulled = true;
         o.castShadow = true;
         o.receiveShadow = true;

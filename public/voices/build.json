@@ -303,6 +303,22 @@
   "dtorvin:e4119d0e5284": {
    "base": 111.6,
    "beta": 0.9548
+  },
+  "mayor:f7e1aac846aa": {
+   "base": 143.6,
+   "beta": 0.7579
+  },
+  "dreyes:5339721335d6": {
+   "base": 134.3,
+   "beta": 0.796
+  },
+  "druiz:192f83098fd0": {
+   "base": 156.5,
+   "beta": 1.1952
+  },
+  "indigo:228a158204ea": {
+   "base": 249.6,
+   "beta": 0.6438
   }
  },
  "lines": {
@@ -17862,6 +17878,350 @@
    "f0dry": 177.4,
    "f0wet": 177.9,
    "beta": 1
+  },
+  "mayMp1": {
+   "hash": "dd18160156c22845",
+   "ps": "ɹˈuːθ tænˈɑːkə. ˈaɪsək vˈæns. mˈæɹɪsˌɑːl vˈiːɡə.",
+   "f0raw": 116.4,
+   "f0dry": 86.7,
+   "f0wet": 79.5,
+   "beta": 0.758
+  },
+  "mayMp2": {
+   "hash": "6a20d6170578ff30",
+   "ps": "kˈɛvɪn wˈɔlʃ. ˈælɪs jˈʌŋ.",
+   "f0raw": 122,
+   "f0dry": 116,
+   "f0wet": 115.2,
+   "beta": 0.758
+  },
+  "mayMp3": {
+   "hash": "270932f8d90c5208",
+   "ps": "θˈɜːɾiwˈʌn ʌv ˌaʊɚ nˈeɪbɚz dˈɪdnt sˈiː ðə mˈɔːɹnɪŋ ˈæftɚ ðæt nˈaɪt. sˌʌm ʌv ðˌɛm wɜːɹ ˌɔn ðɛɹ wˈeɪ hˈoʊm. sˌʌm ʌv ðˌɛm wɜː ɹˈʌnɪŋ təwˈɔːɹd ðə fˈaɪɚ, wˌɛn ˈɛvɹɪwˌʌn ˈɛls ɹˈæn fɹʌm ɪt.",
+   "f0raw": 143,
+   "f0dry": 108.4,
+   "f0wet": 109.3,
+   "beta": 0.758
+  },
+  "halMp0": {
+   "hash": "a4a8aad1c0f10da9",
+   "ps": "θˈɜːɾiwˌʌn. aɪ wʌz ˌoʊvɚ ðɪs sˈɪɾi ˈɔːl nˈaɪt, ænd ɪt wʌz stˈɪl θˈɜːɾiwˌʌn.",
+   "f0raw": 119.3,
+   "f0dry": 109.6,
+   "f0wet": 109.2,
+   "beta": 0.959
+  },
+  "mayMp4": {
+   "hash": "23b9ca0694f99f3c",
+   "ps": "wiːl sˈeɪ ðɛɹ nˈeɪmz ˈɛvɹi jˈɪɹ, fɔːɹ æz lˈɔŋ æz ðɛɹz ɐ kˈoʊst sˈɪɾi tə sˈeɪ ðˌɛm ˈɪn. θˈæŋk juː fɔːɹ kˈʌmɪŋ.",
+   "f0raw": 129,
+   "f0dry": 92.8,
+   "f0wet": 92.8,
+   "beta": 0.758
+  },
+  "mrnMp1": {
+   "hash": "6b0401ca2b1e71ed",
+   "ps": "juːd hæv ɡɔn bˈæk fɔːɹ wˈʌn mˈoːɹ kˈɑːɹ, dˈæni. juː ˈɔːlweɪz dˈɪd.",
+   "f0raw": 161.4,
+   "f0dry": 187.6,
+   "f0wet": 185.1,
+   "beta": 1.206
+  },
+  "mrnMp2": {
+   "hash": "958649aa3b3df970",
+   "ps": "ðeɪ sˈeɪ ɡɹˈiːn lˈæntɚn wʌz ˌoʊvɚ ðə bɹˈɪdʒ ˈɔːl nˈaɪt.",
+   "f0raw": 217.2,
+   "f0dry": 205,
+   "f0wet": 206.6,
+   "beta": 0.933
+  },
+  "mrnMp3": {
+   "hash": "144754954fcda6c9",
+   "ps": "dˈɪdnt dˈuː ᵻlˈiːnə mˈʌtʃ ɡˈʊd, dˈɪd ɪt?",
+   "f0raw": 101.6,
+   "f0dry": 119.4,
+   "f0wet": 119.4,
+   "beta": 1.161
+  },
+  "mrnMp4": {
+   "hash": "abb1f21045607184",
+   "ps": "mˈɑːm, ɑːɹ ðeɪ ɐslˈiːp dˌaʊn ðˈɛɹ?",
+   "f0raw": 206.1,
+   "f0dry": 273.6,
+   "f0wet": 274.8,
+   "beta": 1.179
+  },
+  "mrnMp5": {
+   "hash": "c27b520afb365cfd",
+   "ps": "sˈʌmθɪŋ lˈaɪk ðˈæt, swˈiːthɑːɹt. kˈʌm ˈɔn. lˈɛts lˈɛt ðˌɛm ɹˈɛst.",
+   "f0raw": 204.4,
+   "f0dry": 212.5,
+   "f0wet": 213,
+   "beta": 1.032
+  },
+  "halMp1": {
+   "hash": "6914393819aec399",
+   "ps": "hˈeɪ, dˈæd. sˈɑːɹi ɪts bˌɪn ɐ wˈaɪl. aɪv bˌɪn ɐ lˈɔŋ wˈeɪ fɹʌm hˈɪɹ.",
+   "f0raw": 119.4,
+   "f0dry": 107.8,
+   "f0wet": 107.9,
+   "beta": 0.946
+  },
+  "halMp2": {
+   "hash": "838fde1514b86ab5",
+   "ps": "ðɪs wˈiːk ˈɔn ˈoʊə, ðə dˈɛd ɡɑːt ˌʌp ˌaʊɾəv ðɛɹ ɡɹˈeɪvz. lˈæntɚnz aɪ nˈuː. ɐ fɹˈɛnd ʌv mˈaɪn, æt hɪz ˈoʊn fjˈuːnɚɹəl.",
+   "f0raw": 109.5,
+   "f0dry": 101.2,
+   "f0wet": 102.6,
+   "beta": 0.946
+  },
+  "halMp3": {
+   "hash": "75d9999697d01f26",
+   "ps": "ænd ðə nˈaɪt ðeɪ kˈeɪm hˈɪɹ, aɪ wʌz ˌʌp ðɛɹ ðə hˈoʊl tˈaɪm. θˈɜːɾiwˈʌn pˈiːpəl, ɹˈaɪt ˈʌndɚ mˌiː.",
+   "f0raw": 118.4,
+   "f0dry": 107.1,
+   "f0wet": 110.5,
+   "beta": 0.946
+  },
+  "halMp4": {
+   "hash": "69e887469113de1d",
+   "ps": "juːd tˈɛl mˌiː nˈoʊbɑːdi ɡˈɛts təbi ˈɛvɹɪwˌɛɹ. aɪ nˈoʊ. ɪt dˈʌzənt hˈɛlp æz mˈʌtʃ æz ɪt ʃˈʊd.",
+   "f0raw": 120,
+   "f0dry": 108.3,
+   "f0wet": 108.5,
+   "beta": 0.946
+  },
+  "halMp5": {
+   "hash": "28cb64c12611860c",
+   "ps": "aɪ jˈuːzd tə sˈɪt hˈɪɹ ænd wˈeɪt fɔːɹ juː tə sˈeɪ sˈʌmθɪŋ bˈæk.",
+   "f0raw": 113.9,
+   "f0dry": 107.6,
+   "f0wet": 107.4,
+   "beta": 0.946
+  },
+  "blrMp1": {
+   "hash": "d2cdf24b8898773f",
+   "ps": "mˈɑːɹtɪn dʒˈoːɹdən ʌv ˈɜːθ.",
+   "f0raw": 142,
+   "f0dry": 125.8,
+   "f0wet": 129.2,
+   "beta": 1
+  },
+  "blrMp2": {
+   "hash": "168cff380298b55d",
+   "ps": "æt pˈiːs.",
+   "f0raw": 136.5,
+   "f0dry": 121.2,
+   "f0wet": 0,
+   "beta": 1
+  },
+  "ringMp1": {
+   "hash": "f2f557dc589de879",
+   "ps": "ɐ blˈak ɹˈɪŋ, lˈaɪk ðə wˈɒnz ˈɒn ˈəʊə. ɪt fˈaʊnd nˈʌθɪŋ hˈiə tə ɹˈeɪz.",
+   "f0raw": 178.5,
+   "f0dry": 178.5,
+   "f0wet": 177.1,
+   "beta": 1
+  },
+  "halMp6": {
+   "hash": "b6ab33b1aa6a468c",
+   "ps": "hiːz æt pˈiːs. ɪt kˈænt tˈʌtʃ hˌɪm.",
+   "f0raw": 128.3,
+   "f0dry": 114.5,
+   "f0wet": 112.8,
+   "beta": 0.959
+  },
+  "ringMp2": {
+   "hash": "fcf652ec717c2cb1",
+   "ps": "mˈɔː blˈak ɹˈɪŋz, kˈʌmɪŋ dˌaʊn ɒnðə pˈɑːk. sˈɪks ɒv ðˌɛm.",
+   "f0raw": 178,
+   "f0dry": 178,
+   "f0wet": 177.4,
+   "beta": 1
+  },
+  "blrMp3": {
+   "hash": "c8798bab97de102e",
+   "ps": "dˈænjəl ɹˈeɪz ʌv ˈɜːθ. ɹˈaɪz.",
+   "f0raw": 138.6,
+   "f0dry": 125.6,
+   "f0wet": 146.7,
+   "beta": 1
+  },
+  "blrMp4": {
+   "hash": "397031594292b35c",
+   "ps": "ᵻlˈiːnɚ ɹuːˈiːz. mˈɑːɹkəs bˈɛl. sˈɛɹə lˈɪndkvɪst. ˈɑːɹθɚ kˈɛmp. dʒˈoʊn mˈɜːsɚ. ɹˈaɪz.",
+   "f0raw": 136.7,
+   "f0dry": 122.7,
+   "f0wet": 115.4,
+   "beta": 1
+  },
+  "dReyMp1": {
+   "hash": "bac0f636e8d0b1a4",
+   "ps": "hˈæl dʒˈoːɹdən. aɪ wʌz ɔnðə bɹˈɪdʒ ðæt nˈaɪt, ɡˌɛɾɪŋ ðə kˈɑːɹz ˈɔf ɪt. aɪ wˈɑːtʃt juː flˈaɪ ɹˈaɪt ˈoʊvɚ mˌiː.",
+   "f0raw": 117.7,
+   "f0dry": 88.1,
+   "f0wet": 108.9,
+   "beta": 0.796
+  },
+  "halMp7": {
+   "hash": "9aea2d5a9357ab28",
+   "ps": "aɪm sˈɑːɹi, ˈɑːfɪsɚ. bˌʌt juː dˈoʊnt ɡɛt tə stˈeɪ.",
+   "f0raw": 127,
+   "f0dry": 118.8,
+   "f0wet": 120.7,
+   "beta": 0.946
+  },
+  "dRuizMp1": {
+   "hash": "e3fc1cfc727c6e60",
+   "ps": "sˈoʊ mˌʌtʃ ɡɹˈiːf ɪn juː. sˈoʊ mˌʌtʃ ɡˈɪlt. ɡˈɪv ɪt tʊ ˌʌs.",
+   "f0raw": 156.5,
+   "f0dry": 179.1,
+   "f0wet": 177.9,
+   "beta": 1.195
+  },
+  "halMp8": {
+   "hash": "a4c6dd3e214a4e25",
+   "ps": "sˈeɪm æz ˈoʊə. ðeɪ dʒˈʌst ɡɛt bˈæk ˈʌp.",
+   "f0raw": 136.3,
+   "f0dry": 125.9,
+   "f0wet": 126.1,
+   "beta": 0.946
+  },
+  "dRuizMp2": {
+   "hash": "679c0627d949f510",
+   "ps": "jʊɹ fˈɑːðɚ wˈʊdənt kˈʌm wɛn wiː kˈɔːld hˌɪm. juː wˈɪl.",
+   "f0raw": 147.1,
+   "f0dry": 170.7,
+   "f0wet": 169.4,
+   "beta": 1.195
+  },
+  "dReyMp2": {
+   "hash": "357b8d3c52183274",
+   "ps": "jʊɹ hˈɑːɹt, dʒˈoːɹdən. lˈɛt ˌʌs hˈæv ɪt.",
+   "f0raw": 128.9,
+   "f0dry": 102,
+   "f0wet": 109.3,
+   "beta": 0.796
+  },
+  "halMp9": {
+   "hash": "d42561043bc26ccf",
+   "ps": "ɡˈɛt… ˈɔf mˌiː…",
+   "f0raw": 106.2,
+   "f0dry": 91.4,
+   "f0wet": 95.8,
+   "beta": 0.946
+  },
+  "igMp1": {
+   "hash": "d03ac94cb580cdc8",
+   "ps": "vˈɑːl sˈɛnɪt, hˈæl dʒˈɔːdən. tˈɛθ kˈɑː lˈɔːɹaɪ.",
+   "f0raw": 238.7,
+   "f0dry": 154.3,
+   "f0wet": 159.7,
+   "beta": 0.644
+  },
+  "ringMp3": {
+   "hash": "f5e3346d70c61069",
+   "ps": "ʌnnˈəʊn pˈaʊə sˈɪɡnɪtʃə. ˈɪndɪɡˌəʊ.",
+   "f0raw": 186.7,
+   "f0dry": 186.7,
+   "f0wet": 188.5,
+   "beta": 1
+  },
+  "igMp2": {
+   "hash": "0dfbbd869b8a4c15",
+   "ps": "ˈɒɹɪn vˈɛl tˈɑːsuː. kˈɑː sˈɛnɪt, kˈɑː tˈɛθ.",
+   "f0raw": 234.2,
+   "f0dry": 149.8,
+   "f0wet": 149.5,
+   "beta": 0.644
+  },
+  "ringMp4": {
+   "hash": "ceb4889f2b4fcbb6",
+   "ps": "lˈaŋɡwɪdʒ ʌnnˈəʊn. ʌnˈeɪbəl tə tɹanslˈeɪt.",
+   "f0raw": 190.8,
+   "f0dry": 190.8,
+   "f0wet": 190.1,
+   "beta": 1
+  },
+  "halMp10": {
+   "hash": "fbe2708d53128521",
+   "ps": "ðæt mˌeɪks tˈuː ʌv ˌʌs. θˈæŋk juː, huːˈɛvɚ juː ɑːɹ.",
+   "f0raw": 121.7,
+   "f0dry": 111.6,
+   "f0wet": 111.8,
+   "beta": 0.946
+  },
+  "igMp3": {
+   "hash": "5754b84fbb64258c",
+   "ps": "tˈɛθ. kˈɑː tˈɛθ.",
+   "f0raw": 262.2,
+   "f0dry": 181.2,
+   "f0wet": 184.3,
+   "beta": 0.644
+  },
+  "halMp11": {
+   "hash": "80a47d869495bd51",
+   "ps": "ðætsˈɪt. jʊɹ lˈaɪt ænd mˈaɪn.",
+   "f0raw": 109.9,
+   "f0dry": 101.8,
+   "f0wet": 102,
+   "beta": 0.946
+  },
+  "ringMp5": {
+   "hash": "44550ee1d23f7281",
+   "ps": "nˈəʊ blˈak pˈaʊə sˈɪɡnɪtʃəz lˈɛft ɪnðə pˈɑːk.",
+   "f0raw": 183.3,
+   "f0dry": 183.3,
+   "f0wet": 186.5,
+   "beta": 1
+  },
+  "igMp4": {
+   "hash": "53f56cb579a911e3",
+   "ps": "ˈɒɹɪn vˈɛl tˈɑːsuː.",
+   "f0raw": 250.1,
+   "f0dry": 160.4,
+   "f0wet": 158.5,
+   "beta": 0.644
+  },
+  "halMp12": {
+   "hash": "4d20e516b8f646f9",
+   "ps": "hˈuː ɑːɹ juː? wˌɛɹ dˈɪd juː kˈʌm fɹʌm?",
+   "f0raw": 128.4,
+   "f0dry": 117.1,
+   "f0wet": 112.2,
+   "beta": 0.946
+  },
+  "igMp5": {
+   "hash": "9fbcfaa4e57599d4",
+   "ps": "ˈeɪbɪn sˈɜː.",
+   "f0raw": 261.1,
+   "f0dry": 164.3,
+   "f0wet": 158.4,
+   "beta": 0.644
+  },
+  "halMp13": {
+   "hash": "2262d8e19364bda3",
+   "ps": "ˈeɪbɪn sˈɜːɹ. juː nˈuː hˌɪm?",
+   "f0raw": 124.2,
+   "f0dry": 116.4,
+   "f0wet": 111.8,
+   "beta": 0.946
+  },
+  "ringMp6": {
+   "hash": "ff7df96dc8958950",
+   "ps": "ʌnˈeɪbəl tə tɹanslˈeɪt.",
+   "f0raw": 181.3,
+   "f0dry": 181.3,
+   "f0wet": 209,
+   "beta": 1
+  },
+  "halMp14": {
+   "hash": "f29d26a59d6274b6",
+   "ps": "jˈɛh. aɪ fˈɪɡɚd. oʊkˈeɪ. ʃˈoʊ mˌiː.",
+   "f0raw": 105,
+   "f0dry": 97.8,
+   "f0wet": 96.1,
+   "beta": 0.946
   }
  },
  "characters": {
@@ -18662,6 +19022,42 @@
    "formant": 0.93,
    "psola": 0.9548,
    "fx": "hp → octave → growl → lowshelf → comp → reverb"
+  },
+  "mayor": {
+   "desc": "The mayor of Coast City: a man in his fifties at a memorial, measured, tired, sincere",
+   "voice": "am_liam",
+   "speed": 0.9,
+   "f0": 108,
+   "formant": 0.97,
+   "psola": 0.7579,
+   "fx": "hp → comp → reverb"
+  },
+  "indigo": {
+   "desc": "Indigo-1 of the Indigo Tribe: a woman, low, slow and calm, speaking her own strange tongue, a soft echo of light under her voice",
+   "voice": "bf_alice",
+   "speed": 0.8,
+   "f0": 160,
+   "formant": 0.97,
+   "psola": 0.6438,
+   "fx": "hp → octave → comb → highshelf → comp → reverb"
+  },
+  "dreyes": {
+   "desc": "Daniel Reyes, a Coast City police officer, dead and risen as a Black Lantern: his voice flat, slow and hollow, the dark under it",
+   "voice": "am_adam",
+   "speed": 0.86,
+   "f0": 102,
+   "formant": 0.95,
+   "psola": 0.796,
+   "fx": "hp → octave → lowshelf → comp → reverb"
+  },
+  "druiz": {
+   "desc": "Elena Ruiz, a Coast City woman, dead and risen as a Black Lantern: her voice soft, flat and hollow, the dark under it",
+   "voice": "af_nicole",
+   "speed": 0.86,
+   "f0": 180,
+   "formant": 0.97,
+   "psola": 1.1952,
+   "fx": "hp → octave → comp → reverb"
   },
   "ophidian": {
    "desc": "Ophidian, the entity of avarice in the orange battery: low, close, coaxing, many voices whispering under it",

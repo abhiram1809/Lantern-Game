@@ -15,8 +15,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern, createCorpsman, createBlackLantern, blackLantern, createWilliamHand, blackHand } from '/src/characters/Characters.js';
-import { redRing, fearRing, orangeRing, blueRing, blackRing } from '/src/story/Exile.js';
+import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern, createCorpsman, createBlackLantern, blackLantern, createWilliamHand, blackHand, createIndigo, deadPerson, deadPersonK } from '/src/characters/Characters.js';
+import { loadPeople, createPerson } from '/src/characters/People.js';
+import { ktx2Support } from '/src/engine/Ktx2.js';
+import { redRing, fearRing, orangeRing, blueRing, blackRing, indigoRing } from '/src/story/Exile.js';
 import { Animator } from '/src/characters/Rig.js';
 import { still, POSES } from '/src/characters/Poses.js';
 
@@ -24,6 +26,7 @@ const W = 420, H = 620;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+ktx2Support(renderer); // (the people's textures)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x2a2b2e);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -52,20 +55,21 @@ const MAKE = {
   blacklantern: (g, o) => createBlackLantern(g, { seed: o.seed ?? 91 }),
   torvin: (g, o) => { const r = createCorpsman(g, { seed: 91 }); blackLantern(r, o.yellow); return r; },
   black_hand: (g, o) => { const r = createWilliamHand(g); blackHand(r, o.yellow); return r; },
+  indigo_1: (g) => createIndigo(g),
   orange_larfleeze: (g) => createLightFigure(g, { light: 'orange' }),
   orange_abin: (g) => createLightFigure(g, { light: 'orange' }),
 };
 // (figures made from another's scan)
 const FILE = { scar: 'sayd', orange_larfleeze: 'larfleeze', orange_abin: 'abin_sur', black_hand: 'william_hand' };
-window.sheet = async (name, { red = 0, yellow = 1, seed, prefix = name, pose = 'stand' } = {}) => {
+window.sheet = async (name, { red = 0, yellow = 1, seed, prefix = name, pose = 'stand', made = null } = {}) => {
   if (current) scene.remove(current.root);
-  const gltf = await new GLTFLoader().loadAsync(`/models/${ABIN.includes(name) ? 'abin_sur' : FILE[name] ?? name}.glb?t=${Date.now()}`);
-  const rig = (MAKE[name] ?? ((g) => createCharacter(g, { glow: 0, roughMin: 0.45 })))(gltf, { red, yellow, seed });
+  const gltf = made ? null : await new GLTFLoader().loadAsync(`/models/${ABIN.includes(name) ? 'abin_sur' : FILE[name] ?? name}.glb?t=${Date.now()}`);
+  const rig = made ?? (MAKE[name] ?? ((g) => createCharacter(g, { glow: 0, roughMin: 0.45 })))(gltf, { red, yellow, seed });
   window.rig = rig;
   current = rig;
   scene.add(rig.root);
   const anim = new Animator(rig);
-  anim.play(still(POSES[pose], 0), 0);
+  anim.play(still(typeof pose === 'string' ? POSES[pose] : pose, 0), 0); // (a pose's name, or a pose made in the page: makePose)
   window.anim = anim;
   for (let i = 0; i < 30; i++) anim.update(1 / 30);
   rig.root.updateMatrixWorld(true);
@@ -118,13 +122,23 @@ window.closeAt = async (from, to, name = 'fig_at', fov = 24) => {
 // a red ring on its own, face on, close
 window.ringShot = async (name = 'ring_red', corps = 'red') => {
   if (current) current.root.visible = false;
-  const ring = ({ red: redRing, fear: fearRing, orange: orangeRing, blue: blueRing, black: blackRing }[corps])(createRing());
+  const ring = ({ red: redRing, fear: fearRing, orange: orangeRing, blue: blueRing, black: blackRing, indigo: indigoRing }[corps])(createRing());
   ring.scale.setScalar(12);
   ring.rotation.x = Math.PI / 2;
   scene.add(ring);
   await close([0, 0, 0.15], 0.75, name);
   scene.remove(ring);
   if (current) current.root.visible = true;
+};
+// one of the city's people (Rocketbox's) as a Black Lantern: `deadSheet('fire-male-02', { k: 1 })` (k 0: as they were)
+window.deadSheet = async (id, { k = 1, prefix = `dead_${id}` } = {}) => {
+  const [gl] = await loadPeople([id]);
+  const person = createPerson(gl, { seed: 3 });
+  const rig = deadPerson(person.rig);
+  deadPersonK(rig, k);
+  const g = { scene: rig.root };
+  window.person = person;
+  return sheet.call(null, '__made', { prefix, made: rig });
 };
 window.ready = true;
 </script>

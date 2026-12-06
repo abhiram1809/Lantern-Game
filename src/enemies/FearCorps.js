@@ -72,10 +72,11 @@ const CLAW = { tell: 0.6, damage: 13, speed: 25, reach: 2.0, time: 1.0 };
 export const GRAB = { tell: 0.7, speed: 22, reach: 2.3, feed: 1.4, drain: 6, dps: 8 };
 const ALLY = { every: [1.6, 2.6], speed: 34, miss: 0.25, breaks: 0.45 };
 export const DEAD = { window: 3.5, apart: 4.2, apartMax: 7, scatter: 0.9, rebuild: 1.5, regrow: 0.75, heartDps: 12, feed: 1.6, speed: 16, tear: 1 / 130 };
-const FEAR = new THREE.Color(2.6, 1.7, 0.25), WILL = new THREE.Color(0.35, 2.8, 1.1), LOVE = new THREE.Color(2.0, 0.5, 2.8), DARK = new THREE.Color(0.018, 0.016, 0.026);
-// each light's bolts (an ally's `bolt` names its light: 'will', 'love', ...; 'death' the Black Lanterns' own, drawn dark)
-const BOLT_COL = { fear: FEAR, will: WILL, love: LOVE, death: DARK };
-const SPARK = { fear: [[3.5, 2.2, 0.4, 1], [1.5, 0.5, 0.05, 0]], will: [[0.8, 3.5, 1.4, 1], [0.1, 1.2, 0.4, 0]], love: [[2.8, 0.8, 3.4, 1], [0.9, 0.1, 1.2, 0]], rage: [[3.6, 0.45, 0.15, 1], [1.2, 0.04, 0.02, 0]], avarice: [[3.6, 1.6, 0.3, 1], [1.2, 0.35, 0.02, 0]], death: [[0.9, 0.85, 1.35, 1], [0.05, 0.04, 0.09, 0]] };
+const FEAR = new THREE.Color(2.6, 1.7, 0.25), WILL = new THREE.Color(0.35, 2.8, 1.1), LOVE = new THREE.Color(2.0, 0.5, 2.8), DARK = new THREE.Color(0.018, 0.016, 0.026), INDIGO = new THREE.Color(0.85, 0.55, 3.2);
+// each light's bolts (an ally's `bolt` names its light: 'will', 'love', 'indigo' (Part Ten's Indigo-1, from her staff), ...;
+// 'death' the Black Lanterns' own, drawn dark)
+const BOLT_COL = { fear: FEAR, will: WILL, love: LOVE, indigo: INDIGO, death: DARK };
+const SPARK = { fear: [[3.5, 2.2, 0.4, 1], [1.5, 0.5, 0.05, 0]], will: [[0.8, 3.5, 1.4, 1], [0.1, 1.2, 0.4, 0]], love: [[2.8, 0.8, 3.4, 1], [0.9, 0.1, 1.2, 0]], indigo: [[1.4, 0.9, 4.0, 1], [0.3, 0.15, 1.2, 0]], rage: [[3.6, 0.45, 0.15, 1], [1.2, 0.04, 0.02, 0]], avarice: [[3.6, 1.6, 0.3, 1], [1.2, 0.35, 0.02, 0]], death: [[0.9, 0.85, 1.35, 1], [0.05, 0.04, 0.09, 0]] };
 // (the Black Lanterns' smoke and ash: dark, drawn over, not added)
 const ASH = [[0.03, 0.028, 0.04, 0.7], [0.01, 0.01, 0.014, 0]], TORN = [[1.4, 1.35, 1.9, 1], [0.2, 0.15, 0.35, 0]];
 const EATEN = [[0.6, 2.6, 1.0, 1], [2.4, 1.1, 0.12, 0]], FED = [[0.5, 2.4, 0.9, 1], [1.8, 0.7, 0.06, 0]];
@@ -389,7 +390,7 @@ class Member {
     if (this.state === 'apart') return this.updateApart(dt);
     let look = _c.copy(hal);
     look.y += 1.2;
-    if (this.side === 'will') look = this.thinkAlly(dt) ?? look;
+    if (this.side === 'will') look = (this.mind ? this.mind(dt) : this.thinkAlly(dt)) ?? look; // (`mind`: the story's own for one of ours)
     else if (this.side === 'rage') look = this.thinkRage(dt, hal) ?? look;
     else if (this.side === 'avarice') look = this.thinkAvarice(dt, hal) ?? look;
     else if (this.side === 'death') look = this.thinkDeath(dt, hal) ?? look;
@@ -1160,7 +1161,7 @@ export class FearCorps {
     m.flash = 0.12;
     if (m.state === 'chain' && Math.random() < ALLY.breaks) { m.breakChain(); m.state = 'arrive'; m.stagger = 0.5; }
     if (m.state === 'tear' && Math.random() < ALLY.breaks) m.breakChain();
-    this.impact(at, by.bolt === 'love' ? 'love' : 'will');
+    this.impact(at, SPARK[by.bolt] ? by.bolt : 'will');
     if (m.tg.health <= 0) { if (m.side === 'death') m.apart(_a.subVectors(m.pos, by.pos).normalize()); else m.beaten(_a.subVectors(m.pos, by.pos).normalize()); }
   }
 

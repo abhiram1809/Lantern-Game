@@ -29,7 +29,7 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
 | Seven, Sapphire | `Sapphire` (`Sapphire.js`) | `gl_sapphire_v1` | ask pier strike hold trail zamaron queen predator return wheel hangar hand |
 | Eight, Fear | `Fear` (`Fear.js`, `Siege.js`, `Inside.js`, `Invasion.js`, `Rematch.js`, `Laws.js`) | `gl_fear_v1` | monday hunted amon rings capture siege parallax invasion rematch laws |
 | Nine, Rage | `Rage` (`Rage.js`, `Stray.js`, `Remnants.js`, `Verdict.js`, `Convoy.js`, `Odym.js`, `Bloodlake.js`, `Redring.js`, `Hope.js`, `Interlude.js`, `Vega.js`, `Okaara.js`, `Avarice.js`, `Sting.js`, `Orange.js`) | `gl_rage_v1` | stray remnants verdict convoy odym bloodlake redring hope interlude vega okaara avarice ryut |
-| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`) | `gl_night_v1` | william crypt |
+| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`, `Remembrance.js`) | `gl_night_v1` | william crypt remembrance |
 | Free roam (after Six) | `FreeRoam` (`Roam.js`) | `gl_roam_v1` | world |
 
 - `world` is **free roam**, a feature of the game, not a part's chapter: opened by Part Six's end and there for every
@@ -238,7 +238,7 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   `tools/shrink-raw.mjs`: the originals are git-ignored, over 25 MB; `Sayd.glb` is a copy of Larfleeze's, hers is
   `Sayd-Correct.glb`). Dex-Starr is a download (`characters/Cat.js`, below).
 - **Part Ten, "Blackest Night", is being built** (the user's go, 2026-12-06: my three-act outline, their answers and the four
-  models they're making, Nekron, Indigo-1, Arin Sur and the Entity, are in memory's `part-ten-plan`; Green Lantern only, no
+  models they made, Nekron, Indigo-1, Arin Sur and the Entity, are in memory's `part-ten-plan`; Green Lantern only, no
   other DC heroes). Built: **`william`** (`story/William.js`, `scenes/HandHouse.js`: the Hand family's funeral home from the
   street at 2 AM, a Spanish Revival house built, not downloaded, its upstairs windows put out one at a time, `setWindow`; the
   killing never shown, the user's choice; the basement (Part Seven's `Mortuary`), Hand on his table with the heart, Scar
@@ -247,8 +247,23 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   crypt of the Corps under Oa, a well of eight tiers of vaults, each a niche with its veil of light, `setFace`, its body,
   `empty`, and the seal's eight leaves over the mouth, `setSeal`; Torvin's funeral, the black rings down the well,
   `crRingRain`, Torvin risen by `blackLantern`'s sweep; Scar kills a Guardian and takes the other; the fight on the floor,
-  the climb past Abin Sur's empty vault, the seal held while Kilowog closes it, Hal out through it last; to a "to be
-  continued" card; `tools/crypt-bot.js`). **The dead** are FearCorps' fifth side, `'death'` (`enemies/FearCorps.js`): every
+  the climb past Abin Sur's empty vault, the seal held while Kilowog closes it, Hal out through it last, and on (black) into
+  `remembrance`; `crRingRain(set, { from })` rains from anywhere; `tools/crypt-bot.js`) and **`remembrance`** (`story/Remembrance.js`, prefix `mp`:
+  Coast City's memorial park (`Ferris.cemetery()`) on the day it remembers the Sinestro Corps' night; six new graves of the
+  night's dead across the path from Martin Jordan's (`PLOTS`: mounds, markers built with the names' cards (no download exists),
+  the props agent's bouquets, glass candles with flames of ours, photo frames each holding a portrait of the dead as they were,
+  drawn once into a target, `mpPortrait`), the memorial with the night's 31 names, a bell; Rocketbox mourners at the ceremony
+  (the mayor reads the last names), some staying at the graves, overheard as Hal passes; after dark (`mpNight`: the moon raised,
+  the night sky's was 6° up) a black ring at his father's stone: "At peace"; the dead out of the earth, the city's people as
+  Black Lanterns (`deadPerson`, below); a fight they come back from; through a fade to an open patch of lawn (`GRAB`: every
+  camera after a fight near the cypresses was in their branches) two of them have him; Indigo-1 (the user's model) in a flash,
+  her staff to his ring hand, `mpBeam`; then the two lights with her as one of ours in the battle (`kind: 'indigo'`, her own
+  `mind`, `mpMind`: she goes for what his light has just marked, and blinks about him), the marks shown, `mpMarks`; the end
+  staged by the graves (`END`), Abin Sur's name, her hand, her flash; a "to be continued" card; `tools/remembrance-bot.js`).
+  **Indigo-1**: `createIndigo`, her staff (`indigo_staff`, the sheet's piece) through her right fist each frame after the IK
+  (`mpStaff`: the gym's `fingerBones` and `grip` round the shaft, the hand turned thumb up by `showHand`), her ring
+  `indigoRing` on her left (`drawIndigoSymbol`, traced from her ring: a ring in a tall diamond); her tongue is ours, the ring
+  "unable to translate"; her light is FearCorps' `indigo`. **The dead** are FearCorps' fifth side, `'death'` (`enemies/FearCorps.js`): every
   blow says whose light it is (`lightHit`: Hal's by `halLight`, an ally's by its `bolt`); a second light within
   `DEAD.window` ends one (`finish`: the ring torn off, the body down, `downDeath`), one light alone takes it apart
   (`apart`, a blow while it's apart scatters it longer) and it rebuilds; its moves are the heart grab (the grab's code,
@@ -257,7 +272,22 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   look** (`Characters.js`): `blackLantern(rig, k)` on any figure of Abin Sur's scan (the sweep of `yellowLantern`, the
   green to black and the rest to a charcoal by `uYRestK`, the skin a corpse's by `uDead`, the eyes white light, black at the
   mouth), `createBlackLantern`, the Black Lanterns' own symbol, `drawBlackLanternSymbol` (a hollow triangle pointing down,
-  five bars above it, in a rim: the comics' and the Hand family's mark), `blackRing` (Exile.js).
+  five bars above it, in a rim: the comics' and the Hand family's mark), `blackRing` (Exile.js). **The risings** (the user,
+  2026-12-06: "more action like... it looks very robotic"; `story/Rising.js`): a black ring takes a body, it doesn't wake it:
+  `seize` (arched off its rest, jerking), `throwTo` (a fast arc with an overshoot), `fall` under gravity, `landFx` (`POSES.land`,
+  a ring of grit) and `riseFrom`; Torvin out of his vault, the dead out of theirs in the fight (`crRise`), Hand on his table,
+  the park's out of the earth (`mpRise`: the grave heaving, its flowers thrown off, the arms up through it). Hand's call
+  (`whCall`): off the table's edge onto his feet, his arms by IK at 92-95% of their length, the ring hand a fist (the gym's
+  `grip` round an 8 mm bar), the knuckles turned forward (`showHand`), the black off the ring a plume (`w.plume`), the lamps
+  going out. The city's people dead:
+  `deadPerson(rig)` on a Rocketbox rig (skin and eyes found by bone weights, `aDead`, not a mask; the sockets sunk; the clothes
+  black and charcoal; the symbol on the chest, its place measured off the body; full detail always), `deadPersonK`.
+  **Models** (the user's, 2026-12-06, Tripo, 5 M triangles each; the originals git-ignored, the `-2m` copies committed): Indigo-1
+  (`indigo_1`, 1.85 m), Nekron (`nekron`, 2.6 m; the file the user named `Arin-Sur.glb`, renamed), Arin Sur living and dead
+  (`arin_sur`, `arin_sur_dead`, 1.8 m, one sheet), their arms given; the sheets' other pieces built as plain meshes by
+  build-assets' `PIECES` (`indigo_staff`, `indigo_ring`, `nekron_scythe`: the sheet's scale, their maps cut to their part of the
+  atlas). The Entity (`Life-Entity-2m.glb`: not Tripo, named parts: the chrysalis, a sleeper in a woven cage under a veil, and
+  the winged form with its eyes, knee lights and wing overlays, facing +Z) isn't built yet: its wings want bones of their own.
 - **Each Corps wears its own symbol, never the Green Lantern's recoloured** (the user, 2026-11-29). Abin Sur's scan has the
   Green Lantern emblem sculpted on its chest; a paint layer (`Characters.js` `paintEmblem`: a disc in the bind pose, the
   symbol's mask, the relief's light and occlusion taken off inside it) puts another over it. Every figure from his scan has
@@ -409,7 +439,8 @@ src/enemies/       Drones, Sinestro, Hammond, Atrocitus, Thunderers, StarSapphir
 src/vehicles/      Drive (the car, raycast vehicle), Jet (flight model, mouse aim)
 src/story/         one file per part (table above), Voyage, Roam (free roam), CityLife, DinerLife, KorugarLife,
                    Siege, Inside, Invasion, Rematch and Laws (Part Eight's siege of Oa, what's inside Hal, Coast City,
-                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt (Part Ten), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
+                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt + Remembrance (Part Ten), Rising (how
+                   Part Ten's dead come up), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
                    blue ring's hope key against the orange light), Brawl (the fist fight: two boxers on the gym's Body),
                    Life, Work, Emergencies, Pressure, Trap, Album, Gym (the gym's workouts), Shopping (taking, carrying,
                    paying), Inventory (what Hal has on him), lines.js (all dialogue)
@@ -422,7 +453,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
                    hood-shots.js + hood-ab.js (the residential streets' views and their costs, build against build), flicker.js,
                    shop-test.js (into a shop, aim, take, pay), prep-products.mjs (the products' downloads cut down),
                    build-parallax.mjs, siege-bot.js, inside-bot.js, invasion-bot.js, rematch-bot.js, laws-bot.js, arkillo-bot.js,
-                   convoy-bot.js, stray-bot.js, crypt-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
+                   window-shots.js (captures of a chapter between two lines: `run({ start, stop, every, prefix })`),
+                   convoy-bot.js, stray-bot.js, crypt-bot.js, remembrance-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
                    figure-test.html (a scan as the game makes it: `sheet(name)`, `close`, `ringShot`), build-cat.mjs, shrink-raw.mjs (a raw scan cut under 25 MB),
                    check-js.mjs (a module's early errors: `node --experimental-vm-modules tools/check-js.mjs <files>`),
                    head-shots.js (a figure's head from the review views: `heads(prefix, rig)`), blast-test.js (the
@@ -860,7 +892,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - A pending restart (`gl_resume`) beats the URL hash: `sessionStorage.clear()`. Going from `/` to
   `/#id` is a hash change, not a reload: use `/?r=1#id`.
 - `#screen button` also finds the last card's buttons: click `#screen.show button`.
-- Only POST to `/__shot`: a GET with no body crashes the dev server.
+- Only POST to `/__shot`: a GET with no body crashes the dev server. It strips dots from a capture's name (`scar_j0.25` is
+  saved as `scar_j025`).
 - The loading screen's state is `ui.load` (null when it's gone); boot is a loading screen too (`LOAD_PLANS.boot`), ended by the title's card.
 - A service worker left from earlier sessions on 127.0.0.1:5180 can break new model files: unregister
   it and delete its caches from the page.
@@ -902,6 +935,10 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - Vite serves an edited module under a `?t=` URL: patching a class imported from the page doesn't reach the game's
   copy. To skip a chapter's steps in a test, patch `__game.story`'s own methods right after Continue (before
   `prepare` ends).
+- Line keys are a chapter's prefix and a number, and prefixes run out: `halRm1` was the rematch's (Rm) before the memorial
+  park's, whose block silently replaced it; `npm run voices` refused (it checks for keys defined twice). Grep a new suffix first.
+- `waitFor(predicate)` has no timeout (a second argument is ignored): race it with `wait(s)`. A chapter waited at the grave for
+  an answer only said while Hal had control, and it had none.
 - `sgHold(pose)` wraps the pose in `still()` itself: pass `POSES.hover`, not `still(POSES.hover)` (copyPose threw).
 - A cable-stayed bridge's stays are colliders: wreckers hung round a tower's head pulled the fight, the player and the
   camera into the fans of cables. A FearCorps post says where its wreckers hang (`slot`, `reach`).
@@ -942,6 +979,13 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 **Story flow**
 - Taken out of the player's hands in the air (a cut mid-flight), Hal is let down to the floor by the ring: hold him where he
   is through the cut (`player.place` each frame) and `player.airborne` after, or the next fight starts 36 m below it (the crypt).
+- A FearCorps post's `wreckers` is counted up every frame by whoever's chaining it and zeroed only for the posts in the
+  battle's `towers`: the crypt's seal wasn't in them (there they'd steer the dead off it), its count ran into the thousands
+  and the leaves, rattled by it, spun by tens of radians every frame round Hal. A post kept out of `towers` is read and
+  zeroed by the story each frame (`crSeal`).
+- A cutscene that takes over from a fight holds the battle: every member, ours too, to `mode 'hold'` (`endAction`,
+  `point(null)`, stilled), its bolts cleared, the HUD, the tutorial and the towers' bars hidden (`Crypt.js` `crShut`). The
+  seal's watch ran on into its shut, and Hal flew up through a fight still going on behind the cutscene.
 - A story's decision is `ui.choice` (big, in the middle; `numbers` for 1, 2 keys, `kicker`, `scrim`, `delay` before it
   takes an answer), never `ui.pick`, the small menu at the side for ordering at a counter: the Hall's went unseen
   while the user pressed Enter through the lines before it. `#choice`'s buttons were left in after a choice and,
@@ -1057,6 +1101,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   edge-on and vanishes under a view-angle falloff: draw a thin core faded near the camera (`Wake`).
 - A bright point light on glossy pale stone (or polished steel: the mortuary's drawers) blooms into a white sun:
   roughness 0.6 or more under it.
+- A light on the camera's side of a shaft floods what's near the camera (the crypt's `wallLight` at the camera's height
+  turned Hal's throat green on the climb): keep it across the shaft from the camera, 4.5 m off at least. A light at a hand
+  burns a white spot into the hand's close-up: put it 25-30 cm over it (Hand's ring).
 - A figure's light kept at its head or body lights it from inside: Laira's chin, throat and shoulders burned turning red,
   and the cat's coat went salmon. Keep it off them (in front and above).
 - three.js leaves out a shader define whose value is `false` (`#define X false` never appears, and `X ? a : b`
@@ -1124,6 +1171,11 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - Paint over a scan in bind-pose object space; push vertices along position-only directions (normals
   differ across UV seams and crack). A scan's sculpted ring can't be cut out: fold it into skin.
 - Decimating hard-surface armour shatters it; blended weights bend it.
+- A scan's jaw is a hinge in the shader (`JAW`): its `seam` must sit in the dip between the lips and its `width` be the
+  mouth's, measured off the dense scan's profile (`TRIS=` on `npm run assets` keeps it dense). Scar's (Sayd's) was on the
+  upper lip and half the mouth wide: the jaw looked long one moment and short the next. `soft` is the ramp under the seam
+  (6 mm by default): Sayd's 6 mm stretched her lower lip into a pale band; under 3 mm the mouth's inside is darkened, the lit
+  colour too (the lips' specular showed pale shapes in it).
 - A `bind` box that stops at the autorig's neck blend leaves a band of the chest's weight across the face above it:
   Warth's boxes ended at 1.95 m, the blend's foot, and the trunk's root stretched into a sheet whenever he nodded talking.
   Run a face's boxes up into the head's own weights (`inspect-weights.mjs` shows the band green).
@@ -1160,6 +1212,12 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   hold it short of straight, in the body's frame (`steadyHand`); a shorter body needs its own lean.
 - A thing carried on Hal's palm (no finger bones) sits on the palm turned up after the IK (`Shopping.posts`); eating,
   bring it to his chin, not his eyes (at eye height a crisp bag hid his face).
+- Two arm bones of a length leave the elbow bent by a third at 88% of their reach: an arm meant straight (raised, out)
+  wants 92-95%. A lying pose (`lieBack`) holds the forearms up off the body (the heart in Hand's hands had hidden it): a body
+  lying still needs its hands put down by IK. A figure that sits up by its holder's turn keeps `hy` out of its poses (the
+  holder at its hips on the seat) and flexes its hips as fast as the holder turns, or its legs leave the table (`SIT_UP`).
+- A ring seated a little short of the gym's knuckle joint stayed on the hand when the fingers closed, in the air over the
+  fist: `attachRing` puts a seat up to 14 mm short of it past it, onto the finger.
 - Arm IK set in one scene stays on into the next (Hal walked into the hangar the morning after with his arms still
   pulled to his lap from the Ferris wheel): take every `reach` off when its scene ends, and clear both arms at a
   chapter's start. A hand's IK target must sit within the arm's reach (`Sapphire.handsOnLap` slides it down the
@@ -1227,6 +1285,20 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   crypt is all green light: the dead's silver symbol reads green in it. The seal's leaves are flat blades on pins, no
   mechanism; the dead tearing at it are FearCorps' breakers hung under it. The Guardian Scar kills lies where he falls; the
   other goes into a black shroud and is gone. The rings' fall is small glints and smoke, hard to see from the floor.
+  Redone the same day for the user's list (Scar's jaw, the risings, the seal, Hand's call) and run again by script: Torvin's
+  rising, the dead out of their vaults, the seal fight and its shut (nothing moving under it, its count and leaves sane,
+  held at 23-31%), Hand's call with close-ups of the fist, the claw and the ring on the curled finger, the park's rising;
+  checked in captures, not played by hand. Hand's basement is dark but for the ring's violet: the call reads as a
+  silhouette until the black comes off the ring. The dead's arms through the earth are the claw pose with the seizure's
+  jerks on it; the earth doesn't part round them (the hole is a dark disc).
+- Part Ten's `remembrance` (2026-12-06): run end to end by script (`tools/remembrance-bot.js`) from `#remembrance`, checked in
+  captures, close-ups of Indigo-1's fist on the staff and her face; not played by hand, voices rendered but timed off, and not
+  yet played on from `crypt`. The fights are the battle's, in the air over the lawn: the dead fly (their ash reads as grey
+  puffs against the moonlit sky); the bot was hardly touched. The mourners stand (no walking crowd: the cut hides them going);
+  Hal sits on the grass by the stone in a pose of ours; the rings' rain is small. Indigo-1's teleports are a dissolve and a
+  flash; her staff isn't a construct of its own (her bolts are FearCorps' `indigo`). No funeral wreath (only a holiday one could
+  be found) and no temporary grave marker could be downloaded: the markers are built. The Entity, Nekron and Arin Sur are built
+  and sheeted but not in a chapter.
 - Part Nine's `stray` (2026-11-29): run end to end by script (`tools/stray-bot.js`, the cat played by the keys, both sniffs
   and straight to the tin) from `#stray` and played on into `convoy`, checked in captures; not played by hand, voices
   off. The cat has no jaw (his hiss and the spew are his arch, sound and light); his ring is on his tail (as I remember

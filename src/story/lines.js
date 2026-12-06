@@ -2449,4 +2449,58 @@ export const LINES = {
   halCr6: { who: 'hal', text: 'Somewhere he still has someone to visit.' },
   ktCr5: { who: 'katma', text: 'Go home, Hal. If the dead are rising on Oa, they’re rising on Earth.' },
   ringCr2: { who: 'ring', text: 'Every sector is reporting the same. The dead are rising.' },
+
+  // ---- Part Ten's `remembrance` (story/Remembrance.js), Coast City's memorial park: the day it remembers the Sinestro Corps'
+  // night (ours), the black ring that can't raise one at peace (the comics' rule; his father is ours), the dead of that night
+  // risen, and Indigo-1 (the comics': her light and Hal's together through her staff, and no ring can translate her tongue;
+  // the tongue here is ours, not the comics'). The ceremony: the mayor reads the last names, a bell for each
+  mayMp1: { who: 'mayor', text: 'Ruth Tanaka. Isaac Vance. Marisol Vega.' },
+  mayMp2: { who: 'mayor', text: 'Kevin Walsh. Alice Young.' },
+  mayMp3: { who: 'mayor', text: 'Thirty-one of our neighbours didn’t see the morning after that night. Some of them were on their way home. Some of them were running toward the fire, when everyone else ran from it.' },
+  halMp0: { who: 'thought', text: 'Thirty-one. I was over this city all night, and it was still thirty-one.' },
+  mayMp4: { who: 'mayor', text: 'We’ll say their names every year, for as long as there’s a Coast City to say them in. Thank you for coming.' },
+  // at the new graves after, as he passes
+  mrnMp1: { who: 'townf3', name: 'A woman', text: 'You’d have gone back for one more car, Danny. You always did.' },
+  mrnMp2: { who: 'townf2', name: 'A woman', text: 'They say Green Lantern was over the bridge all night.' },
+  mrnMp3: { who: 'townm2', name: 'A man', text: 'Didn’t do Elena much good, did it?' },
+  mrnMp4: { who: 'citykid', name: 'A boy', text: 'Mom, are they asleep down there?' },
+  mrnMp5: { who: 'townf1', name: 'His mother', text: 'Something like that, sweetheart. Come on. Let’s let them rest.' },
+  // his father's stone
+  halMp1: { who: 'hal', text: 'Hey, Dad. Sorry it’s been a while. I’ve been a long way from here.' },
+  halMp2: { who: 'hal', text: 'This week on Oa, the dead got up out of their graves. Lanterns I knew. A friend of mine, at his own funeral.' },
+  halMp3: { who: 'hal', text: 'And the night they came here, I was up there the whole time. Thirty-one people, right under me.' },
+  halMp4: { who: 'hal', text: 'You’d tell me nobody gets to be everywhere. I know. It doesn’t help as much as it should.' },
+  // after dark: the black ring at the stone
+  halMp5: { who: 'hal', text: 'I used to sit here and wait for you to say something back.' },
+  blrMp1: { who: 'blring', text: 'Martin Jordan of Earth.' },
+  blrMp2: { who: 'blring', text: 'At peace.' },
+  ringMp1: { who: 'ring', text: 'A black ring, like the ones on Oa. It found nothing here to raise.' },
+  halMp6: { who: 'thought', text: 'He’s at peace. It can’t touch him.' },
+  ringMp2: { who: 'ring', text: 'More black rings, coming down on the park. Six of them.' },
+  blrMp3: { who: 'blring', text: 'Daniel Reyes of Earth. Rise.' },
+  blrMp4: { who: 'blring', text: 'Elena Ruiz. Marcus Bell. Sarah Lindqvist. Arthur Kemp. Joan Mercer. Rise.' },
+  dReyMp1: { who: 'dreyes', text: 'Hal Jordan. I was on the bridge that night, getting the cars off it. I watched you fly right over me.' },
+  halMp7: { who: 'hal', text: 'I’m sorry, Officer. But you don’t get to stay.' },
+  // the fight: green alone, and they come back
+  dRuizMp1: { who: 'druiz', text: 'So much grief in you. So much guilt. Give it to us.' },
+  halMp8: { who: 'hal', text: 'Same as Oa. They just get back up.' },
+  dRuizMp2: { who: 'druiz', text: 'Your father wouldn’t come when we called him. You will.' },
+  dReyMp2: { who: 'dreyes', text: 'Your heart, Jordan. Let us have it.' },
+  halMp9: { who: 'hal', text: 'Get... off me...' },
+  // Indigo-1: her words are her own, and the ring can't read them
+  igMp1: { who: 'indigo', text: 'Vahl sennet, Hal Jordan. Teth ka lorai.' },
+  ringMp3: { who: 'ring', text: 'Unknown power signature. Indigo.' },
+  igMp2: { who: 'indigo', text: 'Orrin vel tasu. Ka sennet, ka teth.' },
+  ringMp4: { who: 'ring', text: 'Language unknown. Unable to translate.' },
+  halMp10: { who: 'hal', text: 'That makes two of us. Thank you, whoever you are.' },
+  igMp3: { who: 'indigo', text: 'Teth. Ka teth.' },
+  halMp11: { who: 'hal', text: 'That’s it. Your light and mine.' },
+  // the end
+  ringMp5: { who: 'ring', text: 'No black power signatures left in the park.' },
+  igMp4: { who: 'indigo', text: 'Orrin vel tasu.' },
+  halMp12: { who: 'hal', text: 'Who are you? Where did you come from?' },
+  igMp5: { who: 'indigo', text: 'Abin Sur.' },
+  halMp13: { who: 'hal', text: 'Abin Sur. You knew him?' },
+  ringMp6: { who: 'ring', text: 'Unable to translate.' },
+  halMp14: { who: 'hal', text: 'Yeah. I figured. Okay. Show me.' },
 };

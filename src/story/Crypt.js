@@ -8,8 +8,9 @@ import { glowTexture } from '../fx/Textures.js';
 import { createShaft } from '../fx/GreenLight.js';
 import { constructMesh, constructInfo } from '../powers/Constructs.js';
 import { FearCorps } from '../enemies/FearCorps.js';
-import { Crypt, CRYPT, TOP, DAIS, vaultAt, vaultDir } from '../scenes/Crypt.js';
+import { Crypt, CRYPT, TOP, DAIS, vaultAt, vaultDir, vaultAngle } from '../scenes/Crypt.js';
 import { blackRing } from './Exile.js';
+import { seize, THROWN, throwTo, fall, landFx, riseFrom, chips } from './Rising.js';
 
 // Part Ten's `crypt` (mixed into story/Night.js). The comics' (Blackest Night #1, Green Lantern Corps #39-40): on Oa the
 // Guardian Scar kills one of the Guardians and makes prisoners of the rest, and the black rings break into the crypt of
@@ -25,6 +26,7 @@ import { blackRing } from './Exile.js';
 //  7. Shut, and what's been lost
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ring = (a, r, y = 0) => V(Math.sin(a) * r, y, Math.cos(a) * r);
 const HAL_AT = V(0, 0, 4.3); // on the floor before the dais, facing it
 const TORVIN_VAULT = [1, 0, 0]; // (tier, column, row)
@@ -37,6 +39,8 @@ const FIRST = [[0, 3, 0], [0, 17, 1], [1, 6, 1], [1, 14, 0]];
 const CLIMB = [[2, 4, 0], [3, 15, 1], [4, 8, 0], [5, 1, 1]];
 const SEAL = { time: 40, out: 0.82, breakers: 4, more: [[7, 3, 0], [7, 11, 1], [6, 6, 1]] }; // (`out`: when Kilowog calls them up through it; `breakers`: how many at the seal)
 const DEAD_SEEDS = [11, 23, 37, 44, 58, 66, 72, 85, 97, 104];
+// Torvin laid out on his bier
+const LIE_TV = makePose({ ...POSES.lieBack, nx: 0.04, eL: 0.4, eR: 0.4, aL: [0.12, -1, -0.02], aR: [-0.12, -1, -0.02] });
 
 export const CryptChapter = {
   async buildCrypt(stage) {
@@ -82,7 +86,7 @@ export const CryptChapter = {
     // ---- Torvin on the bier in a coffin of light (a Corpsman of Abin Sur's scan, as he was in the convoy)
     const tv = (cr.torvin = this.companion(set, createCorpsman(ch.abin, { seed: 91 }), { spread: 0, adduct: 0.06, look: 0.6, stances: {}, active }));
     tv.mode = 'script';
-    tv.anim.play(still(makePose({ ...POSES.lieBack, nx: 0.04, eL: 0.4, eR: 0.4, aL: [0.12, -1, -0.02], aR: [-0.12, -1, -0.02] }), 0), 0);
+    tv.anim.play(still(LIE_TV, 0), 0);
     cr.coffin = constructMesh(new THREE.BoxGeometry(1.0, 0.62, 2.25), { uPattern: 1, uScale: 0.18, outline: 0.016 });
     cr.coffin.userData.set('uOpacity', 0.38);
     cr.coffin.userData.set('uForm', 1);
@@ -102,6 +106,10 @@ export const CryptChapter = {
     cr.torvinRing = blackRing(createRing());
     cr.torvinRing.visible = false;
     set.scene.add(cr.torvinRing);
+    // (the black ring's light in his niche while it takes him: made with the scene, dark till then, so lighting it costs
+    // no recompile)
+    cr.nicheLight = new THREE.PointLight(0x8e7cff, 0, 3.2, 2);
+    set.scene.add(cr.nicheLight);
     // ---- the battle: the dead (FearCorps' 'death'), and ours when they're let loose
     const fc = (cr.fc = new FearCorps({ scene: set.scene, physics: set.physics, powers, player, audio, director, engine, centre: V(0, 0, 0), radius: CRYPT.rIn - 0.9, floor: 0.8, away: V(0, TOP + 30, 0) }));
     fc.halLight = () => 'will';
@@ -114,7 +122,8 @@ export const CryptChapter = {
     // ---- the rings coming down the well, Scar's black, the Guardians' light, the ash
     cr.rain = this.crRingRain(set);
     cr.ash = new Particles(900, { additive: false, soft: 0.5, puffy: true, gravity: 0.3, drag: 1.4, turbulence: 0.7 });
-    set.scene.add(cr.ash.points);
+    cr.chips = new Particles(700, { additive: false, gravity: 9.8, drag: 0.4 }); // (the veils' stone, broken, falling hard)
+    set.scene.add(cr.ash.points, cr.chips.points);
     cr.beam = this.crDarkBeam(set);
     cr.gBeams = cr.guardians.map(() => { const b = createShaft({ from: V(0, 0, 0), to: V(0, -1, 0), radiusFrom: 0.03, radiusTo: 0.1, color: new THREE.Color(0.3, 1.6, 0.6) }); b.visible = false; b.frustumCulled = false; set.scene.add(b); return b; });
     cr.shroud = new THREE.Mesh(new THREE.SphereGeometry(0.9, 24, 16), new THREE.MeshBasicMaterial({ color: 0x030205, transparent: true, opacity: 0, depthWrite: false }));
@@ -124,16 +133,23 @@ export const CryptChapter = {
       if (!this.crActive) return;
       fc.update(dt, t);
       cr.ash.update(dt, t, engine.camera, engine.renderer);
+      cr.chips.update(dt, t, engine.camera, engine.renderer);
       for (const b of [...cr.gBeams, cr.beam.core]) if (b.userData.uniforms) b.userData.uniforms.uTime.value = engine.time;
-      // (the vaults' light round the camera: kept at its height in the shaft)
-      set.wallLight.position.set(0, engine.camera.position.y, 0);
+      // (the vaults' light round the camera: at its height in the shaft, on the axis, but never near the camera: with Hal in
+      // the middle of the shaft, at the mouth, it was a metre from him and flooded him and the whole frame green. Across the
+      // shaft from the camera as far as it takes to be 4.5 m off, under the ceiling, and fading as the camera climbs into the
+      // throat, where Oa's sky lights it)
+      const cam = engine.camera.position, camR = Math.hypot(cam.x, cam.z), off = Math.max(0, 4.5 - camR), cx = camR > 1e-3 ? cam.x / camR : 1, cz = camR > 1e-3 ? cam.z / camR : 0;
+      set.wallLight.position.set(-cx * off, Math.min(cam.y, TOP - 4), -cz * off);
+      if (!cr.lightOut) set.wallLight.intensity = 46 * (1 - smoothstep(TOP - 9, TOP - 1, cam.y));
     });
     return cr;
   },
 
   // The black rings down the well: from the mouth, each to a vault of its own (or a body), in arcs, one instanced draw
   // of small black rings and their glints. `go(targets, onArrive)`: [{ at: Vector3, delay }], onArrive(i) as each lands.
-  crRingRain(set) {
+  // (`from()`: where each comes in from, the crypt's mouth unless it's given: the memorial park's night sky)
+  crRingRain(set, { from = () => V((Math.random() - 0.5) * 5, TOP + 7, (Math.random() - 0.5) * 5), rise = [4, 6] } = {}) {
     const n = 160, geo = new THREE.TorusGeometry(0.11, 0.03, 6, 14);
     const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.3, metalness: 0.9 }), n);
     mesh.frustumCulled = false;
@@ -176,8 +192,8 @@ export const CryptChapter = {
         clock = 0;
         cb = onArrive;
         paths = targets.slice(0, n).map((t, i) => {
-          const a = V((Math.random() - 0.5) * 5, TOP + 7, (Math.random() - 0.5) * 5), b = t.at.clone();
-          const c = a.clone().lerp(b, 0.5).add(V((Math.random() - 0.5) * 6, 4 + Math.random() * 6, (Math.random() - 0.5) * 6));
+          const a = from(t), b = t.at.clone();
+          const c = a.clone().lerp(b, 0.5).add(V((Math.random() - 0.5) * 6, rise[0] + Math.random() * rise[1], (Math.random() - 0.5) * 6));
           return { i, a, b, c, delay: t.delay, dur: 1.1 + Math.random() * 0.9, done: false };
         });
       },
@@ -367,31 +383,93 @@ export const CryptChapter = {
     director.move(ring(-0.3, CRYPT.rIn - 2.4, TOP - 9), ring(-0.3 + Math.PI, CRYPT.rWall, TOP * 0.3), 3.5, ease.inOut, 52);
     await waitFor(() => landed.has(tvI));
     cr.raining = false;
-    // Torvin's veil, close, as it breaks: he comes out of it
+    // Torvin's veil, close, as it breaks; inside, the ring finds his hand
     const [vt, vc, vr] = TORVIN_VAULT, mouth = vaultAt(vt, vc, vr, 1.6), d = vaultDir(vc);
     mouth.y = vt * CRYPT.h + CRYPT.rows[vr][0] + 0.5;
     director.cut(mouth.clone().add(V(0, 0.4, 0)).addScaledVector(d, -2.6).add(V(1.2, 0, 0)), vaultAt(vt, vc, vr, 0), 40);
-    // the black ring onto his finger in the dark of the vault, and the black up him from his feet as he rises
     this.attachRing(cr.torvinRing, tv.rig, 'middle', 'R');
     cr.torvinRing.visible = true;
-    const inside = tv.holder.position.clone(), standAt = mouth.clone().setY(vt * CRYPT.h).addScaledVector(d, -0.4), up = standAt.clone().add(V(0, tv.hips + 0.6, 0));
-    tv.anim.play(still(POSES.hover, 0.5), 1.4);
+    const inside = tv.holder.position.clone(), lieYaw = Math.atan2(-d.x, -d.z);
     await this.say('blrCr1');
-    audio.growl?.(1.2, 0.7);
-    await tween(2.4, (k) => {
-      const e = ease.inOut(k);
-      tv.holder.position.lerpVectors(inside, up, e);
-      tv.holder.rotation.set(-Math.PI / 2 * (1 - e), Math.atan2(-d.x, -d.z) * (1 - e) + yawTo(up, V(0, 0, 0)) * e, 0, 'YXZ');
-      blackLantern(tv.rig, Math.min(1, k * 1.15));
-      if (Math.random() < 0.5) { const p = tv.holder.position; cr.ash.emit(2, (q, v) => { q[0] = p.x + (Math.random() - 0.5) * 0.6; q[1] = p.y + (Math.random() - 0.5) * 1.6; q[2] = p.z + (Math.random() - 0.5) * 0.6; v[0] = (Math.random() - 0.5) * 0.5; v[1] = 0.4; v[2] = (Math.random() - 0.5) * 0.5; }, { life: 1.4, size: [0.2, 0.5], color: [[0.02, 0.018, 0.03, 0.8], [0.01, 0.01, 0.012, 0]] }); }
+    // ---- the ring takes him: the body seized, arched off the bier, jerking, as the black tears up him from his feet
+    // (from the vault's mouth, close on him: no slide out of it, as there was, but a body wrenched about by its ring)
+    const st = { k: 0, calm: 0 };
+    tv.anim.play(seize(LIE_TV, st), 0.08);
+    // (in the niche's mouth, over him: the chest, the arms and the head thrown back all in it)
+    const chestP = tv.rig.bonePosition('chest', V(0, 0, 0)), side = V(d.z, 0, -d.x);
+    director.cut(chestP.clone().addScaledVector(d, -1.0).addScaledVector(side, 0.35).add(V(0, 0.42, 0)), chestP.clone().addScaledVector(d, -0.1), 46);
+    audio.growl?.(1.4, 0.9);
+    audio.riser?.(1.2, 0.35);
+    director.shake?.(0.06, 1.3);
+    cr.nicheLight.position.copy(chestP).addScaledVector(d, -0.4).add(V(0, 0.45, 0));
+    await tween(1.3, (k) => {
+      st.k = Math.min(1, k * 1.6);
+      cr.nicheLight.intensity = (1.6 + 1.4 * Math.random()) * Math.min(1, k * 4);
+      blackLantern(tv.rig, Math.min(1, k * 1.05));
+      // (the black's edge crackling up him: a dark spark here and there along it)
+      if (Math.random() < 0.6) { const p = tv.holder.position, h = (k - 0.5) * 1.6; cr.ash.emit(2, (q, v) => { q[0] = p.x + (Math.random() - 0.5) * 0.4 - d.x * h * 0.9; q[1] = p.y + 0.15; q[2] = p.z + (Math.random() - 0.5) * 0.4 - d.z * h * 0.9; v[0] = (Math.random() - 0.5) * 0.8; v[1] = 0.6 + Math.random(); v[2] = (Math.random() - 0.5) * 0.8; }, { life: 0.8, size: [0.12, 0.35], color: [[0.02, 0.018, 0.03, 0.85], [0.01, 0.01, 0.012, 0]] }); }
     }, ease.linear);
-    tv.yaw = yawTo(up, V(0, 0, 0));
     blackLantern(tv.rig, 1);
-    // down to the floor before them, slowly
-    const floorAt = ring(0, 6.2);
-    await tween(2.2, (k) => { tv.holder.position.lerpVectors(up, floorAt.clone().add(V(0, tv.hips + 1.4, 0)), ease.inOut(k)); }, ease.linear);
-    for (const c of Object.values(cr.corps)) c.anim.lookAt(this.headOf(tv.rig), 0.6);
-    player.lookAt(this.headOf(tv.rig), 0.6);
+    // his eyes, open, white: in front of his face as the seizure lets him back down onto the bier (placed from the arch, the
+    // camera was over his throat a frame later, the head gone back up out of the shot; the pose let go first, and read)
+    st.calm = 1;
+    tv.anim.update(1 / 60);
+    tv.rig.root.updateMatrixWorld(true);
+    { const hb = tv.rig.bonePosition('head', V(0, 0, 0)), ax = hb.clone().sub(tv.rig.bonePosition('neck', V(0, 0, 0))).normalize();
+      const fd = V(0, 0, 1).applyQuaternion(tv.rig.bones.head.getWorldQuaternion(new THREE.Quaternion())), eyes = hb.clone().addScaledVector(ax, 0.1).addScaledVector(fd, 0.07);
+      const cam = eyes.clone().addScaledVector(fd, 0.36).addScaledVector(ax, 0.06);
+      const r = Math.hypot(cam.x, cam.z);
+      if (r > CRYPT.rBack - 0.2) { const y = cam.y; cam.multiplyScalar((CRYPT.rBack - 0.2) / r).setY(y); } // (inside the vault, short of its back)
+      cam.y = Math.min(cam.y, vt * CRYPT.h + CRYPT.rows[vr][1] - 0.12); // (and under its roof)
+      director.cut(cam, eyes, 34); }
+    g.uFlash.value = 0.12;
+    tween(0.5, (k) => (g.uFlash.value = 0.12 * (1 - k)), ease.out);
+    tween(0.6, (k) => (cr.nicheLight.intensity *= 1 - k), ease.out);
+    await wait(0.7);
+    cr.nicheLight.intensity = 0;
+    // ---- wrenched out of the vault by the ring, over the ledge and out into the shaft; a beat in the air; down onto the
+    // floor before them, hard, a knee and a fist down; and up out of it (from the floor by the dais, looking up the well)
+    const out = vaultDir(vc).multiplyScalar(CRYPT.rIn - 1.0).setY(vt * CRYPT.h + 1.9 + tv.hips);
+    // (from out over the shaft at his height, the vault before us: he's flung out of it at the camera. From the floor the
+    // tier's gallery was between, and he was a speck against the wall when he cleared it)
+    const va = vaultAngle(vc);
+    director.cut(ring(va + 0.14, CRYPT.rIn - 4.2, out.y - 0.3), vaultAt(vt, vc, vr, 2.5).setY(out.y - 1.0), 54);
+    audio.impact?.(0.7);
+    audio.shatter?.();
+    set.strikeFace(vt, vc, vr);
+    chips(cr.chips, vaultAt(vt, vc, vr, 0.1), d.clone().negate(), { n: 46, speed: 6 });
+    cr.ash.emit(40, (q, v) => { const m = vaultAt(vt, vc, vr, 0.3); q[0] = m.x + (Math.random() - 0.5); q[1] = m.y + (Math.random() - 0.5); q[2] = m.z + (Math.random() - 0.5); v[0] = -d.x * 5 + (Math.random() - 0.5) * 2; v[1] = Math.random() * 1.5; v[2] = -d.z * 5 + (Math.random() - 0.5) * 2; }, { life: 1.3, size: [0.25, 0.8], color: [[0.02, 0.018, 0.03, 0.8], [0.01, 0.01, 0.012, 0]] });
+    tv.anim.play(still(THROWN, 0), 0.06);
+    const yawUp = yawTo(out, V(0, 0, 0));
+    await throwTo(tv.holder, out, 0.42, { lift: 0.5, over: 0.4, onStep: (k) => {
+      const e = Math.min(1, k * 1.25);
+      tv.holder.rotation.set(-Math.PI / 2 * (1 - e) + 0.35 * Math.sin(e * Math.PI), lieYaw * (1 - e) + yawUp * e, 0.4 * Math.sin(e * Math.PI), 'YXZ');
+      if (Math.random() < 0.8) { const p = tv.holder.position; cr.ash.emit(3, (q, v) => { q[0] = p.x; q[1] = p.y; q[2] = p.z; v[0] = v[1] = v[2] = 0; }, { life: 0.9, size: [0.2, 0.5], color: [[0.02, 0.018, 0.03, 0.75], [0.01, 0.01, 0.012, 0]] }); }
+    } });
+    tv.holder.rotation.set(0, yawUp, 0, 'YXZ');
+    tv.yaw = yawUp;
+    // (hung there a beat, head down, looking at them)
+    tv.anim.play(still(POSES.descend, 0.3), 0.18);
+    for (const c of Object.values(cr.corps)) c.anim.lookAt(this.headOf(tv.rig), 0.7);
+    player.lookAt(this.headOf(tv.rig), 0.7);
+    tv.anim.lookAt(() => V(0, 1.4, 0), 0.7);
+    await tween(0.45, (k) => (tv.holder.position.y = out.y + 0.12 * Math.sin(k * Math.PI)), ease.linear);
+    const landAt = vaultDir(vc).multiplyScalar(CRYPT.rIn - 1.6).setY(tv.hips);
+    tv.holder.position.x = landAt.x; tv.holder.position.z = landAt.z;
+    tv.anim.play(still(POSES.brace, 0), 0.25);
+    director.move(ring(va - 0.5, CRYPT.rIn - 1.3, 1.0), landAt.clone().setY(0.8), 0.55, ease.in, 54);
+    await fall(tv.holder, landAt.y, { g: 18 });
+    tv.anim.play(still(POSES.land, 0), 0.05);
+    landFx(cr.ash, landAt.clone().setY(0.02), { audio, director, strength: 1.3, color: [[0.05, 0.06, 0.055, 0.85], [0.02, 0.02, 0.02, 0]] });
+    chips(cr.chips, landAt.clone().setY(0.1), V(0, 1, 0), { n: 24, speed: 3 });
+    // (from low on the floor, close: him coming up out of it, his head last)
+    director.cut(landAt.clone().addScaledVector(d, -2.3).add(V(0.6, 0.35, 0)), landAt.clone().setY(0.9), 40);
+    director.move(landAt.clone().addScaledVector(d, -2.0).add(V(0.5, 0.45, 0)), landAt.clone().setY(1.35), 2.4, ease.inOut, 38);
+    await wait(0.7);
+    tv.anim.lookAt(this.headOf(player.rig), 0.6);
+    await riseFrom(tv.anim, POSES.land, POSES.stand, 1.5);
+    tv.anim.play(still(POSES.stand, 0.4), 0.3);
+    tv.place(landAt.clone().setY(0), yawUp);
     // his face, risen
     { const h = tv.rig.bonePosition('head', V(0, 0, 0)), f = V(Math.sin(tv.yaw), 0, Math.cos(tv.yaw)); director.cut(h.clone().addScaledVector(f, 1.5).add(V(0.4, -0.2, 0)), h.clone(), 32); }
     await this.say('dtorvCr1');
@@ -472,6 +550,9 @@ export const CryptChapter = {
   },
 
   // the dead out of a vault: its veil gone, the body off its bier, one of the pool's figures out into the shaft
+  // One of the dead out of its vault: its veil struck and broken, chips and ash out of it, and the body flung out of the
+  // niche over the ledge into the shaft (thrown limp, then caught by its ring and flying at Hal: the battle has it from
+  // there with the throw's speed). They used to appear standing at the vaults' mouths.
   crRise(cr, [t, c, row], { kind = 'dead' } = {}) {
     const set = cr.set, fc = cr.fc, slot = cr.pool.find((p) => !p.used);
     if (!slot) return null;
@@ -479,15 +560,39 @@ export const CryptChapter = {
     set.setFace(t, c, row, 0, 1);
     set.strikeFace(t, c, row);
     set.empty(t, c, row);
-    const d = vaultDir(c), at = vaultAt(t, c, row, 1.2);
-    at.y = t * CRYPT.h + CRYPT.rows[row][0];
+    const d = vaultDir(c), inner = vaultAt(t, c, row, -0.6), out = vaultAt(t, c, row, 2.6);
+    inner.y = out.y = t * CRYPT.h + CRYPT.rows[row][0];
+    out.y += 0.6;
     slot.rig.root.visible = true;
     slot.rig.root.removeFromParent();
-    const m = fc.add({ rig: slot.rig, ring: slot.ring, side: 'death', kind, at, damage: 6 });
-    m.place(at, Math.atan2(-d.x, -d.z));
+    const m = fc.add({ rig: slot.rig, ring: slot.ring, side: 'death', kind, at: inner, damage: 6 });
+    m.place(inner, Math.atan2(-d.x, -d.z));
     m.slot = slot;
-    cr.ash.emit(30, (q, v) => { q[0] = at.x + (Math.random() - 0.5) * 1.6; q[1] = at.y + 0.5 + Math.random(); q[2] = at.z + (Math.random() - 0.5) * 1.6; v[0] = -d.x * 1.5 + (Math.random() - 0.5); v[1] = Math.random() * 0.6; v[2] = -d.z * 1.5 + (Math.random() - 0.5); }, { life: 1.6, size: [0.25, 0.7], color: [[0.02, 0.018, 0.03, 0.8], [0.01, 0.01, 0.012, 0]] });
+    m.mode = 'hold';
+    m.anim.play(still(THROWN, 0), 0.04);
+    const mouth = vaultAt(t, c, row, 0.1);
+    chips(cr.chips, mouth, d.clone().negate(), { n: 34, speed: 5.5 });
+    cr.ash.emit(36, (q, v) => { q[0] = mouth.x + (Math.random() - 0.5) * 1.4; q[1] = mouth.y + (Math.random() - 0.5) * 1.2; q[2] = mouth.z + (Math.random() - 0.5) * 1.4; v[0] = -d.x * 4 + (Math.random() - 0.5) * 1.5; v[1] = Math.random() * 1.2; v[2] = -d.z * 4 + (Math.random() - 0.5) * 1.5; }, { life: 1.5, size: [0.25, 0.8], color: [[0.02, 0.018, 0.03, 0.85], [0.01, 0.01, 0.012, 0]] });
+    this.audio.impact?.(0.45);
     this.audio.growl?.(0.6, 0.8);
+    // (flung out: the holder along the throw, the body tumbling a little; then its own, with the speed it came out at)
+    const p = m.pos, from = inner.clone(), yaw = Math.atan2(-d.x, -d.z), spin = (Math.random() - 0.5) * 1.2;
+    tween(0.34, (k) => {
+      const e = 1 - Math.pow(1 - k, 3);
+      p.copy(from).lerp(out, e);
+      p.y += 0.4 * Math.sin(k * Math.PI);
+      m.place(p.clone(), yaw + spin * e);
+      m.pitch = -0.6 * Math.sin(k * Math.PI);
+      if (Math.random() < 0.7) cr.ash.emit(2, (q, v) => { q[0] = p.x; q[1] = p.y + m.hips; q[2] = p.z; v[0] = v[1] = v[2] = 0; }, { life: 0.7, size: [0.2, 0.45], color: [[0.02, 0.018, 0.03, 0.7], [0.01, 0.01, 0.012, 0]] });
+    }, ease.linear).then(() => {
+      if (!m.alive) return;
+      m.mode = 'fight'; // (its state as the battle gave it: a breaker made while it flew keeps its own)
+      m.anim.play(m.flyGen(m.flyState), 0.35);
+      const v = d.clone().multiplyScalar(-7).add(V(0, 1.5, 0));
+      m.vel.copy(v);
+      m.rb?.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
+      m.stagger = 0.5;
+    });
     return m;
   },
 
@@ -640,22 +745,29 @@ export const CryptChapter = {
     wait(9).then(() => hud.tutorial(null));
     const t0 = engine.time;
     const said = new Set(), once = (key, rig) => { if (said.has(key)) return; if (this.sgLine(key, rig)) said.add(key); };
-    let k = 0, told = false;
-    const watch = onFrame((dt) => {
-      // (it closes to a gap and waits there for Hal to be through it: he's not shut in with them)
+    let k = 0, told = false, through = false;
+    // (the leaves rock about their own spines, not the world's x: YXZ, the tilt after the turn)
+    for (const p of set.leaves) p.rotation.order = 'YXZ';
+    const watch = onFrame(() => {
+      // (how many are tearing at it this frame: the battle resets only the posts in its `towers`, and this one's count had
+      // run up into the thousands, the leaves thrown about by tens of radians every frame round Hal as he came up to them)
+      const wreckers = post.wreckers;
+      post.wreckers = 0;
+      // (it closes to a gap and waits there for Hal to be through it: he's not shut in with them; once he's called through
+      // and is, the rest is crShut's: it slams shut on them)
       const raw = (engine.time - t0) / SEAL.time, out = player.position.y > TOP + 0.8;
-      // (once he's called through and is, it shuts after him at once)
-      k = told && out ? Math.min(1, Math.max(k, raw) + dt * 0.45) : Math.min(raw, 0.94);
+      k = Math.min(raw, 0.94);
+      if (told && out) through = true;
       if (raw > SEAL.out && !told) { told = true; this.giveControl('Out through the mouth'); powers.markerTarget = { pos: V(0, TOP + 2.6, 0), label: 'Out' }; cr.outLine = this.say('kwCr4c', { skip: false }).catch(console.warn); }
       set.setSeal(k);
       // (the leaves shudder while they're torn at)
-      if (post.wreckers > 0) for (const p of set.leaves) p.rotation.x = (Math.random() - 0.5) * 0.01 * post.wreckers;
-      hud.towers([{ name: post.name, integrity: post.integrity, wreckers: post.wreckers, down: post.down }]);
-      if (post.wreckers > 1) once('ktCr3', cr.corps.katma?.rig ?? null);
+      for (const p of set.leaves) p.rotation.x = wreckers > 0 ? (Math.random() - 0.5) * 0.006 * Math.min(wreckers, 4) : 0;
+      hud.towers([{ name: post.name, integrity: post.integrity, wreckers, down: post.down }]);
+      if (wreckers > 1) once('ktCr3', cr.corps.katma?.rig ?? null);
       if (post.integrity < 0.5) once('rkCr1', cr.corps.rookie?.rig ?? null);
       if (k > 0.75) once('kwCr4b', kw?.rig ?? null);
     });
-    await waitFor(() => k >= 1 || post.integrity <= 0);
+    await waitFor(() => through || post.integrity <= 0);
     watch();
     powers.markerTarget = null;
     hud.towers(null);
@@ -676,11 +788,49 @@ export const CryptChapter = {
 
   // ---- 7. Shut: the dead under it pounding; the Corps on the seal; what's been lost; Earth
   async crShut(cr) {
-    const { director, audio, player, ui } = this, fc = cr.fc, set = cr.set;
+    const { director, audio, player, ui, hud, powers, engine } = this, fc = cr.fc, set = cr.set;
+    // the moment he's through: out of his hands, the fight's screen gone, and everything under the seal held where it is
+    // (the fight went on under the cutscene before: the dead at Hal, their bolts, the bars and the marker over the shots)
     this.takeControl();
-    await cr.outLine; // (Kilowog's call up through it, said out first)
-    set.wallLight.intensity = 0; // (the vaults' light is under the seal now: on the axis, at the camera, it lit them white)
+    hud.show(false); hud.tutorial(null); hud.towers(null);
+    powers.markerTarget = null;
+    powers.holster();
+    fc.bolts.length = 0;
+    for (const m of fc.members) if (m.alive) { m.endAction?.(0); m.point?.(null); m.mode = 'hold'; m.vel?.set(0, 0, 0); m.rb?.setLinvel({ x: 0, y: 0, z: 0 }, true); } // (ours too: they went on firing)
+    // (held where he is over the mouth: taken out of his hands in the air, the ring would let him down onto the leaves)
+    const held = player.position.clone().setY(Math.max(player.position.y, TOP + 1.2)), hy = player.yaw;
+    const hold = onFrame(() => { player.place(held, hy); player.vel?.set(0, 0, 0); });
+    player.lookAt(() => V(0, TOP - 2, 0), 0.7);
+    // three of them up at the gap from under it, reaching through: the highest under the mouth, the others below it
+    const under = fc.members.filter((m) => m.side === 'death' && m.alive && m.pos.y < TOP + 0.5).sort((a, b) => b.pos.y - a.pos.y).slice(0, 3);
+    const gap = V(0, TOP - 0.1, 0), reach = makePose({ ...POSES.hover, sx: -0.25, nx: -0.4, aL: [0.25, 0.95, 0.18], eL: 0.2, aR: [-0.25, 0.95, 0.18], eR: 0.2 });
+    under.forEach((m, i) => {
+      const a = 0.6 + i * 2.2, r = i ? 1.1 + i * 0.35 : 0.25, p = V(Math.sin(a) * r, TOP - 2.1 - i * 0.9 - m.hips, Math.cos(a) * r);
+      m.place(p, yawTo(p, V(0, p.y, 0)));
+      m.pitch = m.roll = 0;
+      m.anim.play(still(reach, 0.2), 0.15);
+      for (const s2 of ['L', 'R']) { const t = V(0, 0, 0); m.anim.reach(s2, () => t.copy(gap).add(V(s2 === 'L' ? 0.18 : -0.18, -0.15 * i, 0)), { rate: 6 }); }
+      m.anim.lookAt(() => gap, 0.7);
+    });
+    // looking down through the closing gap from beside him: their hands up into it, and it slams shut on them
+    director.cut(V(1.9, TOP + 2.6, 2.3), V(0, TOP - 2.4, 0), 54);
+    audio.growl?.(1.0, 0.8);
+    await wait(0.7);
+    const k0 = set.sealK;
+    for (const p of set.leaves) p.rotation.x = 0;
+    await tween(0.32, (k) => set.setSeal(k0 + (1 - k0) * k * k), ease.linear);
+    set.setSeal(1);
+    audio.impact?.(1.4);
+    audio.shatter?.();
+    director.shake?.(0.35, 0.7);
+    cr.ash.emit(80, (q, v) => { const a = Math.random() * Math.PI * 2, r = Math.random() * 1.2; q[0] = Math.sin(a) * r; q[1] = TOP + 0.35; q[2] = Math.cos(a) * r; v[0] = Math.sin(a) * (2 + Math.random() * 3); v[1] = 0.6 + Math.random() * 1.5; v[2] = Math.cos(a) * (2 + Math.random() * 3); }, { life: 1.4, size: [0.2, 0.7], color: [[0.02, 0.018, 0.03, 0.85], [0.01, 0.01, 0.012, 0]] });
     set.sealMat.emissiveIntensity = 0.9; // (the shut seal's seams lit under their feet)
+    await tween(0.5, (k) => (set.sealMat.emissiveIntensity = 0.9 + 1.6 * (1 - k)), ease.out);
+    await wait(0.8);
+    hold();
+    await cr.outLine; // (Kilowog's call up through it, said out first)
+    cr.lightOut = true;
+    set.wallLight.intensity = 0; // (the vaults' light is under the seal now: on the axis, at the camera, it lit them white)
     cr.floorWatch?.();
     cr.kwBeam?.();
     const kw = cr.corps.kilowog;
@@ -700,8 +850,14 @@ export const CryptChapter = {
     this.standDown();
     for (const c of Object.values(cr.corps)) c.anim.lookAt(this.headOf(player.rig), 0.5);
     // the thuds from under it, the leaves shaking
-    let thud = 0;
-    const pound = onFrame((dt) => { thud -= dt; if (thud <= 0) { thud = 0.9 + Math.random() * 1.6; audio.impact?.(0.35); director.shake?.(0.04, 0.3); } });
+    let thud = 0, jolt = 0, tt = 0;
+    const pound = onFrame((dt) => {
+      thud -= dt; tt += dt;
+      if (thud <= 0) { thud = 0.9 + Math.random() * 1.6; jolt = 1; audio.impact?.(0.35); director.shake?.(0.04, 0.3); }
+      // (each blow from under it jumps the leaves on their pins, and they ring down)
+      jolt *= Math.exp(-dt * 7);
+      set.leaves.forEach((p, i) => (p.rotation.x = Math.sin(tt * 38 + i * 1.7) * 0.007 * jolt));
+    });
     director.cut(V(5.5, top + 2.4, 7.5), V(0, top + 1.0, 0), 46);
     director.move(V(4.5, top + 2.1, 6.2), V(0, top + 1.0, 0), 8, ease.inOut, 44);
     await wait(1.6);
@@ -717,18 +873,15 @@ export const CryptChapter = {
     this.ringSay('ringCr2');
     await wait(2.4);
     pound();
+    for (const p of set.leaves) p.rotation.x = 0;
     await ui.fade(1, 1.6);
   },
 
-  // the end of what's built of Part Ten so far
+  // on (black) into Coast City's day of remembrance (story/Remembrance.js)
   async crEnd() {
-    const { ui } = this;
     this.ambience();
-    const { RoamSave } = await import('../engine/Save.js');
-    const pick = await ui.screen({ kicker: 'Part Ten · Blackest Night', title: 'TO BE CONTINUED', subtitle: 'Part Ten goes on', body: 'William Hand is the first of the Black Lanterns, and the black rings have found the dead of every world. The crypt of the Corps is sealed with its dead inside, Scar has the Guardians, and Abin Sur’s vault is empty. Next: Coast City, on its day of remembrance.', buttons: ['Free roam', 'Quit to title'] });
-    if (pick === 0) { RoamSave.resumeAfterReload('world'); await new Promise(() => {}); return; }
-    location.hash = '';
-    location.reload();
-    await new Promise(() => {});
+    this.ui.objective(null);
+    this.hud.show(false);
+    this.cr.fc.paused = true;
   },
 };

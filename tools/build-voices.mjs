@@ -510,6 +510,33 @@ const CHARACTERS = {
       ['reverb', { rt: 1.6, pre: 0.02, wet: 0.22, damp: 0.45 }]],
     tail: 0.5,
   },
+  // Part Ten's memorial park: the mayor of Coast City (a man in his fifties, measured, tired), Indigo-1 (low, slow, her own
+  // tongue, an echo of her light under it) and two of the night's dead, risen (their voices gone flat and hollow)
+  mayor: {
+    desc: 'The mayor of Coast City: a man in his fifties at a memorial, measured, tired, sincere',
+    voice: 'am_liam', speed: 0.9, f0: 108, formant: 0.97,
+    fx: [['hp', 70], ['comp', { thr: -18, ratio: 2.5 }], ['reverb', { rt: 1.2, pre: 0.02, wet: 0.08, damp: 0.5 }]],
+    tail: 0.3,
+  },
+  indigo: {
+    desc: 'Indigo-1 of the Indigo Tribe: a woman, low, slow and calm, speaking her own strange tongue, a soft echo of light under her voice',
+    voice: 'bf_alice', speed: 0.8, f0: 160, formant: 0.97,
+    fx: [['hp', 70], ['octave', 0.5, 0.12, 0.007], ['comb', 3.1, 0.2, 0.15], ['highshelf', 6500, -2], ['comp', { thr: -20, ratio: 2.5 }],
+      ['reverb', { rt: 1.8, pre: 0.025, wet: 0.16, damp: 0.45 }]],
+    tail: 0.5,
+  },
+  dreyes: {
+    desc: 'Daniel Reyes, a Coast City police officer, dead and risen as a Black Lantern: his voice flat, slow and hollow, the dark under it',
+    voice: 'am_adam', speed: 0.86, f0: 102, formant: 0.95,
+    fx: [['hp', 70], ['octave', 0.5, 0.26, 0.008], ['lowshelf', 170, 2], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.5, pre: 0.02, wet: 0.2, damp: 0.45 }]],
+    tail: 0.5,
+  },
+  druiz: {
+    desc: 'Elena Ruiz, a Coast City woman, dead and risen as a Black Lantern: her voice soft, flat and hollow, the dark under it',
+    voice: 'af_nicole', speed: 0.86, f0: 180, formant: 0.97,
+    fx: [['hp', 80], ['octave', 0.5, 0.24, 0.008], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.6, pre: 0.02, wet: 0.22, damp: 0.45 }]],
+    tail: 0.5,
+  },
   // (Ophidian, the light's own voice once it names itself: the orange light's, as it was)
   ophidian: {
     desc: 'Ophidian, the entity of avarice in the orange battery: low, close, coaxing, many voices whispering under it',

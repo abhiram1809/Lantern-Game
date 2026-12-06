@@ -59,9 +59,10 @@ LOAD_PLANS.hope = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym
 LOAD_PLANS.bloodlake = [['code', 'Loading chapter files', 1], ['props', 'Loading Ysmault', 1], ['scene', 'Building the lake of blood', 2], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.odym = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym', 1], ['scene', 'Building the plateau', 2], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.convoy = [['code', 'Loading chapter files', 1], ['props', 'Loading the lane', 1], ['scene', 'Building the convoy', 2], ['shaders', 'Getting the light right', 2]];
-// Part Ten: the funeral home (its street and its basement, and Ryut's battery), the crypt on Oa
+// Part Ten: the funeral home (its street and its basement, and Ryut's battery), the crypt on Oa, the memorial park
 LOAD_PLANS.william = [['code', 'Loading chapter files', 1], ['props', 'Loading the house', 2], ['scene', 'Building the street and the room', 2], ['ryut', 'Building Ryut', 1], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.crypt = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['crypt', 'Building the crypt', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.remembrance = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['city', 'Building the city', 4], ['people', 'Bringing the people', 1], ['shaders', 'Getting the light right', 3]];
 // each part's code, loaded when it's chosen (Part Six's brings the whole valley and its town with it)
 const PART_CODE = {
   corps: () => import('./story/Corps.js').then((m) => m.Corps),

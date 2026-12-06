@@ -157,6 +157,7 @@ export const RAGE_CHECKPOINTS = [
 export const NIGHT_CHECKPOINTS = [
   { id: 'william', label: 'William Hand', clock: 'COAST CITY · 1:56 AM' },
   { id: 'crypt', label: 'The crypt', clock: 'OA · THE CRYPT OF THE CORPS' },
+  { id: 'remembrance', label: 'The day of remembrance', clock: 'COAST CITY · 6:40 PM' },
 ];
 
 function readCookie(key) {

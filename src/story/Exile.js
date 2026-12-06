@@ -1646,6 +1646,15 @@ export function blackRing(ring) {
   face.needsUpdate = true;
   return ring;
 }
+// the Indigo Tribe's (Part Ten: Indigo-1's): a dark steel band, its face their symbol lit indigo
+export function indigoRing(ring) {
+  const [metal, face] = ring.userData.materials;
+  metal.color.set(0x585c74); metal.emissive.set(0x1c1040); metal.emissiveIntensity = 0.5; metal.roughness = 0.35; metal.metalness = 0.85;
+  face.map = face.emissiveMap = symbolTexture('indigo', 'face');
+  face.emissive.set(0x9a78ff); face.emissiveIntensity = 1.6;
+  face.needsUpdate = true;
+  return ring;
+}
 export function fearRing(ring) {
   const [metal, face] = ring.userData.materials;
   metal.color.set(0xffc230); metal.emissive.set(0xffa010);

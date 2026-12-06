@@ -9,7 +9,7 @@
 //   ONLY=phoenix node tools/...           build one
 import { NodeIO, getBounds } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { prune, dedup, metalRough, weld, simplify } from '@gltf-transform/functions';
+import { prune, dedup, metalRough, weld, simplify, simplifyPrimitive, unweld, flatten, join } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import { mkdir, writeFile, stat } from 'node:fs/promises';
 import { TEXTURES } from './fetch-textures.mjs';
@@ -19,7 +19,7 @@ const ONLY = process.env.ONLY;
 const BY = 'CC BY 4.0';
 
 // forward: the way the raw model's front faces (an axis, or a yaw in radians that turns it to +Z); pitch
-// turns it about x first. Size by length (along the front after turning),
+// turns it about x first, and roll about y before that. Size by length (along the front after turning),
 // height, or a plain scale. origin 'ground' stands it on y = 0; 'centre' centres it (hand props).
 // drop: parts to remove (node names). opaque: materials that were exported as blended for no reason.
 // simplify: the share of triangles to keep, for heavy scans. tex: the largest texture size (512 for props
@@ -116,6 +116,18 @@ export const PROPS = [
     title: 'Cypress tree', author: 'ElectroNick', uid: '249d8cb553a8469e9d645713f8e96ed1' },
   { name: 'bench', src: 'assets/props/bench.glb', forward: '+z', scale: 1, tex: 512,
     title: 'Granite Bench', author: 'YouniqueĪdeaStudio', uid: '424c3679dcdd44d380da36a82f5dc382' },
+  // the memorial park's day of remembrance (Part Ten): what's left on the fresh graves. Licences and authors as their
+  // sources give them (Sketchfab's model record, Poly Haven's asset info), 2026-12-06.
+  // (the bouquet laid down as it would rest: its bow rolled to the top, its heads to +z, tipped up 12.6 degrees onto its
+  // paper; the candle's flame is a crossed card; the frame's picture is its own material, `standing_picture_frame_02_artwork`)
+  { name: 'bouquet', join: true, bare: true, tris: 20000, error: 0.01, src: 'assets/props/bouquet.glb', roll: -Math.PI / 2, pitch: -1.3505, forward: '-z', length: 0.45, tex: 512, near: 1.0,
+    title: 'Bouquet / Rose red', author: 'GardenBee', uid: 'f1a984ec17b94cdd860b5e7c4fe40170' },
+  { name: 'gravecandle', join: true, renormal: 40, tris: 3000, error: 0.01, src: 'assets/props/gravecandle.glb', forward: '+z', scale: 1, tex: 512, near: 0.5,
+    title: 'Candle in a glass', author: 'lucatorcigliani', uid: 'ec6cf358c4dd4cbda7be67f7846cbc9e' },
+  { name: 'photoframe', src: 'assets/props/photoframe.glb', forward: '+x', height: 0.2, tex: 512, near: 0.5,
+    title: 'Standing Picture Frame 02', author: 'James Ray Cock', ph: 'standing_picture_frame_02' },
+  { name: 'flowervase', join: true, tris: 16000, error: 0.01, src: 'assets/props/flowervase.glb', forward: '+z', height: 0.5, tex: 1024, near: 1.0,
+    title: 'bunch of flowers with vase', author: '3DScan4You.de', uid: 'a1ec7a2df65d4ff5972c30e79084ef5a' },
   // Part Four: the building site downtown where Atrocitus is found
   { name: 'excavator', src: 'assets/props/excavator.glb', forward: '+z', length: 9.4, tex: 1024,
     title: 'Excavator Animation', author: 'tori1243', uid: '940258497f9f4eba9710bb359a9e777e' },
@@ -452,6 +464,42 @@ export const PROPS = [
 
 const YAW = { '+z': 0, '-z': Math.PI, '+x': -Math.PI / 2, '-x': Math.PI / 2 };
 
+// bare: the UVs of untextured parts go before welding (split at every seam, berries hardly simplify).
+// renormal (degrees): for a download flat-shaded at every face (no two triangles share a vertex, so nothing welds and
+// nothing simplifies: the grave candle's glass, 258,000 triangles). Its normals go too; it's welded and simplified;
+// and its normals are worked out again, smooth but for edges sharper than the crease (the glass's rim and foot)
+function plainForWeld(doc, normals) {
+  const textured = (mat) => doc.getRoot().listTextures().some((t) => t.listParents().some((x) => x === mat || x.listParents().includes(mat)));
+  for (const m of doc.getRoot().listMeshes()) for (const q of m.listPrimitives()) {
+    const bare = !q.getMaterial() || !textured(q.getMaterial());
+    for (const s of q.listSemantics()) if ((normals && (s === 'NORMAL' || s === 'TANGENT')) || (bare && s.startsWith('TEXCOORD_'))) q.setAttribute(s, null);
+  }
+}
+const creased = (degrees) => (doc) => {
+  const cos = Math.cos((degrees * Math.PI) / 180);
+  for (const m of doc.getRoot().listMeshes()) for (const q of m.listPrimitives()) {
+    const pos = q.getAttribute('POSITION'), n = pos.getCount(), P = new Float32Array(n * 3), t = [];
+    for (let i = 0; i < n; i++) { pos.getElement(i, t); P.set(t, i * 3); }
+    // (unwelded: every three corners a face) each face's normal, at its area and as a unit
+    const A = new Float32Array(n), U = new Float32Array(n);
+    for (let f = 0; f < n; f += 3) {
+      const o = f * 3, ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2], vx = P[o + 6] - P[o], vy = P[o + 7] - P[o + 1], vz = P[o + 8] - P[o + 2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z);
+      A.set([x, y, z], f); if (l) U.set([x / l, y / l, z / l], f);
+    }
+    const at = new Map();
+    for (let i = 0; i < n; i++) { const k = `${P[i * 3]},${P[i * 3 + 1]},${P[i * 3 + 2]}`; (at.get(k) ?? at.set(k, []).get(k)).push(i); }
+    const N = new Float32Array(n * 3);
+    for (const corners of at.values()) for (const i of corners) {
+      const f = i - (i % 3); let x = 0, y = 0, z = 0;
+      for (const j of corners) { const g = j - (j % 3); if (U[f] * U[g] + U[f + 1] * U[g + 1] + U[f + 2] * U[g + 2] >= cos) { x += A[g]; y += A[g + 1]; z += A[g + 2]; } }
+      const l = Math.hypot(x, y, z);
+      N.set(l ? [x / l, y / l, z / l] : [0, 1, 0], i * 3); // (never a zero normal: it's a NaN in the shader)
+    }
+    q.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(N).setBuffer(pos.getBuffer()));
+  }
+};
+
 await MeshoptDecoder.ready;
 await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
@@ -472,6 +520,11 @@ for (const p of PROPS) {
   // pitch (about x, first): for a model lying on its back in the file (the neon palm)
   const pt = (p.pitch ?? 0) / 2, yw = yaw / 2;
   top.setRotation([Math.cos(yw) * Math.sin(pt), Math.sin(yw) * Math.cos(pt), -Math.sin(yw) * Math.sin(pt), Math.cos(yw) * Math.cos(pt)]);
+  // roll (about y, before the pitch): which side comes up when it's laid down (the bouquet's bow)
+  if (p.roll) {
+    const [ax, ay, az, aw] = top.getRotation(), by = Math.sin(p.roll / 2), bw = Math.cos(p.roll / 2);
+    top.setRotation([ax * bw - az * by, aw * by + ay * bw, az * bw + ax * by, aw * bw - ay * by]);
+  }
   let b = getBounds(scene);
   const size = [0, 1, 2].map((i) => b.max[i] - b.min[i]);
   const s = p.scale ?? (p.length ? p.length / size[2] : p.height / size[1]);
@@ -485,7 +538,27 @@ for (const p of PROPS) {
   // the default 0.002 kept a newspaper box at 42,000 triangles, a parking meter at 8,700)
   const triCount = () => doc.getRoot().listMeshes().reduce((n, m) => n + m.listPrimitives().reduce((k, q) => k + (q.getIndices()?.getCount() ?? q.getAttribute('POSITION').getCount()) / 3, 0), 0);
   const ratio = p.tris ? Math.min(1, p.tris / triCount()) : p.simplify;
-  if (ratio && ratio < 1) await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error: p.error ?? 0.002 }));
+  if (p.renormal || p.bare) plainForWeld(doc, !!p.renormal);
+  if (ratio && ratio < 1 && p.keep) {
+    // (`keep`: parts left whole, by material: an evergreen's needles, a fifteenth of its triangles and most of its look)
+    await doc.transform(weld());
+    const tri = (q) => (q.getIndices()?.getCount() ?? q.getAttribute('POSITION').getCount()) / 3;
+    const kept = (q) => p.keep.test(q.getMaterial()?.getName() ?? '');
+    const parts = root.listMeshes().flatMap((m) => m.listPrimitives()), whole = parts.filter(kept).reduce((n, q) => n + tri(q), 0);
+    const r = Math.max(0.01, Math.min(1, (p.tris - whole) / (triCount() - whole)));
+    for (const q of parts) if (!kept(q)) simplifyPrimitive(q, { simplifier: MeshoptSimplifier, ratio: r, error: p.error ?? 0.002 });
+  } else if (ratio && ratio < 1) await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error: p.error ?? 0.002 }));
+  if (p.renormal) await doc.transform(unweld(), creased(p.renormal), weld());
+  // join: the parts merged by material once they're simplified (merged first, they simplify far less), under one node
+  // named for the prop again (the bouquet's 25 roses were 125 draws)
+  if (p.join) {
+    await doc.transform(flatten(), join({ keepNamed: false }));
+    const one = doc.createNode(p.name);
+    for (const c of scene.listChildren()) { scene.removeChild(c); one.addChild(c); }
+    scene.addChild(one);
+    // (stood on y = 0 again: simplified, its lowest point can go up off it)
+    if (p.origin !== 'keep' && p.origin !== 'centre') one.setTranslation([0, -getBounds(scene).min[1], 0]);
+  }
   // the textures: each at most `tex`, and no more than a texel to a pixel from `near`; then fitted and
   // GPU-compressed (KTX2, tools/texture-fit.mjs)
   let rows = [];

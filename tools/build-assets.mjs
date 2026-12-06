@@ -172,6 +172,26 @@ const MODELS = [
     // (his hands bound to the hands, as Arkillo's: hanging by his thighs, the claws took the thighs' weights)
     bind: [{ bone: 'hand_L', box: [0.31, 0.38, -0.25, 0.75, 0.75, 0.35] }, { bone: 'hand_R', box: [-0.75, 0.38, -0.25, -0.31, 0.75, 0.35] },
       { bone: 'head', box: [-0.16, 1.12, 0.16, 0.16, 1.36, 0.5] }] } },
+  // Part Ten (the user's models, 2026-12-06, Tripo, 5 M triangles each, built from their committed 2 M copies), each figure
+  // in an A-pose facing +X, picked off its sheet by `figure` (the piece's z on the sheet): Indigo-1 of the Indigo Tribe
+  // (violet skin, bandaged arms and shins, a wrapped skirt; her staff and ring are the sheet's other two pieces, built by
+  // build-props), Nekron (a skull's face, black robes to the floor, a chain collar; his scythe the other piece) and Arin
+  // Sur, Abin Sur's sister, twice: living in a white robe (z > 0) and as a Black Lantern (z < 0). The arm band found no arm
+// on any of them, so the arms are given, measured off GRID renders and slices of the arm
+  { name: 'indigo_1', src: 'assets/raw/Indigo-1-2m.glb', figure: 0.3, facing: 1, tris: 90000, height: 1.85, rig: { arms: [[0.17, 1.40, -0.04], [0.32, 1.22, -0.02], [0.415, 1.10, 0.02]] } },
+  { name: 'nekron', src: 'assets/raw/Nekron-2m.glb', figure: 0.25, facing: 1, tris: 90000, height: 2.6, rig: { arms: [[0.31, 2.03, -0.09], [0.49, 1.73, -0.1], [0.665, 1.47, -0.07]] } },
+  { name: 'arin_sur', src: 'assets/raw/Arin-Sur-2m.glb', figure: 0.29, facing: 1, tris: 90000, height: 1.8, rig: { arms: [[0.16, 1.40, -0.05], [0.33, 1.20, -0.025], [0.45, 1.065, 0.035]] } },
+  { name: 'arin_sur_dead', src: 'assets/raw/Arin-Sur-2m.glb', figure: -0.29, facing: 1, tris: 90000, height: 1.8, rig: { arms: [[0.17, 1.40, -0.03], [0.335, 1.20, -0.015], [0.445, 1.07, 0.03]] } },
+];
+
+// The things on a figure's sheet that aren't the figure (Part Ten: Indigo-1's staff and ring, Nekron's scythe), each a plain
+// mesh of its own (no skin): the piece on the sheet nearest `figure` (as for a figure), turned as its model is and scaled with
+// it (the figure's height over its height on the sheet), or to `size` (its longest side, metres: the ring was made the size of
+// her head); standing on y = 0 (`origin: 'ground'`) or centred. Its maps are cut to the part of the sheet's atlas it uses.
+const PIECES = [
+  { name: 'indigo_staff', of: 'indigo_1', figure: -0.018, tris: 24000, origin: 'ground', tex: 1024 },
+  { name: 'indigo_ring', of: 'indigo_1', figure: -0.35, tris: 4000, size: 0.026, origin: 'centre', tex: 512 },
+  { name: 'nekron_scythe', of: 'nekron', figure: -0.32, tris: 24000, origin: 'ground', tex: 1024 },
 ];
 
 await MeshoptDecoder.ready;
@@ -295,7 +315,8 @@ for (const model of MODELS) {
     const prim = scan.prim;
     meshNode.setName(model.name);
     const trisBefore = prim.getIndices().getCount() / 3;
-    await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: model.tris / trisBefore, error: 0.01 }));
+    // (TRIS=n: another triangle count, for measuring a face from the dense scan with DUMP)
+    await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: Math.min(1, Number(process.env.TRIS ?? model.tris) / trisBefore), error: 0.01 }));
     console.log(`${model.name}: ${trisBefore} -> ${prim.getIndices().getCount() / 3} tris`);
     prims = [prim];
   }
@@ -358,6 +379,61 @@ for (const model of MODELS) {
   );
   await io.write(`public/models/${model.name}.glb`, doc);
   console.log(`  wrote public/models/${model.name}.glb in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+}
+
+for (const piece of PIECES) {
+  const model = MODELS.find((m) => m.name === piece.of);
+  if (ONLY && ONLY !== piece.name && ONLY !== model.name) continue;
+  const doc = await io.read(model.src);
+  for (const ext of doc.getRoot().listExtensionsUsed()) ext.dispose();
+  const buffer = doc.getRoot().listBuffers()[0];
+  const meshNode = doc.getRoot().listNodes().find((nd) => nd.getMesh()), prim = meshNode.getMesh().listPrimitives()[0];
+  // (dequantized, and in the sheet's frame: the committed copies are quantized, the dequantizing in the node's transform)
+  const W4 = new THREE.Matrix4().fromArray(meshNode.getWorldMatrix()), n = prim.getAttribute('POSITION').getCount();
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2), e3 = [0, 0, 0], e2 = [0, 0], v3 = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    prim.getAttribute('POSITION').getElement(i, e3); v3.fromArray(e3).applyMatrix4(W4); pos.set([v3.x, v3.y, v3.z], i * 3);
+    prim.getAttribute('NORMAL').getElement(i, e3); nrm.set(e3, i * 3);
+    prim.getAttribute('TEXCOORD_0').getElement(i, e2); uv.set(e2, i * 2);
+  }
+  const idx = prim.getIndices().getArray();
+  // the figure's scale on the sheet
+  let fy0 = Infinity, fy1 = -Infinity;
+  for (const v of pickFigure(pos, idx, model.figure)) { fy0 = Math.min(fy0, pos[v * 3 + 1]); fy1 = Math.max(fy1, pos[v * 3 + 1]); }
+  const tri = pickFigure(pos, idx, piece.figure);
+  const remap = new Int32Array(pos.length / 3).fill(-1);
+  let m = 0;
+  for (const v of tri) if (remap[v] < 0) remap[v] = m++;
+  const P = new Float32Array(m * 3), N = new Float32Array(m * 3), T = new Float32Array(m * 2);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], ulo = [1, 1], uhi = [0, 0];
+  for (let i = 0; i < remap.length; i++) {
+    const j = remap[i];
+    if (j < 0) continue;
+    const [x, y, z] = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], [nx, ny, nz] = [nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2]];
+    P.set(model.facing > 0 ? [-z, y, x] : [z, y, -x], j * 3);
+    N.set(model.facing > 0 ? [-nz, ny, nx] : [nz, ny, -nx], j * 3);
+    T.set([uv[i * 2], uv[i * 2 + 1]], j * 2);
+    for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[j * 3 + k]); hi[k] = Math.max(hi[k], P[j * 3 + k]); }
+    for (let k = 0; k < 2; k++) { ulo[k] = Math.min(ulo[k], T[j * 2 + k]); uhi[k] = Math.max(uhi[k], T[j * 2 + k]); }
+  }
+  const s = piece.size ? piece.size / Math.max(...hi.map((v, k) => v - lo[k])) : model.height / (fy1 - fy0);
+  const c = [(lo[0] + hi[0]) / 2, piece.origin === 'ground' ? lo[1] : (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+  for (let j = 0; j < m * 3; j++) P[j] = (P[j] - c[j % 3]) * s;
+  // the maps cut to its corner of the atlas, its uvs moved onto the cut
+  const mat = prim.getMaterial(), texs = [mat.getBaseColorTexture(), mat.getMetallicRoughnessTexture(), mat.getNormalTexture()].filter(Boolean);
+  const { width: W, height: H } = await sharp(Buffer.from(texs[0].getImage())).metadata();
+  const x0 = Math.max(0, Math.floor(ulo[0] * W) - 8), y0 = Math.max(0, Math.floor(ulo[1] * H) - 8);
+  const x1 = Math.min(W, Math.ceil(uhi[0] * W) + 8), y1 = Math.min(H, Math.ceil(uhi[1] * H) + 8);
+  for (const t of texs) t.setImage(new Uint8Array(await sharp(Buffer.from(t.getImage())).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).png().toBuffer())).setMimeType('image/png');
+  for (let j = 0; j < m; j++) { T[j * 2] = (T[j * 2] * W - x0) / (x1 - x0); T[j * 2 + 1] = (T[j * 2 + 1] * H - y0) / (y1 - y0); }
+  setArrays(doc, buffer, prim, { pos: P, nrm: N, uv: T, idx: Uint32Array.from(tri, (v) => remap[v]) });
+  doc.getRoot().listNodes().find((nd) => nd.getMesh()).setName(piece.name).setTranslation([0, 0, 0]).setRotation([0, 0, 0, 1]).setScale([1, 1, 1]);
+  await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: piece.tris / (tri.length / 3), error: 0.01 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(baseColor|normal)/, resize: [piece.tex, piece.tex], quality: 88 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^metallicRoughness/, resize: [piece.tex / 2, piece.tex / 2], quality: 85 }),
+    prune());
+  await io.write(`public/models/${piece.name}.glb`, doc);
+  console.log(`${piece.name}: ${tri.length / 3} -> ${prim.getIndices().getCount() / 3} tris, ${((hi[0] - lo[0]) * s).toFixed(3)} x ${((hi[1] - lo[1]) * s).toFixed(3)} x ${((hi[2] - lo[2]) * s).toFixed(3)} m, maps ${x1 - x0} x ${y1 - y0} of the atlas`);
 }
 
 function normalizeGeometry(doc, buffer, prim, { keepSide, facing, figure, headTop }, HEIGHT) {

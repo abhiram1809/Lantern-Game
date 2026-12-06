@@ -32,6 +32,28 @@ const HAND_IN = 0.45; // (a gloved hand's size inside the glove: wearGloves)
 // fingers' middle joints, each turning about the hand's breadth (toward the palm: a curl). The fingers'
 // vertices past the knuckles are weighted over to them (blended across a centimetre or two); the thumb's
 // stay with the hand. Uncurled, they move with the hand exactly as before.
+// A rig's own copy of its skin's weights, for the finger bones to write into (a scan's geometry is every figure's made
+// from it: Rematch.js has the first of these), the rest of its geometry still shared; its detail levels made again from it
+export function ownSkin(rig) {
+  if (rig._ownSkin) return;
+  rig._ownSkin = true;
+  for (const m of rig.meshes) {
+    const base = m.userData.lod?.levels?.[0] ?? m.geometry, g = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(base.attributes)) {
+      if (k !== 'skinIndex' && k !== 'skinWeight') { g.setAttribute(k, a); continue; }
+      const n = a.count, size = a.itemSize, arr = new a.array.constructor(n * size);
+      for (let i = 0; i < n; i++) for (let j = 0; j < size; j++) arr[i * size + j] = a.getComponent(i, j);
+      g.setAttribute(k, new THREE.BufferAttribute(arr, size, a.normalized));
+    }
+    g.setIndex(base.index);
+    for (const gr of base.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+    g.boundingBox = base.boundingBox?.clone() ?? null;
+    g.boundingSphere = base.boundingSphere?.clone() ?? null;
+    m.geometry = g;
+    if (m.userData.lod) m.userData.lod.levels = null;
+  }
+}
+
 export function fingerBones(rig) {
   if (rig._fingers) return rig._fingers;
   const mesh = rig.meshes[0], sk = mesh?.skeleton;

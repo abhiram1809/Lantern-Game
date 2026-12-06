@@ -27,7 +27,7 @@ import { breath } from '../engine/Slice.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ORB_SPOT = V(0.55, 1.5, -0.75);
 // how wide each character opens their mouth on a full syllable (uJaw; 1 is about 2 cm)
-const MOUTH_GAIN = { hal: 0.55, abin: 0.4, dad: 0.5, kilowog: 0.95, arkillo: 0.8, rookie: 0.45, rookief: 0.42, sinestro: 0.42, guardian: 0.34, ganthet: 0.34, carol: 0.5, sapphire: 0.5, zamaron: 0.3, warden: 0.45, warden2: 0.45, keeper: 0.42, keeper2: 0.42, hammond: 0.45, katma: 0.32, korugar: 0.4, korugarf: 0.36, guard: 0.4, rosie: 0.45, cook: 0.45, clerk: 0.42, townm1: 0.45, townm2: 0.45, townm3: 0.45, townf1: 0.42, townf2: 0.42, townf3: 0.42, citykid: 0.45 };
+const MOUTH_GAIN = { hal: 0.55, abin: 0.4, dad: 0.5, kilowog: 0.95, arkillo: 0.8, rookie: 0.45, rookief: 0.42, sinestro: 0.42, guardian: 0.34, ganthet: 0.34, carol: 0.5, sapphire: 0.5, zamaron: 0.3, warden: 0.45, warden2: 0.45, keeper: 0.42, keeper2: 0.42, hammond: 0.45, katma: 0.32, scar: 0.45, sayd: 0.45, korugar: 0.4, korugarf: 0.36, guard: 0.4, rosie: 0.45, cook: 0.45, clerk: 0.42, townm1: 0.45, townm2: 0.45, townm3: 0.45, townf1: 0.42, townf2: 0.42, townf3: 0.42, citykid: 0.45 };
 const SEATED = makePose({ ...POSES.sitEdge, sx: 0.05, nx: -0.1, kx: -0.15, ky: 0.05 });
 export const STARTER_CONSTRUCTS = ['fist', 'shield', 'wall'];
 export const POWER_KEYS = '<b>4</b> constructs (time stops) &nbsp; <b>Click</b> use &nbsp; <b>Q</b> holster &nbsp; <b>Space</b> ×2 fly / drop &nbsp; <b>C</b> descend &nbsp; <b>L</b> lantern';
@@ -1122,9 +1122,13 @@ export class Story {
     ring.userData.onFinger = seat?.a ?? null; // (how far down the hand: the gym's fingerBones moves it onto the fingers)
     if (seat) {
       // (on the gym's finger bones, where it has them, so it curls with the finger)
-      const on = f && seat.a > f.k1 - 0.004 ? f.b1 : hand;
+      // (a seat a little short of the knuckles' joint, where the finger's skin is already partly the finger's, goes past
+      // it onto the finger: on the hand it stayed where the finger had been when the fingers closed, in the air over the
+      // fist (William Hand's, 6 mm short))
+      const on = f && seat.a > f.k1 - 0.014 ? f.b1 : hand;
       on.add(ring);
       ring.position.copy(seat.pos);
+      if (on !== hand && seat.a < f.k1 + 0.004) ring.position.addScaledVector(seat.dir, (f.k1 + 0.004 - seat.a) / Math.max(0.5, seat.dir.dot(f.along)));
       if (on !== hand) ring.position.sub(f.b1.position);
       ring.quaternion.setFromRotationMatrix(_ringM.makeBasis(_ringX.crossVectors(seat.up, seat.dir), seat.up, seat.dir));
       ring.scale.setScalar(1 / rig.root.scale.x);

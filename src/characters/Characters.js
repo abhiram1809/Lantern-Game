@@ -9,7 +9,7 @@ import { assetUrl } from '../engine/Assets.js';
 // The scans. Hal's two and Abin Sur's (and the mocap) at boot, which every part needs; the others with
 // the part that needs them (`more`), after the title: decoding all nine scans' textures at once was what
 // froze the page behind the loading screen, and a part without Kilowog shouldn't hold his 48 MB.
-const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth' }; // (Part Nine's five, the user's: built and rigged, in their part's list as their chapters come)
+const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth', indigo1: 'indigo_1', nekron: 'nekron', arin: 'arin_sur', arinDead: 'arin_sur_dead' }; // (Part Nine's five and Part Ten's four, the user's: built and rigged, in their part's list as their chapters come)
 // A rebuilt scan's number, added to its address: the service worker (public/sw.js) hands out the copy it
 // holds for one more visit otherwise (her arms were re-rigged and the old model kept showing).
 const SCAN_VERSION = { sapphire: 3, warth: 2 };
@@ -19,7 +19,7 @@ export const PART_SCANS = {
   sapphire: ['carol', 'sapphire', 'agapo', 'hand', 'katma', 'korCrowd', 'kilowog', 'atrocitus'],
   fear: ['carol', 'sapphire', 'faceless', 'arkillo', 'katma', 'korCrowd', 'kilowog', 'atrocitus'], // (Part Eight: Carol (and her violet light, for Coast City's night), the Faceless Hunter and Arkillo (the user's models), the rest for the free roam it ends in)
   rage: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus', 'laira', 'walker', 'sayd', 'warth', 'larfleeze', 'faceless'], // (Part Nine: Katma in the escort, Atrocitus and his Corps, Laira, Saint Walker, Sayd and Brother Warth; the rest for the free roam it ends in)
-  night: ['hand', 'sayd', 'kilowog', 'katma'], // (Part Ten: William Hand, Scar (from Sayd's scan), Kilowog and Katma on Oa)
+  night: ['hand', 'sayd', 'kilowog', 'katma', 'indigo1'], // (Part Ten: William Hand, Scar (from Sayd's scan), Kilowog and Katma on Oa, Indigo-1)
   roam: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus'], // (free roam: Zamaron's Sapphires and queen come when he goes there) // (Part Seven: her violet self, the queen, William Hand; the rest for the free roam it ends in)
 };
 const CORE_SCANS = ['models/hal_casual.glb', 'models/hal_lantern.glb', 'models/abin_sur.glb', 'anims/xbot.glb'];
@@ -30,7 +30,7 @@ export async function loadCharacters(track) {
   const [casual, lantern, abin, xbot] = await Promise.all(CORE_SCANS.map((path) =>
     track((onProgress) => loader.loadAsync(assetUrl(path), onProgress))));
   for (const g of [casual, lantern, abin]) prepScan(g);
-  const out = { casual, lantern, abin, kilowog: null, carol: null, hammond: null, atrocitus: null, katma: null, korCrowd: null, sapphire: null, agapo: null, hand: null, faceless: null, arkillo: null, laira: null, walker: null, sayd: null, larfleeze: null, warth: null, mocap: new MocapSource(xbot) };
+  const out = { casual, lantern, abin, kilowog: null, carol: null, hammond: null, atrocitus: null, katma: null, korCrowd: null, sapphire: null, agapo: null, hand: null, faceless: null, arkillo: null, laira: null, walker: null, sayd: null, larfleeze: null, warth: null, indigo1: null, nekron: null, arin: null, arinDead: null, mocap: new MocapSource(xbot) };
   const pending = {};
   // the given scans loaded (once each; one that's missing stays null: Kilowog is optional)
   out.more = (names = [], track = (load) => load()) => Promise.all(names.map((name) => track((onProgress) => {
@@ -71,12 +71,18 @@ export const JAW = {
   sapphire: { seam: 1.496, chin: 1.45, front: 0.12, width: 0.02, hinge: [1.523, 0.032] },
   agapo: { seam: 1.677, chin: 1.643, front: 0.112, width: 0.02, hinge: [1.705, 0.03] },
   hand: { seam: 1.563, chin: 1.527, front: 0.108, width: 0.022, hinge: [1.593, 0.02] },
+  // Indigo-1 (Part Ten): her profile's lips at 1.632-1.644 and 1.652-1.664, the seam the recess between; set by eye open
+  indigo_1: { seam: 1.648, chin: 1.598, front: 0.145, width: 0.022, hinge: [1.676, 0.04] },
   // Arkillo's mouth is modelled open, teeth bared: the seam is between his jaws, the lower one dropping a little more
   arkillo: { seam: 2.3, chin: 2.14, front: 0.45, width: 0.12, hinge: [2.31, 0.12] },
   // Laira (Part Nine): from her face's profile (the lips' fronts at 1.528 and 1.540, their seam the dip at 1.534)
   laira: { seam: 1.534, chin: 1.503, front: 0.084, width: 0.019, hinge: [1.562, 0.005] },
   saint_walker: { seam: 1.671, chin: 1.634, front: 0.114, width: 0.018, hinge: [1.699, 0.04] },
-  sayd: { seam: 1.0345, chin: 0.99, front: 0.088, width: 0.016, hinge: [1.062, 0.012] },
+  // Sayd (and Scar, of her scan): measured off the dense scan's profile (the lower lip's front at 1.019, the upper's at 1.033, the
+  // dip between them 1.025; the mouth 7 cm across). The seam was a centimetre up, on the upper lip, and the jaw half the mouth's
+  // width: a hole opened in its middle and the chin dropped as a strip (the user: "sometimes very long, sometimes very short")
+  // (`soft`: the jaw's weight in within 1.5 mm of the seam, not 6: the lower lip's top half stretched into a pale band)
+  sayd: { seam: 1.025, chin: 0.985, front: 0.09, width: 0.026, hinge: [1.066, 0.0], soft: 0.0015 },
   // (Larfleeze's mouth is open as made, his teeth bared: only the lower jaw swung, the seam's dark line kept off it by a front
   // far past his snout; the seam slopes up 3 cm to the corners, so it's at the front's height)
   larfleeze: { seam: 1.295, chin: 1.225, front: 9, width: 0.06, hinge: [1.35, 0.15] },
@@ -92,7 +98,7 @@ export function makeUniforms({ glow = 0, hideBone = -1, roughMin = 0, jaw = null
     uGlow: { value: glow }, uTint: { value: new THREE.Color(1, 1, 1) },
     uGlowCol: { value: new THREE.Color(0.25, 1.0, 0.45) }, // (the suit's light: Part Eight's Parallax turns it to fear's)
     uEdgeColor: { value: new THREE.Color(0.5, 4, 1.4) }, uHideBone: { value: hideBone },
-    uJaw: { value: 0 }, uJawOn: { value: jaw ? 1 : 0 },
+    uJaw: { value: 0 }, uJawOn: { value: jaw ? 1 : 0 }, uJawSoft: { value: jaw?.soft ?? 0.006 }, // (how far under the seam the jaw's weight comes in)
     uMouth: { value: new THREE.Vector4(jaw?.seam ?? 0, jaw?.chin ?? 0, jaw?.front ?? 0, jaw?.width ?? 0.02) },
     uHinge: { value: new THREE.Vector2(...(jaw?.hinge ?? [0, 0])) },
   };
@@ -102,13 +108,15 @@ export function makeUniforms({ glow = 0, hideBone = -1, roughMin = 0, jaw = null
 // turned down about the hinge. Weighted from the bind-pose position: below the seam, down to the
 // chin and not the neck, the front of the face, narrowing to the mouth's corners at the seam.
 const JAW_VERTEX = /* glsl */ `
+  vJw = 0.0;
   if (uJawOn > 0.5 && uJaw > 0.001) {
     vec3 jp = position;
     float jwd = mix(uMouth.w, uMouth.w * 2.2, smoothstep(uMouth.x, uMouth.y, jp.y));
-    float jw = (1.0 - smoothstep(uMouth.x - 0.006, uMouth.x + 0.0005, jp.y))
+    float jw = (1.0 - smoothstep(uMouth.x - uJawSoft, uMouth.x + 0.0005, jp.y))
              * smoothstep(uMouth.y - 0.03, uMouth.y + 0.006, jp.y)
              * smoothstep(uHinge.y, uHinge.y + 0.04, jp.z)
              * (1.0 - smoothstep(jwd, jwd * 1.9, abs(jp.x)));
+    vJw = jw; // (to the fragment: a triangle with one end on the jaw and the other off it is a bridge across the lips, stretched)
     float ja = uJaw * 0.2 * jw;
     vec2 jd = transformed.yz - uHinge;
     float jc = cos(ja), js = sin(ja);
@@ -117,22 +125,43 @@ const JAW_VERTEX = /* glsl */ `
 `;
 // ...and the gap between the lips, dark as it opens (the scans' mouths are sealed)
 const JAW_FRAGMENT = /* glsl */ `
+  float jDark = 0.0, jLit = 0.0; // (the gap's darkness; for a sharp seam's, the lit colour too: the lips' insides caught the room's reflections)
   if (uJawOn > 0.5) {
-    float jx = clamp(abs(vDPos.x) / uMouth.w, 0.0, 1.0), jt = 0.0034 * (1.0 - jx * jx) * smoothstep(0.0, 0.5, uJaw) + 0.0004;
-    float jb = (1.0 - smoothstep(jt * 0.5, jt, abs(vDPos.y - (uMouth.x - 0.0018))))
+    // (a sharp seam's jaw, its softness under 3 mm (Sayd's, Scar's): the band as wide as the jaw opens, out toward the corners,
+    // back into the mouth where the lips curve away, deeper as it opens wider, and what's inside and the stretched bridges
+    // dark too: the gap's ends and the lips' insides showed pale. The faces tuned before keep their band as it was: widened,
+    // it laid a black bar from Laira's mouth across her cheek)
+    float jSharp = 1.0 - smoothstep(0.002, 0.004, uJawSoft);
+    float jx = clamp(abs(vDPos.x) / (uMouth.w * mix(1.0, 1.45, jSharp)), 0.0, 1.0), jt = 0.0034 * (1.0 - jx * jx) * smoothstep(0.0, 0.5, uJaw) * (1.0 + 0.9 * uJaw * jSharp) + 0.0004;
+    float jb = (1.0 - smoothstep(jt * 0.5, jt, abs(vDPos.y - (uMouth.x - 0.3 * uJawSoft))))
              * (1.0 - smoothstep(0.85, 1.0, jx))
-             * smoothstep(uMouth.z - 0.035, uMouth.z - 0.012, vDPos.z);
-    diffuseColor.rgb *= 1.0 - 0.88 * jb * smoothstep(0.02, 0.35, uJaw);
+             * smoothstep(uMouth.z - mix(0.035, 0.05, jSharp), uMouth.z - mix(0.012, 0.022, jSharp), vDPos.z);
+    // (and what's inside it, behind the lips' front as it curves back to the corners, from just under the seam to under the
+    // nose: a scan's rough sculpted teeth, bared as the lower jaw drops, hung pale from the upper lip)
+    float jcz = uMouth.z - 0.004 - 18.0 * vDPos.x * vDPos.x;
+    float jin = (1.0 - smoothstep(jcz - 0.002, jcz, vDPos.z)) * smoothstep(uMouth.z - 0.06, uMouth.z - 0.04, vDPos.z)
+              * smoothstep(uMouth.x - 0.004, uMouth.x - 0.001, vDPos.y) * (1.0 - smoothstep(uMouth.x + 0.006, uMouth.x + 0.01, vDPos.y))
+              * (1.0 - smoothstep(0.85, 1.0, jx));
+    jb = max(jb, jin * jSharp);
+    // (a sharp seam's bridges: on a coarse mesh the triangles across the lips are long, stretched pale as the jaw drops, and
+    // their middles lie outside any band about the seam's height)
+    float jbr = smoothstep(0.03, 0.2, vJw) * (1.0 - smoothstep(0.8, 0.97, vJw)) * (1.0 - smoothstep(0.012, 0.02, abs(vDPos.y - uMouth.x)))
+              * (1.0 - smoothstep(1.0, 1.25, abs(vDPos.x) / uMouth.w)) * jSharp;
+    jb = max(jb, jbr);
+    jDark = 0.88 * jb * smoothstep(0.02, 0.35, uJaw);
+    jLit = jDark * jSharp;
+    diffuseColor.rgb *= 1.0 - jDark;
   }
 `;
 
 export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({ glow, hideBone }) } = {}) {
   mat.userData.u = u;
   u.uGlowCol ??= { value: new THREE.Color(0.25, 1.0, 0.45) }; // (uniforms made before it had one)
+  u.uJawSoft ??= { value: 0.006 };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vDPos;\nvarying float vHide;\nuniform float uHideBone, uJaw, uJawOn;\nuniform vec4 uMouth;\nuniform vec2 uHinge;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDPos;\nvarying float vHide;\nvarying float vJw;\nuniform float uHideBone, uJaw, uJawOn, uJawSoft;\nuniform vec4 uMouth;\nuniform vec2 uHinge;')
       .replace('#include <skinning_vertex>', `${JAW_VERTEX}
         #include <skinning_vertex>
         vDPos = position;
@@ -142,8 +171,8 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vDPos; varying float vHide;
-        uniform float uDissolve, uDissolveOn, uDissolveSign, uGlow, uRoughMin, uJaw, uJawOn;
+        varying vec3 vDPos; varying float vHide; varying float vJw;
+        uniform float uDissolve, uDissolveOn, uDissolveSign, uGlow, uRoughMin, uJaw, uJawOn, uJawSoft;
         uniform vec3 uEdgeColor, uTint, uGlowCol;
         uniform vec4 uMouth;
         float dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -170,7 +199,8 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
           float gm = smoothstep(0.08, 0.3, gc.g - max(gc.r, gc.b) * 1.1) * smoothstep(0.3, 0.65, gc.g);
           totalEmissiveRadiance += uGlowCol * gm * uGlow;
         #endif
-        totalEmissiveRadiance += uEdgeColor * dEdge;`);
+        totalEmissiveRadiance += uEdgeColor * dEdge;`)
+      .replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 - 0.85 * jLit;\n        #include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => `gl-patch-${hideBone >= 0}`;
   return u;
@@ -353,6 +383,79 @@ export function createWilliamHand(gltf) {
 export function blackHand(rig, k = 1) {
   const line = k * (HAND_DEAD.height + 0.15) - 0.06;
   rig.bh.uBhLine.value = line;
+  rig.emb.uEmbK.value = k > 0 ? 1 : 0;
+  rig.emb.uEmbLine.value = line;
+}
+
+// Indigo-1 of the Indigo Tribe (Part Ten, the user's model, 2026-12-06): as made (violet skin, bandaged arms and shins), matte
+export function createIndigo(gltf) {
+  return createCharacter(gltf, { roughMin: 0.5, jaw: JAW.indigo_1 });
+}
+
+// One of the city's people (Rocketbox's, characters/People.js) as a Black Lantern (Part Ten: the dead of the Sinestro Corps'
+// night, out of their graves). Which of it is skin and which is eye is the bones' (the head's, the neck's and the hands'
+// weights; the eyeballs' own bones), so no mask is needed: the skin a corpse's, the eyes white light, the rest (clothes,
+// hair) the Black Lanterns' black and charcoal, and their symbol on the chest, its place measured off the body. Full detail
+// always (its weights are an attribute the distance levels don't carry). `deadPersonK(rig, k)`: the line up from the feet.
+export function deadPerson(rig) {
+  const dp = (rig.dp = { uDpLine: { value: 9 }, uDpSkin: { value: new THREE.Color(0.25, 0.26, 0.3) }, uDpEye: { value: new THREE.Color(1.4, 1.45, 1.7) }, uDpCloth: { value: new THREE.Color(0.15, 0.155, 0.18) }, uDpEyeL: { value: new THREE.Vector3(0, -9, 0) }, uDpEyeR: { value: new THREE.Vector3(0, -9, 0) } });
+  const eyeSum = { L: new THREE.Vector3(), R: new THREE.Vector3(), nL: 0, nR: 0 };
+  let chest = null;
+  for (const m of rig.meshes) {
+    const geo = m.geometry, bones = m.skeleton.bones;
+    m.userData.noLod = true;
+    if (!geo.attributes.aDead) {
+      const head = new Set(), hand = new Set(), eye = new Set();
+      bones.forEach((b, i) => { if (/^(head|neck)$/.test(b.name)) head.add(i); else if (/^eye_/.test(b.name)) eye.add(i); else if (/^(hand_|thumb|index|middle|ring\d|pinky)/.test(b.name)) hand.add(i); });
+      const SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, a = new Float32Array(SI.count * 2);
+      for (let i = 0; i < SI.count; i++) for (let k = 0; k < 4; k++) {
+        const b = SI.getComponent(i, k), w = SW.getComponent(i, k);
+        if (head.has(b) || hand.has(b)) a[i * 2] += w;
+        if (eye.has(b)) a[i * 2 + 1] += w;
+      }
+      geo.setAttribute('aDead', new THREE.BufferAttribute(a, 2));
+    }
+    // (the eyes' middles in the bind pose, from the eyeballs' own vertices: the sockets round them sunk dark)
+    const D = geo.attributes.aDead, PP = geo.attributes.position;
+    for (let i = 0; i < D.count; i++) if (D.getY(i) > 0.5) { const sd = PP.getX(i) > 0 ? 'L' : 'R'; eyeSum[sd].x += PP.getX(i); eyeSum[sd].y += PP.getY(i); eyeSum[sd].z += PP.getZ(i); eyeSum[`n${sd}`]++; }
+    // (the chest's front, down the middle, a third of the way from the shoulders to the hips: the body's mesh)
+    const P = geo.attributes.position, top = rig.restPos.neck.y, bot = rig.restPos.hips.y, cy = top - (top - bot) * 0.3;
+    for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i)) < 0.03 && Math.abs(P.getY(i) - cy) < 0.025 && (!chest || P.getZ(i) > chest.z)) chest = { y: cy, z: P.getZ(i), r: (top - bot) * 0.16 };
+    const mat = m.material, base = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      Object.assign(sh.uniforms, dp);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aDead;\nvarying vec2 vDead;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n        vDead = aDead;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vDead;\nuniform float uDpLine;\nuniform vec3 uDpSkin, uDpEye, uDpCloth, uDpEyeL, uDpEyeR;')
+        .replace('diffuseColor.rgb *= uTint;', `
+        float pK = 1.0 - smoothstep(uDpLine - 0.04, uDpLine, vDPos.y);
+        vec3 pc = diffuseColor.rgb;
+        float pL = dot(pc, vec3(0.299, 0.587, 0.114));
+        float pSkin = smoothstep(0.4, 0.8, vDead.x) * smoothstep(0.012, 0.05, pc.r - pc.b);
+        float pEye = smoothstep(0.4, 0.8, vDead.y);
+        float pMot = dNoise(vDPos * 34.0) * 0.6 + dNoise(vDPos * 95.0) * 0.4;
+        float pVein = (1.0 - smoothstep(0.0, 0.03, abs(dNoise(vDPos * 46.0 + 4.0) - 0.5))) * smoothstep(0.5, 0.85, dNoise(vDPos * 7.0 + 2.0));
+        vec3 pDead = mix(uDpSkin, pc / max(pL, 1e-3) * 0.3, 0.18) * (0.35 + 0.9 * pL) * (0.62 + 0.6 * pMot) * (1.0 - 0.22 * pVein);
+        // (whatever they wore, black: its light parts a charcoal at most, the folds kept)
+        vec3 pCl = mix(vec3(0.010, 0.010, 0.013), uDpCloth, smoothstep(0.08, 0.7, pL) * 0.75);
+        float pSock = 1.0 - smoothstep(0.014, 0.034, min(length((vDPos - uDpEyeL) * vec3(1.0, 1.25, 1.6)), length((vDPos - uDpEyeR) * vec3(1.0, 1.25, 1.6))));
+        pDead *= 1.0 - 0.72 * pSock;
+        diffuseColor.rgb = mix(pc, mix(pCl, pDead, pSkin), pK);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.96), pEye * pK);
+        diffuseColor.rgb *= uTint;`)
+        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', 'totalEmissiveRadiance += uDpEye * pEye * pK;\n        totalEmissiveRadiance += uEdgeColor * dEdge;');
+    };
+    mat.customProgramCacheKey = () => 'gl-deadp';
+  }
+  for (const sd of ['L', 'R']) if (eyeSum[`n${sd}`]) dp[`uDpEye${sd}`].value.copy(eyeSum[sd]).divideScalar(eyeSum[`n${sd}`]);
+  paintEmblem(rig, { centre: [0, chest?.y ?? 1.32], depth: (chest?.z ?? 0.12) - 0.05, radius: chest?.r ?? 0.07, map: symbolTexture('black', 'mask'), light: [0.78, 0.8, 0.86], dark: [0.008, 0.008, 0.011], glow: [0.05, 0.05, 0.08], k: 0 });
+  return rig;
+}
+// risen (k 0 as they were .. 1), the line up them from their feet
+export function deadPersonK(rig, k = 1) {
+  const line = k * (rig.restPos.head.y + 0.4) - 0.06;
+  rig.dp.uDpLine.value = line;
   rig.emb.uEmbK.value = k > 0 ? 1 : 0;
   rig.emb.uEmbLine.value = line;
 }
@@ -1563,9 +1666,29 @@ export function drawBlackLanternSymbol(g, cx, cy, R, colour) {
   }
   g.restore();
 }
+// The Indigo Tribe's (Part Ten), traced from Indigo-1's ring (the user's model): a ring in the middle of a tall diamond, its
+// points up and down and its sides run into the ring, a small solid triangle in each point
+export function drawIndigoSymbol(g, cx, cy, R, colour) {
+  const P = (x, y) => [cx + x * R, cy - y * R], tip = 0.9, side = 0.46, rr = 0.44;
+  g.save();
+  g.fillStyle = g.strokeStyle = colour;
+  g.lineWidth = R * 0.11;
+  g.lineJoin = 'miter';
+  g.lineCap = 'butt';
+  g.beginPath(); g.arc(cx, cy, rr * R, 0, Math.PI * 2); g.stroke();
+  // each edge from a point toward a side corner, as far as the ring (where the line from the point meets the circle)
+  for (const sy of [1, -1]) for (const sx of [1, -1]) {
+    const ax = 0, ay = tip * sy, bx = side * sx, by = 0;
+    let t = 1;
+    for (let k = 0; k <= 200; k++) { const u = k / 200, x = ax + (bx - ax) * u, y = ay + (by - ay) * u; if (Math.hypot(x, y) <= rr) { t = u; break; } }
+    g.beginPath(); g.moveTo(...P(ax, ay)); g.lineTo(...P(ax + (bx - ax) * t, ay + (by - ay) * t)); g.stroke();
+  }
+  for (const sy of [1, -1]) { g.beginPath(); g.moveTo(...P(0, (tip - 0.2) * sy)); g.lineTo(...P(0.13, (tip - 0.44) * sy)); g.lineTo(...P(-0.13, (tip - 0.44) * sy)); g.closePath(); g.fill(); }
+  g.restore();
+}
 // as a ring's face (its colour and its light) and as a mask (the symbol white on black, for painting it on a chest):
-// the Red Lanterns' (`red`), the Sinestro Corps' (`fear`), the Blue Lanterns' (`blue`), the Orange Lanterns' (`orange`) or
-// the Black Lanterns' (`black`)
+// the Red Lanterns' (`red`), the Sinestro Corps' (`fear`), the Blue Lanterns' (`blue`), the Orange Lanterns' (`orange`),
+// the Black Lanterns' (`black`) or the Indigo Tribe's (`indigo`)
 const symbolCache = {};
 export function redSymbolTexture(kind = 'face', size = 256) { return symbolTexture('red', kind, size); }
 export function symbolTexture(corps = 'red', kind = 'face', size = 256) {
@@ -1574,10 +1697,10 @@ export function symbolTexture(corps = 'red', kind = 'face', size = 256) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
-  const bg = kind === 'face' ? { red: '#2a0402', fear: '#1e1402', blue: '#020a1e', orange: '#2a1000', black: '#050508' }[corps] : '#000';
+  const bg = kind === 'face' ? { red: '#2a0402', fear: '#1e1402', blue: '#020a1e', orange: '#2a1000', black: '#050508', indigo: '#0c0420' }[corps] : '#000';
   g.fillStyle = bg;
   g.fillRect(0, 0, size, size);
-  ({ red: drawRedLanternSymbol, fear: drawSinestroSymbol, blue: drawBlueLanternSymbol, orange: drawOrangeLanternSymbol, black: drawBlackLanternSymbol }[corps])(g, size / 2, size / 2, size * 0.47, kind === 'face' ? { red: '#ffd9cf', fear: '#fff2c4', blue: '#dcecff', orange: '#ffe2c0', black: '#e9ecf4' }[corps] : '#fff', bg);
+  ({ red: drawRedLanternSymbol, fear: drawSinestroSymbol, blue: drawBlueLanternSymbol, orange: drawOrangeLanternSymbol, black: drawBlackLanternSymbol, indigo: drawIndigoSymbol }[corps])(g, size / 2, size / 2, size * 0.47, kind === 'face' ? { red: '#ffd9cf', fear: '#fff2c4', blue: '#dcecff', orange: '#ffe2c0', black: '#e9ecf4', indigo: '#e6dcff' }[corps] : '#fff', bg);
   const t = new THREE.CanvasTexture(c);
   if (kind === 'face') {
     t.colorSpace = THREE.SRGBColorSpace;

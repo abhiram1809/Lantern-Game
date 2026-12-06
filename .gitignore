@@ -12,3 +12,9 @@ assets/raw/Brother-Warth.glb
 assets/raw/Larfleeze.glb
 assets/raw/Sayd.glb
 assets/raw/Sayd-Correct.glb
+# Part Ten's four (the user's, 2026-12-06: 35 to 167 MB, over the 25 MB a file may be): their 2 M-triangle copies,
+# assets/raw/*-2m.glb (tools/shrink-raw.mjs), are committed and built from
+assets/raw/Indigo-1.glb
+assets/raw/Arin-Sur.glb
+assets/raw/Nekron.glb
+assets/raw/Life-Entity.glb

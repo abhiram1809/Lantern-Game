@@ -65,11 +65,13 @@ the Blue Lanterns, who takes Hal to Odym, where Ganthet and Sayd have something 
 Lanterns' lake of blood, where Sinestro hangs over the blood and Hal goes in alone to get him; and what Laira's red ring
 does when she's gone. (After Geoff Johns's "Rage of the Red Lanterns", 2008; "Agent
 Orange", 2009, is its second act, still to come.)
-**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; being built, two chapters so far): two in the
+**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; being built, three chapters so far): two in the
 morning outside the Hand family's funeral home, its windows going dark one at a time; in its basement the Guardian Scar
 and the first black ring, and William Hand rises; on Oa, Torvin's funeral in the crypt of the Corps, until the black
 rings come down the well and the dead get up, again and again; Scar's betrayal; and the climb out with the crypt's dead
-behind you. (After Geoff Johns's *Blackest Night*, 2009-10, without the rest of the DC universe.)
+behind you; Coast City's day of remembrance at the memorial park, a black ring at your father's grave that can't take
+him, the night's dead out of their new graves, and Indigo-1, whose light beside yours keeps them down. (After Geoff
+Johns's *Blackest Night*, 2009-10, without the rest of the DC universe.)
 
 ## Run
 
@@ -354,6 +356,7 @@ Part Ten:
 | --- | --- |
 | `william` | William Hand: the Hand family's funeral home from the street at two in the morning; the basement, Scar, the first black ring; Ryut's battery |
 | `crypt` | The crypt: Torvin's funeral under Oa; the black rings into the vaults; Scar's betrayal; the dead on the floor, up the well, the seal |
+| `remembrance` | The day of remembrance: the memorial park at dusk, the names and the bell; his father's grave; after dark the black rings, the night's dead risen; Indigo-1 and the two lights |
 
 For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#lantern`.
 
@@ -988,7 +991,7 @@ of the Red Lanterns*, #36-38), its second "Agent Orange" (#39-42). Built so far:
 ### Part Ten: Blackest Night
 
 Geoff Johns's *Blackest Night* (*Green Lantern* vol. 4 #43-52, *Blackest Night* #0-8, 2009-10), Green Lantern only. Being
-built: its first two chapters.
+built: its first three chapters.
 
 1. **William Hand** (the cold open): Coastville, two in the morning. The Hand family's funeral home from across the street,
    its family's windows lit upstairs, going dark one at a time; one sound, and the crickets stop. In the basement William
@@ -1005,6 +1008,18 @@ built: its first two chapters.
    through it last. (The comics', *Blackest Night* #1: Scar kills a Guardian and makes prisoners of the rest, the black
    rings take the crypt on Oa; only light with another light beside it ends one of the dead. Ours: Torvin's funeral, the
    crypt as built, the fight, the climb and the seal, the words but the ring's.)
+3. **The day of remembrance**: Coast City's memorial park at dusk, on the day the city remembers the Sinestro Corps'
+   night. At the new graves of the night's thirty-one, the mayor reads the last names and a firefighter rings the
+   bell for each. People stay at their own; you hear them as you pass, going across the path to your father's stone. After
+   dark, sitting by it, a black ring comes down out of the night and hangs over his grave: "Martin Jordan of Earth." Then:
+   "At peace." It goes on to the new graves, and the rest come down after it; the dead come up out of the earth, risen,
+   and blame you. Green light knocks them apart and they get back up; two of them get hold of you, a hand going into your
+   chest, and in a flash of indigo Indigo-1 of the Indigo Tribe is there: her staff to your ring hand, your light through
+   it, and the two of them fall still. Then the rest, with her: your light and hers on the same one, a few seconds apart,
+   ends it. She speaks a language no ring can translate, but she knows Abin Sur's name, and she takes your hand. (The
+   comics', *Blackest Night* #1-2 and *Green Lantern* vol. 4 #43-45: the rings raise the dead of every world, a ring can't
+   raise the dead who are at peace, Indigo-1 channels Hal's light through her staff, and no ring can read her tongue. Ours:
+   the day and its ceremony, the night's graves, his father's grave, the words, hers in a tongue of our own.)
 
 ## Characters and movement
 
