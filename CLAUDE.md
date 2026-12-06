@@ -983,6 +983,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   battle's `towers`: the crypt's seal wasn't in them (there they'd steer the dead off it), its count ran into the thousands
   and the leaves, rattled by it, spun by tens of radians every frame round Hal. A post kept out of `towers` is read and
   zeroed by the story each frame (`crSeal`).
+- A paused battle (`fc.paused`) runs none of its members' animators, so a story's poses and reaches on them never take: the
+  two holding Hal in the park stood frozen in their fight poses a step off him, an arm flung out. Hold the members instead
+  (`mode 'hold'`, the battle running), and pick who stands where by who speaks (the front one says Reyes's line).
 - A cutscene that takes over from a fight holds the battle: every member, ours too, to `mode 'hold'` (`endAction`,
   `point(null)`, stilled), its bolts cleared, the HUD, the tutorial and the towers' bars hidden (`Crypt.js` `crShut`). The
   seal's watch ran on into its shut, and Hal flew up through a fight still going on behind the cutscene.

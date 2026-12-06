@@ -6,7 +6,7 @@ import { createRing, createIndigo, deadPerson, deadPersonK } from '../characters
 import { loadPeople, createPerson } from '../characters/People.js';
 import { Animator } from '../characters/Rig.js';
 import { MocapClip } from '../characters/Mocap.js';
-import { makePose, still, POSES } from '../characters/Poses.js';
+import { makePose, still, copyPose, POSES } from '../characters/Poses.js';
 import { Particles } from '../fx/Particles.js';
 import { glowTexture, noiseTexture } from '../fx/Textures.js';
 import { constructInfo } from '../powers/Constructs.js';
@@ -364,7 +364,8 @@ export const RemembranceChapter = {
       const y = yawOf(), f = _b.set(Math.sin(y), 0, Math.cos(y)), r = V(-f.z, 0, f.x);
       rig.bonePosition('upperArm_R', sh);
       // (r is her right: the fist a little out from the shoulder's line, so the staff stands at her side, not before her face)
-      if (S.aim && S.k > 0.01) { fore.copy(S.aim).sub(sh).normalize().multiplyScalar(0.42).add(sh); return fore.lerp(sh.clone().addScaledVector(r, 0.07).add(V(0, -0.36, 0)).addScaledVector(f, 0.22), 1 - S.k); }
+      // (aimed, the fist out along the line to it, short of it by the staff's length past the fist, so its head meets it)
+      if (S.aim && S.k > 0.01) { const D = S.aim.distanceTo(sh), L = Math.max(0.22, Math.min(0.46, D - (STAFF.head - STAFF.grip * STAFF.len) - 0.1)); fore.copy(S.aim).sub(sh).normalize().multiplyScalar(L).add(sh); return fore.lerp(sh.clone().addScaledVector(r, 0.07).add(V(0, -0.36, 0)).addScaledVector(f, 0.22), 1 - S.k); }
       return fore.copy(sh).addScaledVector(r, 0.07).add(V(0, -0.36, 0)).addScaledVector(f, 0.22);
     }, { pole: V(-0.5, -1, -0.6), rate: 6 });
     c.body?.hold?.('R', true); // (her talking takes nothing out of that hand)
@@ -378,7 +379,7 @@ export const RemembranceChapter = {
       grip.copy(g.point).applyMatrix4(hand.matrixWorld);
       // (upright, or its head tipped toward what she aims at)
       dir.copy(_up);
-      if (S.aim && S.k > 0) dir.lerp(_a.copy(S.aim).sub(grip).normalize(), S.k * 0.6).normalize();
+      if (S.aim && S.k > 0) dir.lerp(_a.copy(S.aim).sub(grip).normalize(), S.k).normalize();
       staff.quaternion.setFromUnitVectors(_up, dir);
       staff.position.copy(grip).addScaledVector(dir, -STAFF.grip * STAFF.len);
     };
@@ -786,67 +787,130 @@ export const RemembranceChapter = {
     const { ui, director, audio, player, engine, hud, powers } = this, f = mp.f, fc = mp.fc, c = mp.indigo;
     this.takeControl();
     hud.show(false);
-    fc.paused = true;
-    // (through a quick dark, onto the open lawn by the graves, the two nearest him on him: one at his back holding his
-    // arms, one before him, its hand at his chest)
+    // (the battle held, not paused: paused, it ran none of its animators, and the two on him stood frozen in their fight
+    // poses a step off him, one with an arm flung out, through the whole scene; held, each is posed by the story)
+    fc.bolts.length = 0;
+    for (const z of mp.dead) if (z.member?.alive) { z.member.endAction?.(0); z.member.point?.(null); z.member.mode = 'hold'; z.member.vel?.set(0, 0, 0); }
+    // (through a quick dark, onto the open lawn by the graves, the two nearest him on him: one at his back pinning his
+    // arms, one before him, its hand on his chest drinking his light out of him, its other on his shoulder)
     await ui.fade(1, 0.35);
     const live = mp.dead.filter((z) => z.member?.alive);
     for (const z of live) if (z.member.state === 'apart') { z.member.apartT = 0; z.member.rebuildT = 99; z.member.updateApart(0); }
     const byDist = live.sort((a, b) => a.member.pos.distanceTo(player.position) - b.member.pos.distanceTo(player.position));
-    const [front, back] = byDist;
+    // (Reyes before him if he's still up: the line is his, in his voice; the nearest of the rest behind)
+    const front = live.find((z) => z.voice === 'dreyes') ?? byDist[0], back = byDist.find((z) => z !== front);
     const yaw = -Math.PI / 2, hp = at(...GRAB);
     player.place(hp, yaw);
-    const fwd = V(Math.sin(yaw), 0, Math.cos(yaw)), rgt = V(-fwd.z, 0, fwd.x);
-    for (const z of [front, back]) if (z) { z.member.endAction?.(); z.member.mode = 'hold'; }
+    const fwd = V(Math.sin(yaw), 0, Math.cos(yaw)), rgt = V(-fwd.z, 0, fwd.x), lft = rgt.clone().negate();
     // (the rest held off a way)
-    for (const z of mp.dead) if (z.member?.alive && z !== front && z !== back) { z.member.mode = 'hold'; const p = z.member.pos.clone().sub(hp).setY(0).setLength(7.5).add(hp); p.y = 1.6; z.member.place(p, yawTo(p, hp)); }
-    if (front) { front.member.place(hp.clone().addScaledVector(fwd, 0.62).setY(hp.y - 0.02), yaw + Math.PI); front.member.pitch = 0; front.member.roll = 0; }
-    if (back) { back.member.place(hp.clone().addScaledVector(fwd, -0.55).setY(hp.y - 0.02), yaw); }
-    const chest = () => player.rig.bonePosition('chest', V(0, 0, 0)).addScaledVector(fwd, 0.12);
+    for (const z of mp.dead) if (z.member?.alive && z !== front && z !== back) { const p = z.member.pos.clone().sub(hp).setY(0).setLength(7.5).add(hp); p.y = 1.6; z.member.place(p, yawTo(p, hp)); }
+    for (const z of [front, back]) if (z) { z.member.pitch = 0; z.member.roll = 0; }
+    if (front) front.member.place(hp.clone().addScaledVector(fwd, 0.5).setY(hp.y), yaw + Math.PI);
+    if (back) back.member.place(hp.clone().addScaledVector(fwd, -0.42).setY(hp.y), yaw);
+    const hb = (rig, name, out = V(0, 0, 0)) => rig.bonePosition(name, out);
+    const HR = player.rig;
     const fa = front?.member.anim, ba = back?.member.anim;
-    if (fa) { fa.play(still(POSES.stand, 0.3), 0.3); fa.reach('R', chest, { pole: V(-0.6, -0.8, -0.2), rate: 4 }); fa.lookAt(this.headOf(player.rig), 0.7); }
-    if (ba) { ba.play(still(POSES.stand, 0.3), 0.3); for (const s of ['L', 'R']) { const side = s === 'L' ? 1 : -1; ba.reach(s, () => player.rig.bonePosition(`upperArm_${s === 'L' ? 'R' : 'L'}`, V(0, 0, 0)).addScaledVector(rgt, side * -0.05), { pole: V(side * 0.6, -0.8, -0.3), rate: 4 }); } }
+    if (fa) {
+      // (leant in on him, its face at his)
+      fa.play(still(makePose({ sx: 0.14, cx: 0.08, nx: 0.06, kL: 0.1, kR: 0.16 }), 0.3), 0.2);
+      const t1 = V(0, 0, 0), t2 = V(0, 0, 0);
+      fa.reach('R', () => hb(HR, 'chest', t1).addScaledVector(fwd, 0.1).add(V(0, 0.02, 0)), { pole: V(-0.7, -0.7, -0.2), rate: 5 });
+      fa.reach('L', () => hb(HR, 'upperArm_R', t2).addScaledVector(fwd, 0.06).add(V(0, 0.05, 0)), { pole: V(0.7, -0.7, -0.2), rate: 5 });
+      front.member.anim.lookAt(this.headOf(HR), 0.8);
+    }
+    const held = { L: true, R: true }, lost = { L: V(0, 0, 0), R: V(0, 0, 0) };
+    if (ba) {
+      // (its hands round his upper arms from behind, each on its own side: they were crossed, and one flew off him)
+      ba.play(still(makePose({ sx: 0.1, cx: 0.04, kL: 0.12, kR: 0.08 }), 0.3), 0.2);
+      for (const sd of ['L', 'R']) {
+        const t = V(0, 0, 0), e = V(0, 0, 0), sg = sd === 'L' ? 1 : -1;
+        // (torn out of its grip, its hand left grasping where his arm was as it eases off)
+        ba.reach(sd, () => (held[sd] ? lost[sd].copy(hb(HR, `upperArm_${sd}`, t).lerp(hb(HR, `foreArm_${sd}`, e), 0.6).addScaledVector(fwd, -0.04)) : lost[sd]), { pole: V(sg * 0.7, -0.6, -0.3), rate: 5 });
+      }
+      back.member.anim.lookAt(this.headOf(HR), 0.6);
+    }
+    // him pinned: his arms pulled back and held, the chest out at its hand; straining against them (slow heaves, a twist)
     player.autoAnim = false;
-    player.animator.play(still(makePose({ sx: -0.18, cx: -0.12, nx: -0.15, kx: -0.12, aL: [0.45, -0.6, -0.3], eL: 0.3, aR: [-0.45, -0.6, -0.3], eR: 0.3, lLx: -0.1, lRx: 0.12, kR: 0.15 }), 0.4), 0.3);
-    director.cut(hp.clone().addScaledVector(rgt, 2.2).addScaledVector(fwd, 0.6).setY(hp.y + 1.45), hp.clone().setY(hp.y + 1.3), 38);
-    await wait(0.1);
+    const PINNED = makePose({ sx: 0.04, cx: -0.12, nx: -0.12, kx: -0.08, aL: [0.3, -0.85, -0.5], eL: 0.35, aR: [-0.3, -0.85, -0.5], eR: 0.35, lLx: -0.12, lRx: 0.1, kL: 0.12, kR: 0.18 });
+    const strain = { k: 1 };
+    player.animator.play(((pose) => (out, t) => {
+      copyPose(pose, PINNED);
+      const a = strain.k, heave = Math.max(0, Math.sin(t * 2.4)) ** 2;
+      pose.ky += a * (0.16 * Math.sin(t * 1.7) + 0.06 * Math.sin(t * 5.3));
+      pose.sx += a * 0.08 * heave; pose.cx -= a * 0.05 * heave;
+      pose.nx += a * (0.1 * heave - 0.05 * Math.sin(t * 3.1));
+      pose.aL[2] += a * 0.2 * heave; pose.aR[2] += a * 0.2 * Math.max(0, Math.sin(t * 2.4 + 1.3)) ** 2;
+      return copyPose(out, pose);
+    })(makePose()), 0.3);
+    // (his light drunk out of his chest into its palm while it has him)
+    const drink = onFrame(() => { if (front?.member?.alive && Math.random() < 0.7) fc.heartFx(front.member); });
+    // (a cold fill from up on his right, the cameras' side: the moon is behind them from there, and the three of them were
+    // black shapes against the sky, the hand on his chest unseen; one of the park's pooled lamps, so nothing recompiles)
+    mp.keyLight ??= (() => { const l = new THREE.PointLight(0xb4c0ff, 0, 11, 2); f.scene.add(l); poolLight(f, l); return l; })();
+    mp.keyLight.position.copy(hp).addScaledVector(rgt, 2.4).addScaledVector(fwd, 0.9).setY(hp.y + 2.9);
+    mp.keyLight.intensity = 3.2;
+    // from his right side: the three of them in profile, its hand on his chest
+    director.cut(hp.clone().addScaledVector(rgt, 2.6).addScaledVector(fwd, 0.25).setY(hp.y + 1.35), hp.clone().addScaledVector(fwd, 0.05).setY(hp.y + 1.2), 44);
+    director.move(hp.clone().addScaledVector(rgt, 2.2).addScaledVector(fwd, 0.2).setY(hp.y + 1.38), hp.clone().addScaledVector(fwd, 0.05).setY(hp.y + 1.25), 4, ease.inOut, 42);
+    await wait(0.15);
     await ui.fade(0, 0.35);
     audio.growl?.(0.9, 0.6);
     engine.gradeUniforms.uHurt && (engine.gradeUniforms.uHurt.value = 0.5);
     await this.mpSay(front, 'dReyMp2');
+    // the two faces close, in profile: its at his, its hand on his chest between them
+    { const h = hb(HR, 'head'); director.cut(h.clone().addScaledVector(rgt, 1.0).addScaledVector(fwd, 0.22).add(V(0, -0.12, 0)), h.clone().addScaledVector(fwd, 0.24).add(V(0, -0.2, 0)), 36); }
     await this.say('halMp9');
-    // the flash: indigo, behind him
-    const where = hp.clone().addScaledVector(rgt, -1.3).addScaledVector(fwd, 0.4);
+    // ---- the flash: indigo, at his right before him; the wide, all four of them
+    const where = hp.clone().addScaledVector(fwd, 1.35).addScaledVector(rgt, 0.9);
+    director.cut(hp.clone().addScaledVector(rgt, 3.6).addScaledVector(fwd, 0.55).setY(hp.y + 1.45), hp.clone().addScaledVector(fwd, 0.55).addScaledVector(rgt, 0.35).setY(hp.y + 1.15), 50);
     c.holder.visible = true;
     c.place(where, yawTo(where, hp));
+    c.anim.lookAt(this.headOf(HR), 0.7);
     mp.staff && (mp.staff.aim = null, mp.staff.k = 0);
     await this.mpBlink(mp, where, true);
-    // her staff to his ring hand, and his light through it: the head of it lit green and indigo, and out into the two of them
-    // (from before the two of them: three-quarters on to her, and to him)
-    director.cut(hp.clone().addScaledVector(fwd, 2.0).addScaledVector(rgt, 2.0).setY(hp.y + 1.5), hp.clone().lerp(where, 0.5).setY(hp.y + 1.3), 42);
-    const ringHand = () => player.rig.bonePosition('hand_R', V(0, 0, 0));
-    if (mp.staff) { mp.staff.aim = ringHand(); tween(0.7, (k) => (mp.staff.k = k), ease.inOut); }
+    // he tears his ring hand out of its grip and holds it out to her; her staff's head to it
+    held.R = false;
+    ba?.reach('R', null, { rate: 3 });
+    player.lookAt(this.headOf(c.rig), 0.8);
+    const ringAt = () => this.ring.getWorldPosition(V(0, 0, 0));
+    const shR = V(0, 0, 0), toR = V(0, 0, 0), len = hb(HR, 'upperArm_R').distanceTo(hb(HR, 'foreArm_R')) + hb(HR, 'foreArm_R').distanceTo(hb(HR, 'hand_R'));
+    const offer = { k: 0 };
+    player.animator.reach('R', () => { hb(HR, 'upperArm_R', shR); toR.copy(where).setY(shR.y - 0.25).sub(shR).normalize(); return toR.multiplyScalar(len * 0.9 * offer.k + len * 0.4 * (1 - offer.k)).add(shR); }, { pole: V(-0.7, -0.6, -0.2), rate: 6 });
+    audio.strain?.(0.6);
+    director.shake?.(0.06, 0.3);
+    await tween(0.35, (k) => (offer.k = ease.out(k)), ease.linear);
+    const aimAt = onFrame(() => { if (mp.staff) mp.staff.aim = ringAt(); });
+    if (mp.staff) { mp.staff.aim = ringAt(); tween(0.7, (k) => (mp.staff.k = k), ease.inOut); }
     await this.mpSay(c, 'igMp1');
+    // the staff's head on his ring, close: the green going into it
+    { const r0 = ringAt(); director.cut(r0.clone().addScaledVector(rgt, 0.55).addScaledVector(fwd, -0.25).add(V(0, 0.22, 0)), r0.clone().addScaledVector(fwd, 0.12), 36); }
     this.ringSay('ringMp3');
-    await wait(0.6);
-    // (the two lights: green from the ring into the staff's head, and out of it indigo, into each of them)
     const beam = this.mpBeam(mp);
     audio.ringChime?.();
     audio.riser?.(1.6, 0.3);
-    await tween(0.9, (k) => beam.span(this.ring.getWorldPosition(V(0, 0, 0)), mp.staff ? mp.staff.head.getWorldPosition(V(0, 0, 0)) : where.clone().setY(1.6), k, 'green'), ease.out);
+    await tween(0.9, (k) => beam.span(ringAt(), mp.staff ? mp.staff.head.getWorldPosition(V(0, 0, 0)) : where.clone().setY(1.6), k, 'green'), ease.out);
+    // ---- the two lights: out of the staff's head indigo, into each of them; their rings torn off, the bodies thrown off him
+    director.cut(hp.clone().addScaledVector(rgt, 3.9).addScaledVector(fwd, 0.4).setY(hp.y + 1.6), hp.clone().addScaledVector(fwd, 0.4).addScaledVector(rgt, 0.3).setY(hp.y + 1.1), 52);
+    drink();
     for (const z of [front, back]) if (z?.member) {
       const p = z.member.pos.clone().setY(z.member.pos.y + z.member.hips + 0.3);
       beam.bolt(mp.staff ? mp.staff.head.getWorldPosition(V(0, 0, 0)) : where.clone().setY(1.6), p);
+      z.member.anim.reach('L', null, { rate: 12 }); z.member.anim.reach('R', null, { rate: 12 });
       z.member.mode = 'fight';
       z.member.lightHit('will', p);
       z.member.lightHit('indigo', p);
     }
     director.shake?.(0.25, 0.5);
     engine.gradeUniforms.uHurt && (engine.gradeUniforms.uHurt.value = 0);
-    // (the battle on again, the rest of them still held where they are: the two fall, the torn rings' sparks fly)
+    tween(1.2, (k) => (mp.keyLight.intensity = 3.2 * (1 - k)), ease.inOut);
+    // (free: he stumbles a step with it, and stands)
+    strain.k = 0;
+    player.animator.reach('R', null, { rate: 4 });
+    player.animator.play(still(POSES.brace, 0.4), 0.15);
     fc.paused = false;
     await wait(0.5);
     beam.span(null, null, 0);
+    aimAt();
     if (mp.staff) tween(0.6, (k) => (mp.staff.k = 1 - k), ease.inOut);
     player.animator.play(still(POSES.stand, 1), 0.8);
     await wait(1.4);
