@@ -158,6 +158,12 @@ export const NIGHT_CHECKPOINTS = [
   { id: 'william', label: 'William Hand', clock: 'COAST CITY · 1:56 AM' },
   { id: 'crypt', label: 'The crypt', clock: 'OA · THE CRYPT OF THE CORPS' },
   { id: 'remembrance', label: 'The day of remembrance', clock: 'COAST CITY · 6:40 PM' },
+  { id: 'kept', label: 'Zamaron', clock: 'ZAMARON · THE CITADEL' },
+  { id: 'arin', label: 'Korugar', clock: 'KORUGAR · NIGHT' },
+  { id: 'laira', label: 'Ysmault', clock: 'YSMAULT · THE LAKE OF BLOOD' },
+  { id: 'walker', label: 'Odym', clock: 'ODYM · THE BLUE LANTERNS’ BATTERY' },
+  { id: 'larfleeze', label: 'Okaara', clock: 'OKAARA · THE GREAT HEAP' },
+  { id: 'nekron', label: 'Nekron', clock: 'COAST CITY · 2:10 AM' },
 ];
 
 function readCookie(key) {

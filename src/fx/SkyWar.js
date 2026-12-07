@@ -11,7 +11,9 @@ const _v = new THREE.Vector2();
 export class SkyWar {
   // `centre` (x, z) and `spread`: the ground they wheel over; `floor` / `ceiling`: how high; `n` streaks, a share of
   // them `green`
-  constructor({ centre, spread = 1500, n = 72, green = 0.22, floor = 140, ceiling = 430, seed = 7 } = {}) {
+  // (`chaseCol`: the chasers' colour, green by default; Part Ten's dead over Korugar are the black rings' pale violet, as
+  // black can't be drawn in an additive streak)
+  constructor({ centre, spread = 1500, n = 72, green = 0.22, floor = 140, ceiling = 430, seed = 7, chaseCol = GREEN } = {}) {
     let s = seed;
     const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
     this.group = new THREE.Group();
@@ -22,12 +24,12 @@ export class SkyWar {
       const chase = i > 0 && rnd() < green;
       const prev = this.fl[i - 1];
       const f = chase && !prev.chase
-        ? { ...prev, th: prev.th - 0.05 - rnd() * 0.05, col: GREEN, chase: true, width: 2.2, len: prev.len * 0.8 }
+        ? { ...prev, th: prev.th - 0.05 - rnd() * 0.05, col: chaseCol, chase: true, width: 2.2, len: prev.len * 0.8 }
         : {
             cx: centre.x + (rnd() - 0.5) * spread * 2, cz: centre.z + (rnd() - 0.5) * spread * 2,
             r: 120 + rnd() * 520, h: floor + rnd() * (ceiling - floor), th: rnd() * Math.PI * 2,
             speed: (70 + rnd() * 90) * (rnd() < 0.5 ? -1 : 1), bobA: 10 + rnd() * 50, bobW: 0.1 + rnd() * 0.3, ph: rnd() * 6.3,
-            len: 40 + rnd() * 50, width: 2.6, col: rnd() < green * 0.4 ? GREEN : YELLOW, chase: false,
+            len: 40 + rnd() * 50, width: 2.6, col: rnd() < green * 0.4 ? chaseCol : YELLOW, chase: false,
           };
       this.fl.push(f);
     }

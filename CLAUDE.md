@@ -29,7 +29,7 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
 | Seven, Sapphire | `Sapphire` (`Sapphire.js`) | `gl_sapphire_v1` | ask pier strike hold trail zamaron queen predator return wheel hangar hand |
 | Eight, Fear | `Fear` (`Fear.js`, `Siege.js`, `Inside.js`, `Invasion.js`, `Rematch.js`, `Laws.js`) | `gl_fear_v1` | monday hunted amon rings capture siege parallax invasion rematch laws |
 | Nine, Rage | `Rage` (`Rage.js`, `Stray.js`, `Remnants.js`, `Verdict.js`, `Convoy.js`, `Odym.js`, `Bloodlake.js`, `Redring.js`, `Hope.js`, `Interlude.js`, `Vega.js`, `Okaara.js`, `Avarice.js`, `Sting.js`, `Orange.js`) | `gl_rage_v1` | stray remnants verdict convoy odym bloodlake redring hope interlude vega okaara avarice ryut |
-| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`, `Remembrance.js`) | `gl_night_v1` | william crypt remembrance |
+| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`, `Remembrance.js`, `Kept.js`, `Arin.js`, `Laira.js`, `Walker.js`, `Larfleeze.js`, `Nekron.js`) | `gl_night_v1` | william crypt remembrance kept arin laira walker larfleeze nekron |
 | Free roam (after Six) | `FreeRoam` (`Roam.js`) | `gl_roam_v1` | world |
 
 - `world` is **free roam**, a feature of the game, not a part's chapter: opened by Part Six's end and there for every
@@ -259,7 +259,65 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   camera after a fight near the cypresses was in their branches) two of them have him; Indigo-1 (the user's model) in a flash,
   her staff to his ring hand, `mpBeam`; then the two lights with her as one of ours in the battle (`kind: 'indigo'`, her own
   `mind`, `mpMind`: she goes for what his light has just marked, and blinks about him), the marks shown, `mpMarks`; the end
-  staged by the graves (`END`), Abin Sur's name, her hand, her flash; a "to be continued" card; `tools/remembrance-bot.js`).
+  staged by the graves (`END`), Abin Sur's name, her hand, her flash, on into `kept`; `tools/remembrance-bot.js`) and **`kept`**
+  (`story/Kept.js`, prefix `kp`, Act Two's first, the step `keptOnZamaron` (Fear has a `kept`): Zamaron as Part Seven built it,
+  its Sapphires and prompts put away; out of Indigo-1's flash in the garden, the Korugarians' crystals broken (`kpOpen`: a
+  stump left, `FREED`); up the stair; Sinestro over the plaza before the dais, his Corpsmen, the freed Korugarians behind him
+  (companions of the Kept's own figures); Carol's crystal over him (Part Seven's `crossCrystal`, `anim.freeze`), dropped onto
+  the plaza; the Corpsmen's yellow and bands on her (`kpBands`, `kpBeam`); one black ring hung before a crystal and into it,
+  the rest down on the garden (`crRingRain`); the Rocketbox Kept who died in their crystals (`RAISED`, `deadPerson`) black up
+  them inside the glass and thrown out (Rising.js); Amon Sur (`createAmonSur` + `blackLantern`) down hard on the plaza; the
+  Corpsmen killed, Carol free; the fight (Carol's violet and Indigo-1's light as the second lights: `kpLoose`, `kpMind`,
+  only at what Hal's green has just marked, never finishing without him); the truce (her light breaks the glass); the two
+  Corpsmen raised as Amon's; Amon ended by four pairs of green and Sinestro's yellow (`AMON_PAIRS`, a wrapped `lightHit`);
+  him on his back, Sinestro on a knee by him, "Father…"; Indigo-1's word, all four in her flash, on into `arin`;
+  `tools/kept-bot.js`) and **`arin`** (`story/Arin.js`, prefix `ar`, the step `arinOnKorugar`: Korugar's plaza at night, the
+  statue fallen (`kor.fallen()`), the night lifted for it (sun, fill and exposure: Part Six's was black on black), the
+  Sinestro Corps' last in the sky with the dead on their tails (a `SkyWar`, `chaseCol`), fires the city's lamps adopt; every
+  place east of the statue and out past the pedestal's steps (9.4 m from the middle: Arin and the dead first stood in
+  them); Arin Sur (the user's model, `createArinDead`) out of the dark to Sinestro, a dolly before her walk; Abin Sur risen
+  (`createBlackAbin`: Sinestro's layer with his own face back, `blackLantern`) down hard before Hal; a light each on the two
+  of them, in front and above (`abinLight`, `arinLight`: black on the black plaza, only their eyes showed); the fight, Korugar's
+  dead and the two of them, back up from any two lights (`FIGHT.pairs`, a wrapped `lightHit`); Sinestro won't put his light
+  on her till he's said so (`sinStays`); the four lights (`arFour`): Indigo-1's word, then all four beams into one ball pushed
+  in to them while the button's held (`HOLD`, the HUD's bar; from behind our arc, then back from beside them at 0.6); the
+  burst (the grade's flash made white), their rings away, their last words, down; Sinestro and Hal on a knee by them (from
+  the bodies' far sides, the lit towers behind); the black rings up off the city's dead past Hal (`crRingRain` with `from`
+  and `dur` per ring and a `streak` of light behind each: from the plaza only the sky overhead is open); Indigo-1 to his
+  side in a flash, on into `laira`; `tools/arin-bot.js`) and **`laira`** (`story/Laira.js`, prefix `ly`, the step `lairaOnYsmault`:
+  Part Nine's lake of blood built again for it (`Bloodlake`, figures of its own, not `blFor`'s); Kilowog and two rookies come
+  for Laira's body on the spit (`spit(d, x)`: along it from the shore and across), a dome of green over her that's a FearCorps
+  post (`ly.post`: the Reds' burners spew at it, the rookies' `thinkAlly` keeps them off, held over 32%); Hal flies to it
+  through them; the standoff (Kilowog's word, Atrocitus down onto the spit, at Sinestro); the black rings into the lake,
+  one hung over her with a glint (`ly.ringGlint`) and onto her hand; Laira's Black Lantern layer (`createLaira`'s
+  `setDead(k)`: a line up her from her feet, her uniform black, the skin a corpse's, her hair dulled, her green eyes white
+  light, the Black Lanterns' symbol on her chest) climbing her while she's seized (`seize`), then up into the air and
+  upright; what she reads in Hal, Sinestro and Atrocitus; the dead of the lake up out of the blood (`createBlackLantern`); the
+  fight, the Reds made ours (dropped and added again as 'will' with `bolt: 'rage'`), Atrocitus's stream on what Hal's marked,
+  her back up from any two lights (`FIGHT.pairs`); her own two at the end, his green held on her as Hope's ring was
+  (`lyHold`, `HOLD`: the aim pulled off her, the bar) with Atrocitus's red on her while it's on; the black off her, a word in
+  her own voice, down into Kilowog's arms; Atrocitus's oath (he'll kill the Guardians after), Sinestro's "wait your turn";
+  Indigo-1 shows them Odym, on into `walker`; `tools/laira-bot.js`), **`walker`** (`story/Walker.js`, prefix `wk`, short: Odym
+  built again (`Odym`, figures of its own, not `odFor`'s: that one builds the lane too); the walk up the plateau to Walker,
+  Ganthet and Sayd on the terrace (every close-up a cut: 1 s moves between them panned over the battery's base); the black
+  battery leaving Ryut for Earth; Walker's ring to Hal's by E (a scene interaction), the blue across to the green and his
+  charge at 200%; Sayd's bargain with Larfleeze offered; `tools/walker-bot.js`) and **`larfleeze`** (`story/Larfleeze.js`,
+  prefix `lz`, Act Two's last, a cutscene: Okaara before the great heap's mouth, everyone placed by `topAt` (`lz.at`: a
+  height in its offset is lost, add it after); Larfleeze out of the tunnel with his battery (`lzHug`); his Orange Lanterns,
+  light figures held over the heaps; Sayd's bargain, Ganthet's word; the black battery coming down on Coast City; an "Act
+  Three" card that goes on; `tools/larfleeze-bot.js`) and **`nekron`** (`story/Nekron.js`, prefix `nk` (`Mo` is Monday's), Act
+  Three's first: the Hand family's street (`HandHouse`, its house a group now, `house`, so it can be crushed) lifted a little
+  for a fight; the black battery (`powerBattery`'s black at 0.05, 19 m, its no-falloff lamp taken out) down out of the sky
+  onto the house, lit by a lamp beside it as it falls, the house hidden and rubble round its foot, a box collider for the
+  foot; Scar (`createScar`) before its lens; the fight in the street while its charge climbs to 100% on a clock
+  (`FIGHT.time`, the HUD's bar), the street's dead Rocketbox people (`deadPerson`) up out of the yards and four of the
+  Corps' from the sky, ours loose (Walker's light `hope`), Atrocitus's stream, Scar throwing him back across the street
+  when he flies at her (`player.dash`); at 100% the battle held and its dead dropped, the black lightning (`nkBolt`: wide
+  shafts, not `kpBeam`'s), Nekron (the user's model, `JAW.nekron` measured between the teeth, two eye lights put in his
+  sockets each frame, his scythe stood at his right with his hand on it by IK, his close-ups from his left) up the street;
+  William Hand (`blackHand`) out of the rubble to a knee before him; the green through him; "Rise", the street's dead
+  up out of the ground again; a "to be continued" card (Next: the Entity); `tools/nekron-bot.js`). The ally mind's floor is the
+  chapter's (`kp.floorY`: Kept's plaza is 6 m up, and on Korugar ours hovered over it).
   **Indigo-1**: `createIndigo`, her staff (`indigo_staff`, the sheet's piece) through her right fist each frame after the IK
   (`mpStaff`: the gym's `fingerBones` and `grip` round the shaft, the hand turned thumb up by `showHand`), her ring
   `indigoRing` on her left (`drawIndigoSymbol`, traced from her ring: a ring in a tall diamond); her tongue is ours, the ring
@@ -439,7 +497,7 @@ src/enemies/       Drones, Sinestro, Hammond, Atrocitus, Thunderers, StarSapphir
 src/vehicles/      Drive (the car, raycast vehicle), Jet (flight model, mouse aim)
 src/story/         one file per part (table above), Voyage, Roam (free roam), CityLife, DinerLife, KorugarLife,
                    Siege, Inside, Invasion, Rematch and Laws (Part Eight's siege of Oa, what's inside Hal, Coast City,
-                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt + Remembrance (Part Ten), Rising (how
+                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt + Remembrance + Kept + Arin + Laira + Walker + Larfleeze + Nekron (Part Ten), Rising (how
                    Part Ten's dead come up), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
                    blue ring's hope key against the orange light), Brawl (the fist fight: two boxers on the gym's Body),
                    Life, Work, Emergencies, Pressure, Trap, Album, Gym (the gym's workouts), Shopping (taking, carrying,
@@ -454,7 +512,7 @@ tools/             asset, prop, people and voice builders, autorig, debug render
                    shop-test.js (into a shop, aim, take, pay), prep-products.mjs (the products' downloads cut down),
                    build-parallax.mjs, siege-bot.js, inside-bot.js, invasion-bot.js, rematch-bot.js, laws-bot.js, arkillo-bot.js,
                    window-shots.js (captures of a chapter between two lines: `run({ start, stop, every, prefix })`),
-                   convoy-bot.js, stray-bot.js, crypt-bot.js, remembrance-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
+                   convoy-bot.js, stray-bot.js, crypt-bot.js, remembrance-bot.js, kept-bot.js, arin-bot.js, laira-bot.js, walker-bot.js, larfleeze-bot.js, nekron-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
                    figure-test.html (a scan as the game makes it: `sheet(name)`, `close`, `ringShot`), build-cat.mjs, shrink-raw.mjs (a raw scan cut under 25 MB),
                    check-js.mjs (a module's early errors: `node --experimental-vm-modules tools/check-js.mjs <files>`),
                    head-shots.js (a figure's head from the review views: `heads(prefix, rig)`), blast-test.js (the
@@ -983,6 +1041,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   battle's `towers`: the crypt's seal wasn't in them (there they'd steer the dead off it), its count ran into the thousands
   and the leaves, rattled by it, spun by tens of radians every frame round Hal. A post kept out of `towers` is read and
   zeroed by the story each frame (`crSeal`).
+- A touch down (`touchDownAt`, `glideTo`) holsters the ring: a fight that follows it re-arms (`powers.arm`), or his blows do
+  nothing (Amon's fight ran out its time). And `powers.attach` clears the ring's targets: attach before the battle's members
+  are made, or add their `tg`s again (`Kept.js` `kpTargets`).
 - A paused battle (`fc.paused`) runs none of its members' animators, so a story's poses and reaches on them never take: the
   two holding Hal in the park stood frozen in their fight poses a step off him, an arm flung out. Hold the members instead
   (`mode 'hold'`, the battle running), and pick who stands where by who speaks (the front one says Reyes's line).
@@ -1073,6 +1134,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - Rapier's autostep climbs only from a stride of about 3 cm, and a small character's frame at 60 fps is less: the cat,
   slowed on each blocked frame, stood at an 11 cm kerb in the alley for good. `Stray.js` tries a blocked step again at
   4 cm; a ball as small as the kerb also meets its edge at 49 degrees, a wall at the default 45 (`setMaxSlopeClimbAngle`).
+- Each scene steps its own physics in its `update` (`this.physics.step(dt)`): the Hand family's street had nothing moving
+  and never did, and the battle's dead in it stood where they were made (only ours, who have no bodies, moved).
 - A companion is a ghost to Hal unless it's `solid` (`Fear.companion`: a kinematic capsule, there only while he has
   control, in `camIgnore`): he walked through Laira.
 
@@ -1294,6 +1357,39 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   checked in captures, not played by hand. Hand's basement is dark but for the ring's violet: the call reads as a
   silhouette until the black comes off the ring. The dead's arms through the earth are the claw pose with the seizure's
   jerks on it; the earth doesn't part round them (the hole is a dark disc).
+- Part Ten's `kept` (2026-12-07): run end to end by script (`tools/kept-bot.js`: the climb flown, the fight 30-33 s with
+  every one of the dead ended by green and a second light, Amon's 18 s, Hal's health never under 130) from `#kept` and played on
+  from the park's end, checked in captures; not played by hand, voices rendered but timed off. Zamaron's other Sapphires are
+  put away for it (only Carol is there); the Korugarians Sinestro freed stand behind him and are gone once the fight starts;
+  the dead Kept are Rocketbox people; Amon and the Corpsmen have Abin Sur's face; the crystal over Sinestro is the Kept's
+  shard grown round him, dropped with him in it; Sinestro's bands on Carol are torus constructs; the black rings' fall is the
+  crypt's rain but for the one shown close. The fights are easy for a bot that hits as fast as it can.
+- Part Ten's `arin` (2026-12-07): run end to end by script (`tools/arin-bot.js`: the fight 26-60 s by the bot's luck with the
+  allies' bolts, all six of Korugar's dead ended and the leaders' pairs reached, Hal's health never under 118; the hold 6.1 s)
+  from `#arin`, checked in captures; not played by hand, voices timed off, and not played on from `kept`. Korugar's crowds
+  are put away (the plaza's empty but for the dead); the six dead are Korugarians of Abin Sur's scan; Abin and Arin are lit
+  by lamps of their own, since black on that plaza showed nothing; the ball of four lights is a white construct sphere, and
+  the wet plaza still mirrors its lamp as a spot under it; nobody's pushed back by the hold, only the ball moves; the rings
+  flying off are glints with dotted trails; Arin's mouth isn't checked in close-up.
+- Part Ten's `nekron` (2026-12-07): run end to end by script (`tools/nekron-bot.js`: flown at Scar and thrown off, then the
+  fight, all twelve of the dead ended in the 72 s the charge takes, Hal's health down to 70-79) from `#nekron`, checked in
+  captures; not played by hand, voices timed off, and not played on from `larfleeze`. The charge climbs on a clock whatever
+  he does (there's no stopping it: the story's); Scar can't be fought, only thrown off from; the house's rubble is boxes
+  with no colliders (the battery's foot has one); Nekron's walk is his loco at a walk, his hand on the scythe by IK with no
+  fingers; the dead rising at "Rise" are the street's twelve again, up out of the ground where they fell; the black
+  lightning is five straight shafts; no civilians in the street (the flare to draw the dead off people is still to come).
+- Part Ten's `walker` and `larfleeze` (2026-12-07): run end to end by script (`tools/walker-bot.js`: the walk 8 s, E at
+  Walker; `tools/larfleeze-bot.js`) from their hashes, checked in captures; not played by hand, voices timed off, and not
+  played on from the chapter before each. Both are short and mostly talk: Odym has a walk and one E, Okaara none. Walker's
+  ring and Hal's are joined by a beam and a flare (no hands touching); the 200% is the charge set so; the Orange Lanterns
+  only hover; Larfleeze's walk out of the tunnel is his loco at 2.2 m/s.
+- Part Ten's `laira` (2026-12-07): run end to end by script (`tools/laira-bot.js`: the flight to the dome 4-5 s, the fight
+  25-30 s with all eight of the lake's dead ended and her pairs reached, Hal's health never under 123, the hold 7 s with the
+  camera put on her each frame) from `#laira`, checked in captures; not played by hand, voices rendered but timed off, and not
+  played on from `arin`. The dead of the lake are Black Lanterns of Abin Sur's scan; the Reds are on our side by a swap, not a
+  turn you see; Atrocitus has no fight of his own (the story's stream); Kilowog's two rookies hardly matter in the fight (their
+  green is Hal's light, no second); Laira's sockets and lips are painted by guessed places on her face, not measured; the
+  catch is her body tweened across his arms (no hands round her); the lake's red grade tints every shot.
 - Part Ten's `remembrance` (2026-12-06): run end to end by script (`tools/remembrance-bot.js`) from `#remembrance`, checked in
   captures, close-ups of Indigo-1's fist on the staff and her face; not played by hand, voices rendered but timed off, and not
   yet played on from `crypt`. The fights are the battle's, in the air over the lawn: the dead fly (their ash reads as grey

@@ -63,6 +63,13 @@ LOAD_PLANS.convoy = [['code', 'Loading chapter files', 1], ['props', 'Loading th
 LOAD_PLANS.william = [['code', 'Loading chapter files', 1], ['props', 'Loading the house', 2], ['scene', 'Building the street and the room', 2], ['ryut', 'Building Ryut', 1], ['shaders', 'Getting the light right', 2]];
 LOAD_PLANS.crypt = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['crypt', 'Building the crypt', 2], ['shaders', 'Getting the light right', 3]];
 LOAD_PLANS.remembrance = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['city', 'Building the city', 4], ['people', 'Bringing the people', 1], ['shaders', 'Getting the light right', 3]];
+// Act Two: Zamaron, Korugar
+LOAD_PLANS.nekron = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 2], ['people', 'The living, the dead and the lord of them', 3], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.larfleeze = [['code', 'Loading chapter files', 1], ['props', 'Loading Okaara and its hoard', 3], ['scene', 'Larfleeze’s heaps', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.walker = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym', 2], ['scene', 'The plateau, the Blue Lanterns’ battery', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.laira = [['code', 'Loading chapter files', 1], ['props', 'Loading Ysmault', 2], ['scene', 'The lake of blood, the Reds and the Corps', 3], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.arin = [['code', 'Loading chapter files', 1], ['props', 'Loading Korugar', 1], ['scene', 'Building the city', 3], ['people', 'Bringing the living and the dead', 1], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.kept = [['code', 'Loading chapter files', 1], ['props', 'Loading Zamaron', 2], ['scene', 'Building the valley and the citadel', 3], ['people', 'Bringing the Sapphires and the Corps', 1], ['shaders', 'Getting the light right', 3]];
 // each part's code, loaded when it's chosen (Part Six's brings the whole valley and its town with it)
 const PART_CODE = {
   corps: () => import('./story/Corps.js').then((m) => m.Corps),

@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern, createCorpsman, createBlackLantern, blackLantern, createWilliamHand, blackHand, createIndigo, deadPerson, deadPersonK } from '/src/characters/Characters.js';
+import { JAW, createKatma, createLaira, createScar, createLightFigure, createCharacter, createRedLantern, createAtrocitus, createRing, createSinestro, createAmonSur, amonYellowEyes, createSinestroCorpsman, createKorugarian, createArkillo, yellowLantern, createCorpsman, createBlackLantern, blackLantern, createWilliamHand, blackHand, createIndigo, createArinDead, createBlackAbin, deadPerson, deadPersonK } from '/src/characters/Characters.js';
 import { loadPeople, createPerson } from '/src/characters/People.js';
 import { ktx2Support } from '/src/engine/Ktx2.js';
 import { redRing, fearRing, orangeRing, blueRing, blackRing, indigoRing } from '/src/story/Exile.js';
@@ -39,6 +39,8 @@ let current = null;
 const ABIN = ['redlantern', 'sinestro', 'amon', 'scorps', 'guard', 'blacklantern', 'torvin'];
 const MAKE = {
   laira: (g, o) => createLaira(g, { red: o.red }),
+  nekron: (g, o) => { const r = createCharacter(g, { glow: 0, roughMin: 0.45, jaw: JAW.nekron }); r.u.uJaw.value = o.red; return r; },
+  black_laira: (g, o) => { const r = createLaira(g, { red: 1 }); r.setDead(o.yellow); return r; },
   katma: (g) => createKatma(g, { uniform: true }),
   redlantern: (g) => createRedLantern(g, { seed: 3 }),
   sinestro: (g, o) => { const r = createSinestro(g); yellowLantern(r, o.yellow); return r; },
@@ -56,11 +58,13 @@ const MAKE = {
   torvin: (g, o) => { const r = createCorpsman(g, { seed: 91 }); blackLantern(r, o.yellow); return r; },
   black_hand: (g, o) => { const r = createWilliamHand(g); blackHand(r, o.yellow); return r; },
   indigo_1: (g) => createIndigo(g),
+  arin_sur_dead: (g) => createArinDead(g),
+  black_abin: (g) => createBlackAbin(g),
   orange_larfleeze: (g) => createLightFigure(g, { light: 'orange' }),
   orange_abin: (g) => createLightFigure(g, { light: 'orange' }),
 };
 // (figures made from another's scan)
-const FILE = { scar: 'sayd', orange_larfleeze: 'larfleeze', orange_abin: 'abin_sur', black_hand: 'william_hand' };
+const FILE = { black_laira: 'laira', scar: 'sayd', orange_larfleeze: 'larfleeze', orange_abin: 'abin_sur', black_hand: 'william_hand', black_abin: 'abin_sur' };
 window.sheet = async (name, { red = 0, yellow = 1, seed, prefix = name, pose = 'stand', made = null } = {}) => {
   if (current) scene.remove(current.root);
   const gltf = made ? null : await new GLTFLoader().loadAsync(`/models/${ABIN.includes(name) ? 'abin_sur' : FILE[name] ?? name}.glb?t=${Date.now()}`);

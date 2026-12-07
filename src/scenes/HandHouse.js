@@ -48,7 +48,12 @@ export class HandHouse {
     moon.shadow.radius = 3;
     s.add(moon, moon.target);
     this.buildGround();
+    // (the house in a group of its own: Part Ten's black battery comes down on it, story/Nekron.js)
+    const n0 = s.children.length;
     this.buildHouse();
+    this.house = new THREE.Group();
+    for (const o of s.children.slice(n0)) this.house.add(o);
+    s.add(this.house);
     this.buildSign();
     this.buildStreet();
     this.buildNeighbours();
@@ -279,6 +284,7 @@ export class HandHouse {
   }
 
   update(dt, t) {
+    this.physics.step(dt); // (each scene steps its own world: Part Ten's fight in the street has bodies in it)
     for (const u of this.updaters) u(dt, t);
   }
 

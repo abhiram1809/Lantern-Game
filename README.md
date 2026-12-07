@@ -65,13 +65,18 @@ the Blue Lanterns, who takes Hal to Odym, where Ganthet and Sayd have something 
 Lanterns' lake of blood, where Sinestro hangs over the blood and Hal goes in alone to get him; and what Laira's red ring
 does when she's gone. (After Geoff Johns's "Rage of the Red Lanterns", 2008; "Agent
 Orange", 2009, is its second act, still to come.)
-**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; being built, three chapters so far): two in the
+**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; being built, nine chapters so far): two in the
 morning outside the Hand family's funeral home, its windows going dark one at a time; in its basement the Guardian Scar
 and the first black ring, and William Hand rises; on Oa, Torvin's funeral in the crypt of the Corps, until the black
 rings come down the well and the dead get up, again and again; Scar's betrayal; and the climb out with the crypt's dead
 behind you; Coast City's day of remembrance at the memorial park, a black ring at your father's grave that can't take
-him, the night's dead out of their new graves, and Indigo-1, whose light beside yours keeps them down. (After Geoff
-Johns's *Blackest Night*, 2009-10, without the rest of the DC universe.)
+him, the night's dead out of their new graves, and Indigo-1, whose light beside yours keeps them down; on Zamaron, Sinestro
+come for his people in the Sapphires' crystals, Carol's crystal over him, the Kept who died in theirs up out of them with
+Amon Sur at their head, and a truce; on Korugar at night, Arin Sur, dead, come out of the dark to Sinestro, Abin Sur
+down out of the sky at you, and four lights together; on Ysmault, Kilowog come for Laira's body and the Reds fighting him
+for it, until a black ring raises her between them; on Odym, Saint Walker, Ganthet and Sayd join you, and the black
+battery leaves Ryut for Earth; on Okaara, Larfleeze joins for a Guardian of his own; and in Coast City the black battery
+comes down on the Hand family's house, and at its full charge Nekron walks up the street. (After Geoff Johns's *Blackest Night*, 2009-10, without the rest of the DC universe.)
 
 ## Run
 
@@ -357,6 +362,12 @@ Part Ten:
 | `william` | William Hand: the Hand family's funeral home from the street at two in the morning; the basement, Scar, the first black ring; Ryut's battery |
 | `crypt` | The crypt: Torvin's funeral under Oa; the black rings into the vaults; Scar's betrayal; the dead on the floor, up the well, the seal |
 | `remembrance` | The day of remembrance: the memorial park at dusk, the names and the bell; his father's grave; after dark the black rings, the night's dead risen; Indigo-1 and the two lights |
+| `kept` | Zamaron: out of Indigo-1's flash in the garden of the Kept; Sinestro on the plaza, Carol's crystal over him; the dead Kept and Amon Sur; the truce; green and yellow on Amon |
+| `arin` | Korugar at night: Arin Sur and Abin Sur risen; the fight on the plaza; four lights together on the two of them |
+| `laira` | Ysmault: Kilowog's dome over Laira's body, the Reds at it; the black ring raises her; the dead of the lake; red and green on her; Atrocitus joins |
+| `walker` | Odym: up the plateau to Saint Walker, Ganthet and Sayd; the black battery leaves for Earth; the blue on your green |
+| `larfleeze` | Okaara: Larfleeze out of his great heap, his Orange Lanterns over the hoard; Sayd's bargain; the battery comes down on Coast City |
+| `nekron` | Coast City at two in the morning: the black battery down on the Hand house, Scar on it; the dead of the street while its charge climbs; Nekron, and Hand at his feet |
 
 For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#lantern`.
 
@@ -991,7 +1002,7 @@ of the Red Lanterns*, #36-38), its second "Agent Orange" (#39-42). Built so far:
 ### Part Ten: Blackest Night
 
 Geoff Johns's *Blackest Night* (*Green Lantern* vol. 4 #43-52, *Blackest Night* #0-8, 2009-10), Green Lantern only. Being
-built: its first three chapters.
+built: its first four chapters.
 
 1. **William Hand** (the cold open): Coastville, two in the morning. The Hand family's funeral home from across the street,
    its family's windows lit upstairs, going dark one at a time; one sound, and the crickets stop. In the basement William
@@ -1020,6 +1031,50 @@ built: its first three chapters.
    comics', *Blackest Night* #1-2 and *Green Lantern* vol. 4 #43-45: the rings raise the dead of every world, a ring can't
    raise the dead who are at peace, Indigo-1 channels Hal's light through her staff, and no ring can read her tongue. Ours:
    the day and its ceremony, the night's graves, his father's grave, the words, hers in a tongue of our own.)
+4. **Zamaron**: out of Indigo-1's flash in the garden of the Kept, the crystals of the Korugarians broken open from
+   outside. Up the stair to the citadel: Sinestro over the plaza with forty of his people freed behind him, come to take
+   them home, and Carol on the dais, who answers him with a crystal that closes over him and drops with him in it. His
+   Corpsmen put their yellow on her. Then the black rings come down on the garden, and the Kept who died in their crystals,
+   some of them centuries ago, go black inside the glass and come out of it; Amon Sur, dead at Varva, comes down at their
+   head. The dead kill the Corpsmen; Carol's free. Your green and her violet (or Indigo-1's light) on the same one end it.
+   Amon claws at the glass for Sinestro's heart; Carol lets him out, a truce, not a pardon; the Corpsmen get up as Amon's;
+   and green and yellow on Amon together, again and again, end him: "Father…". Indigo-1 points at each of you in turn.
+   (The comics', *Blackest Night* #2-3 and *Green Lantern* vol. 4 #47: Sinestro on Zamaron, Carol's crystal over him and
+   his Corpsmen on her, Amon Sur at the head of the dead, the truce and the leaders joining. Ours: the Kept, his people
+   among them, the dead Kept, the staging, the words.)
+5. **Korugar**: out of her flash onto the capital's plaza at night, the statue where Part Six pulled it down, the Sinestro
+   Corps' last over the towers with the dead on their tails. Arin Sur, Abin Sur's sister and the woman Sinestro loved, comes
+   out of the dark to him and reads his heart in its colours; Abin Sur comes down out of the sky before you, your teacher,
+   his hand out for the ring. The fight: Korugar's dead go down to two lights, but the two of them get back up from any
+   two, and Sinestro won't put his light on her until he's said why. Then Indigo-1's word: all four lights at once. Hold
+   the button to push the four beams in to them against their black; it breaks them, their rings go, and they say their
+   last. Sinestro on a knee by her, you by him; the black rings rise off the city's dead and go one way: to Ysmault.
+   (The comics', *Blackest Night* #3-4 and *Green Lantern* vol. 4 #47-48: Abin Sur and Arin Sur risen on Korugar, Arin
+   at Sinestro, and the four lights ending them. Ours: the staging, the hold, the words.)
+6. **Ysmault**: the lake of blood, where Kilowog and two of his rookies have come to take Laira's body home and hold a dome
+   of green over her against the Reds. Fly through them to it. Atrocitus comes down onto the spit: she died wearing his
+   ring. Then the black rings come down into the lake, and one to her: she rises between the two sides, sees the guilt in
+   you, the fear in Sinestro, the rage in Atrocitus, and the dead come up out of the blood. The Reds fight with you now:
+   their red ends the dead after your green. Laira gets back up from any two lights; at the last it's her own two, his red
+   and your green: hold your light on her while her black pulls your aim away. Kilowog catches her. Atrocitus will stand
+   with you until the black is ended, and then he means to kill the Guardians. (The comics': the leaders of the Corps
+   gathered, Atrocitus among them with his oath against the Guardians. Ours: Kilowog's squad, Laira's body, her rising,
+   the hold, the words.)
+7. **Odym**: walk up the plateau to the Blue Lanterns' battery, where Saint Walker waits with Ganthet and Sayd. They'll
+   come. Ganthet tells you the black has a heart, a battery under the ash of Ryut; the ring finds it moving, on its way to
+   Earth. Hold your ring out to Walker's (E): blue across to green, and your ring at two hundred percent. Sayd offers
+   herself to Larfleeze. (The comics': Walker, Ganthet and Sayd joining, Sayd's bargain. Ours: the walk, the words.)
+8. **Okaara**: before Larfleeze's great heap, all of you. He comes out of it with his battery, his Orange Lanterns up out
+   of the hoard round you, and won't give anything to anyone, until Sayd gives herself to him: his own Guardian. Then the
+   ring finds the black battery coming down on Earth: Coast City. (The comics': Larfleeze joining for a Guardian of his
+   own. Ours: the staging, the words.) That ends Act Two.
+9. **Nekron**: the Hand family's street at two in the morning, all of you, and the black battery coming down out of the sky
+   onto their house. Scar is on it. The dead come up out of the yards while its charge climbs to a hundred percent,
+   whatever you do: end them with green and any second light; fly at Scar and she throws you back across the street. At a
+   hundred percent the lens goes black and Nekron walks up the street out of black lightning, William Hand at his feet.
+   Your green goes straight through him: while Hand kneels in the black, nothing can touch him. (The comics', *Blackest
+   Night* #5-6: the battery on the Hand Mortuary, Scar, its charge to a hundred, Nekron and his tether. Ours: the street
+   fight, the staging, the words.)
 
 ## Characters and movement
 

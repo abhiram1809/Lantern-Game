@@ -531,6 +531,32 @@ const CHARACTERS = {
     fx: [['hp', 70], ['octave', 0.5, 0.26, 0.008], ['lowshelf', 170, 2], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.5, pre: 0.02, wet: 0.2, damp: 0.45 }]],
     tail: 0.5,
   },
+  // (Part Ten's arin: Abin Sur risen a Black Lantern, his own voice gone flat and hollow; his sister Arin Sur, Sinestro's love,
+  // the same: a Korugarian woman's, low and close, the dark under it)
+  dabin: {
+    desc: 'Abin Sur, dead and risen as a Black Lantern: his deep voice slow, flat and hollow, the dark under it, no breath in it',
+    voice: 'bm_lewis', speed: 0.84, f0: 86, formant: 0.92,
+    fx: [['hp', 55], ['octave', 0.5, 0.28, 0.008], ['lowshelf', 160, 2.5], ['lp', 6500], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.6, pre: 0.02, wet: 0.2, damp: 0.45 }]],
+    tail: 0.5,
+  },
+  arin: {
+    desc: 'Arin Sur, a Korugarian woman, Sinestro’s love, dead and risen as a Black Lantern: low, close and tender, flat and hollow under it',
+    voice: { mix: [['bf_lily', 0.6], ['af_kore', 0.4]] }, speed: 0.88, f0: 172, formant: 0.98, // (her own: isabella is half the cast)
+    fx: [['hp', 80], ['octave', 0.5, 0.2, 0.008], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.5, pre: 0.02, wet: 0.2, damp: 0.45 }]],
+    tail: 0.5,
+  },
+  nekron: {
+    desc: 'Nekron, the lord of the dead: a vast low voice, very slow and very calm, layered and hollow, as if out of a tomb',
+    voice: 'bm_lewis', speed: 0.78, f0: 70, formant: 0.86,
+    fx: [['hp', 40], ['octave', 0.5, 0.4, 0.01], ['lowshelf', 140, 3], ['lp', 5200], ['comp', { thr: -22, ratio: 3.5 }], ['reverb', { rt: 2.4, pre: 0.03, wet: 0.26, damp: 0.5 }]],
+    tail: 0.7,
+  },
+  dlaira: {
+    desc: 'Laira of Jayd, dead and risen as a Black Lantern: her level voice slowed, flat and hollow, the dark under it, no breath in it',
+    voice: 'af_alloy', speed: 0.86, f0: 172, formant: 0.97,
+    fx: [['hp', 80], ['octave', 0.5, 0.22, 0.008], ['comp', { thr: -20, ratio: 3 }], ['reverb', { rt: 1.6, pre: 0.02, wet: 0.22, damp: 0.45 }]],
+    tail: 0.5,
+  },
   druiz: {
     desc: 'Elena Ruiz, a Coast City woman, dead and risen as a Black Lantern: her voice soft, flat and hollow, the dark under it',
     voice: 'af_nicole', speed: 0.86, f0: 180, formant: 0.97,

@@ -77,6 +77,9 @@ export const JAW = {
   arkillo: { seam: 2.3, chin: 2.14, front: 0.45, width: 0.12, hinge: [2.31, 0.12] },
   // Laira (Part Nine): from her face's profile (the lips' fronts at 1.528 and 1.540, their seam the dip at 1.534)
   laira: { seam: 1.534, chin: 1.503, front: 0.084, width: 0.019, hinge: [1.562, 0.005] },
+  // Nekron (Part Ten): a skull's teeth, bared; from the built model's profile (the chin's front 2.244-2.30, the lower teeth to
+  // 2.308, the dip between the rows at 2.312, the upper teeth to 2.36, the nose's hollow at 2.376)
+  nekron: { seam: 2.318, chin: 2.226, front: 0.19, width: 0.05, hinge: [2.35, 0.07], soft: 0.003 },
   saint_walker: { seam: 1.671, chin: 1.634, front: 0.114, width: 0.018, hinge: [1.699, 0.04] },
   // Sayd (and Scar, of her scan): measured off the dense scan's profile (the lower lip's front at 1.019, the upper's at 1.033, the
   // dip between them 1.025; the mouth 7 cm across). The seam was a centimetre up, on the upper lip, and the jaw half the mouth's
@@ -86,6 +89,9 @@ export const JAW = {
   // (Larfleeze's mouth is open as made, his teeth bared: only the lower jaw swung, the seam's dark line kept off it by a front
   // far past his snout; the seam slopes up 3 cm to the corners, so it's at the front's height)
   larfleeze: { seam: 1.295, chin: 1.225, front: 9, width: 0.06, hinge: [1.35, 0.15] },
+  // (Arin Sur risen, the user's: measured off the built model's profile at the midline: the chin's front 1.522, the crease
+  // under the lower lip 1.536, the lower lip 1.550, the line between them 1.558, the upper lip 1.566-1.574, the nose 1.586)
+  arin_sur_dead: { seam: 1.558, chin: 1.51, front: 0.121, width: 0.025, hinge: [1.612, 0.02], soft: 0.002 },
 };
 
 // Adds suit glow, a sweep dissolve for the transformation, a tint, an optional hidden bone, and the
@@ -223,7 +229,30 @@ export function createCharacter(gltf, { glow = 0, roughMin = 0, jaw = null } = {
 export function createHal(gltf, opts) {
   const rig = createCharacter(gltf, opts);
   if (opts?.jaw === JAW.casual) plainHead(rig);
+  if (opts?.jaw === JAW.lantern) suitEyes(rig);
   return rig;
+}
+
+// The suit's eyes glow where its texture is green, and the scan painted only his left eye green: his right is a pale
+// grey-white, and stayed unlit. It's lit by where it is (bind-pose object space: the eyes at x ±0.036, y 1.687, their
+// fronts from z 0.077), in its own painted shape (what's pale there), in the suit's light as the left is, a shade under
+// it (the left's mask is partial over its texels), and its white tinted the left's pale green.
+function suitEyes(rig) {
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat?.onBeforeCompile;
+    if (Array.isArray(mat) || !base) continue;
+    mat.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('totalEmissiveRadiance += uGlowCol * gm * uGlow;', `{
+            float seD = length(vec2((vDPos.x + 0.0362) / 0.013, (vDPos.y - 1.6866) / 0.009));
+            float seK = (1.0 - smoothstep(0.7, 1.0, seD)) * smoothstep(0.059, 0.065, vDPos.z) * smoothstep(0.25, 0.5, dot(gc, vec3(0.2126, 0.7152, 0.0722)));
+            diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 1.0, 0.76), seK);
+            gm = max(gm, 0.7 * seK);
+          }
+          totalEmissiveRadiance += uGlowCol * gm * uGlow;`);
+    };
+    mat.customProgramCacheKey = () => 'gl-hal-suit';
+  }
 }
 
 // Casual Hal's face and throat. The scan's normal map is broken on his face (a rim of it round his brows
@@ -390,6 +419,12 @@ export function blackHand(rig, k = 1) {
 // Indigo-1 of the Indigo Tribe (Part Ten, the user's model, 2026-12-06): as made (violet skin, bandaged arms and shins), matte
 export function createIndigo(gltf) {
   return createCharacter(gltf, { roughMin: 0.5, jaw: JAW.indigo_1 });
+}
+
+// Arin Sur, Abin Sur's sister and Sinestro's love, risen a Black Lantern (Part Ten's arin: the user's model, her dead form
+// as made: grey skin, the black and silver, white eyes)
+export function createArinDead(gltf) {
+  return createCharacter(gltf, { roughMin: 0.45, jaw: JAW.arin_sur_dead });
 }
 
 // One of the city's people (Rocketbox's, characters/People.js) as a Black Lantern (Part Ten: the dead of the Sinestro Corps'
@@ -1385,6 +1420,27 @@ export function createAmonSur(abinGltf) {
   rig.root.scale.set(0.95, 0.98, 0.95); // (a shade smaller than his father)
   return rig;
 }
+// Abin Sur risen (Part Ten's arin): his scan through Sinestro's layer, as his son's is (his own figure, `createAbinSur`, has
+// no layer for the black to go on), his own face back (bald, none of Sinestro's narrowing, brows or hairline), the Lantern's
+// uniform, and the black of the dead over it all: the uniform black and charcoal, the skin a corpse's, the eyes white
+export function createBlackAbin(abinGltf) {
+  const rig = createSinestro(abinGltf);
+  const su = rig.su;
+  rig.u.uGlow.value = 0.25;
+  su.uSuit.value.setRGB(0.92, 0.96, 0.94);
+  su.uSkin.value.setRGB(0.62, 0.22, 0.4);
+  su.uSkinLum.value = 0.3;
+  su.uSkinGamma.value = 0.85;
+  su.uIrisCol.value.setRGB(0.2, 0.1, 0.12);
+  su.uEyeGlow.value = 0;
+  su.uMouW.value = 0; su.uNarrow.value = 0; su.uNoseThin.value = 0;
+  su.uPeakY.value = 3; su.uSideY.value = 3; su.uNapeY.value = 3;
+  su.uHairT.value = 0; su.uHairBack.value = 0;
+  su.uTemple.value = 0; su.uBrowW.value = 0; su.uBrowRise.value = 0.1;
+  rig.root.scale.set(1, 1, 1);
+  blackLantern(rig, 1);
+  return rig;
+}
 // each frame: the chest's facing in the camera's view, for the emblem's flattened light
 export function amonFrame(rig, camera) {
   const n = rig.ku.uChestN.value, y = rig.root.rotation.y;
@@ -1472,15 +1528,16 @@ const LAIRA_EMBLEM = [1.412, 0.0, 0.047];
 // and the way home.
 export function createLaira(gltf, { red = 0, grey = 0 } = {}) {
   const rig = createCharacter(gltf, { glow: 0.55, roughMin: 0.45, jaw: JAW.laira });
-  const lr = (rig.lr = { uRed: { value: red }, uGrey: { value: grey } });
+  const lr = (rig.lr = { uRed: { value: red }, uGrey: { value: grey }, uDead: { value: 0 }, uDeadLine: { value: 9 } });
   for (const m of rig.meshes) {
     const mat = m.material, base = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, r) => {
       base(sh, r);
       Object.assign(sh.uniforms, lr);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uRed, uGrey;')
+        .replace('#include <common>', '#include <common>\nuniform float uRed, uGrey, uDead, uDeadLine;')
         .replace('diffuseColor.rgb *= uTint;', `
+        float lEyeD = 0.0;
         {
           vec3 lc = diffuseColor.rgb;
           float lLum = dot(lc, vec3(0.299, 0.587, 0.114));
@@ -1489,8 +1546,29 @@ export function createLaira(gltf, { red = 0, grey = 0 } = {}) {
           vec3 red = vec3(lLum * 2.2, lLum * 0.14, lLum * 0.09);
           vec3 dead = vec3(lLum * 0.55 + 0.02);
           diffuseColor.rgb = mix(mix(lc, red, lGreen * uRed), dead, lGreen * uGrey * (1.0 - uRed));
+          // (a Black Lantern, Part Ten: under a line climbing her, her uniform the Black Lanterns' black with a charcoal sheen by
+          // its shading, the rest of her, skin and hair, drained to a cold corpse's grey)
+          float lDK = uDead * (1.0 - smoothstep(uDeadLine - 0.04, uDeadLine, vDPos.y));
+          vec3 lBlack = vec3(0.016, 0.016, 0.021) + vec3(0.1, 0.1, 0.12) * lLum;
+          vec3 lCorpse = mix(vec3(lLum), lc, 0.1) * vec3(0.78, 0.82, 0.95) * 0.68;
+          // (mottled, dark veins under it, the sockets sunk round the eyes and the lips dark: the bind pose's face, by eye)
+          float lMot = dNoise(vDPos * 34.0) * 0.6 + dNoise(vDPos * 95.0) * 0.4;
+          float lVein = (1.0 - smoothstep(0.0, 0.035, abs(dNoise(vDPos * 52.0 + 4.0) - 0.5))) * smoothstep(0.35, 0.75, dNoise(vDPos * 9.0 + 2.0));
+          lCorpse *= (0.7 + 0.45 * lMot) * (1.0 - 0.3 * lVein);
+          vec2 lSo = vec2((abs(vDPos.x) - 0.032) / 0.027, (vDPos.y - 1.601) / 0.019);
+          float lSock = (1.0 - smoothstep(0.35, 1.0, length(lSo))) * step(0.03, vDPos.z);
+          float lLip = (1.0 - smoothstep(0.004, 0.011, abs(vDPos.y - 1.532))) * (1.0 - smoothstep(0.018, 0.027, abs(vDPos.x))) * step(0.06, vDPos.z);
+          lCorpse *= 1.0 - 0.72 * lSock - 0.55 * lLip;
+          // (her red hair dulled to a dead brown-black; her green eyes, the only green over her collar at the front, white light)
+          float lHair = smoothstep(0.3, 0.55, (lc.r - max(lc.g, lc.b)) / max(lc.r, 0.01));
+          float lEye = lGreen * step(1.56, vDPos.y) * step(0.03, vDPos.z);
+          vec3 lDead = mix(mix(lCorpse, vec3(lLum * 0.3) * vec3(1.0, 0.94, 0.92), lHair), lBlack, lGreen * (1.0 - lEye));
+          lDead = mix(lDead, vec3(0.92, 0.94, 0.98), lEye);
+          diffuseColor.rgb = mix(diffuseColor.rgb, lDead, lDK);
+          lEyeD = lEye * lDK;
         }
-        diffuseColor.rgb *= uTint;`);
+        diffuseColor.rgb *= uTint;`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += vec3(1.3, 1.35, 1.6) * lEyeD;');
     };
     mat.customProgramCacheKey = () => 'gl-laira';
   }
@@ -1498,6 +1576,19 @@ export function createLaira(gltf, { red = 0, grey = 0 } = {}) {
   paintEmblem(rig, { centre: [0, LAIRA_EMBLEM[0]], depth: LAIRA_EMBLEM[1], radius: LAIRA_EMBLEM[2], k: red });
   rig.setRed = (k) => { lr.uRed.value = k; rig.u.uGlowCol.value.lerpColors(LAIRA_GREEN, LAIRA_RED, k); rig.emb.uEmbK.value = k; rig.u.uGlow.value = 0.55 * Math.max(k, 1 - lr.uGrey.value); };
   rig.setGrey = (k) => { lr.uGrey.value = k; rig.setRed(lr.uRed.value); };
+  // risen (Part Ten's `laira`): `k` the line up her from her feet, the eyes white light, the Black Lanterns' symbol on her chest
+  // as it passes (paintEmblem's `uEmbLine`)
+  const em = rig.emb, red0 = em.uEmbMap.value;
+  rig.setDead = (k) => {
+    lr.uDead.value = k > 0 ? 1 : 0;
+    lr.uDeadLine.value = k * 2.0 - 0.05;
+    const on = k > 0.72;
+    em.uEmbMap.value = on || k > 0 ? symbolTexture('black', 'mask') : red0;
+    if (k > 0) { em.uEmbLight.value.setRGB(0.78, 0.8, 0.86); em.uEmbDark.value.setRGB(0.008, 0.008, 0.011); em.uEmbGlow.value.setRGB(0.05, 0.05, 0.08); em.uEmbK.value = 1; em.uEmbLine.value = lr.uDeadLine.value; }
+    rig.u.uGlowCol.value.setRGB(1.3, 1.35, 1.6);
+    rig.u.uGlow.value = on ? 0.6 : 0.55 * Math.max(lr.uRed.value, 1 - lr.uGrey.value) * (1 - k / 0.72);
+    if (k <= 0) { em.uEmbLine.value = 99; rig.setRed(lr.uRed.value); }
+  };
   rig.setRed(red);
   return rig;
 }

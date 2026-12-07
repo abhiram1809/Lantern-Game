@@ -347,12 +347,12 @@ export const RemembranceChapter = {
 
   // The staff in Indigo-1's fist: through the fingers' grip (their curls solved round it: Gym.js fingerBones), upright beside
   // her, or out at what she aims at (`aim`, a point, with `k` how far); placed each frame after her arm's IK
-  mpStaff(c, model) {
+  mpStaff(c, model, scene = this.ferrisScene.scene) {
     const rig = c.rig, fingers = fingerBones(rig), g = fingers.grip('R', STAFF.r), side = fingers.sides.R;
     const staff = new THREE.Group();
     staff.add(model);
     model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.material.roughness = Math.max(o.material.roughness, 0.5); } });
-    this.ferrisScene.scene.add(staff);
+    scene.add(staff); // (the park's, or Zamaron's: story/Kept.js)
     const head = new THREE.Object3D();
     head.position.set(0, STAFF.head, 0);
     staff.add(head);
@@ -1167,13 +1167,8 @@ export const RemembranceChapter = {
     for (const m of hal.meshes) (m.userData.twin ?? m).castShadow = true;
     this.mpActive = false;
     this.ambience();
-    void audio;
-    const { RoamSave } = await import('../engine/Save.js');
-    const pick = await ui.screen({ kicker: 'Part Ten · Blackest Night', title: 'TO BE CONTINUED', subtitle: 'Part Ten goes on', body: 'The dead of every world are rising, and green light alone can’t keep them down. A woman of the Indigo Tribe, whose words no ring can read, knows Abin Sur’s name and has come for Hal Jordan. Next: Zamaron.', buttons: ['Free roam', 'Quit to title'] });
-    if (pick === 0) { RoamSave.resumeAfterReload('world'); await new Promise(() => {}); return; }
-    location.hash = '';
-    location.reload();
-    await new Promise(() => {});
+    void audio; void ui;
+    // (on, in the dark, to Zamaron: story/Kept.js, which opens out of her flash)
   },
 };
 
