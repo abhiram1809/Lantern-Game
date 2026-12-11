@@ -1646,6 +1646,22 @@ export function blackRing(ring) {
   face.needsUpdate = true;
   return ring;
 }
+// the White Lantern's (Part Ten's end): a band of pale pearl, its face their symbol in white light. The ring's own colours
+// kept, so it can go back (`whiteRing(ring, false)`)
+export function whiteRing(ring, on = true) {
+  const [metal, face] = ring.userData.materials;
+  const k = (ring.userData.green ??= { mc: metal.color.clone(), me: metal.emissive.clone(), mi: metal.emissiveIntensity, map: face.map, em: face.emissiveMap, fe: face.emissive.clone(), fi: face.emissiveIntensity });
+  if (on) {
+    metal.color.set(0xe8ebf2); metal.emissive.set(0x9aa4c0); metal.emissiveIntensity = 0.5;
+    face.map = face.emissiveMap = symbolTexture('white', 'face');
+    face.emissive.set(0xf2f5ff); face.emissiveIntensity = 1.4;
+  } else {
+    metal.color.copy(k.mc); metal.emissive.copy(k.me); metal.emissiveIntensity = k.mi;
+    face.map = k.map; face.emissiveMap = k.em; face.emissive.copy(k.fe); face.emissiveIntensity = k.fi;
+  }
+  face.needsUpdate = true;
+  return ring;
+}
 // the Indigo Tribe's (Part Ten: Indigo-1's): a dark steel band, its face their symbol lit indigo
 export function indigoRing(ring) {
   const [metal, face] = ring.userData.materials;

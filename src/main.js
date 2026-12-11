@@ -64,6 +64,9 @@ LOAD_PLANS.william = [['code', 'Loading chapter files', 1], ['props', 'Loading t
 LOAD_PLANS.crypt = [['code', 'Loading chapter files', 1], ['props', 'Loading', 1], ['crypt', 'Building the crypt', 2], ['shaders', 'Getting the light right', 3]];
 LOAD_PLANS.remembrance = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 3], ['city', 'Building the city', 4], ['people', 'Bringing the people', 1], ['shaders', 'Getting the light right', 3]];
 // Act Two: Zamaron, Korugar
+LOAD_PLANS.white = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 2], ['people', 'The living, the dead and the lord of them', 3], ['entity', 'The first light', 1], ['vessel', 'The galaxies', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.vessel = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 2], ['people', 'The living, the dead and the lord of them', 3], ['entity', 'The first light', 1], ['vessel', 'The galaxies', 2], ['shaders', 'Getting the light right', 3]];
+LOAD_PLANS.entity = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 2], ['people', 'The living, the dead and the lord of them', 3], ['entity', 'The first light', 1], ['shaders', 'Getting the light right', 3]];
 LOAD_PLANS.nekron = [['code', 'Loading chapter files', 1], ['props', 'Loading Coast City', 2], ['people', 'The living, the dead and the lord of them', 3], ['shaders', 'Getting the light right', 3]];
 LOAD_PLANS.larfleeze = [['code', 'Loading chapter files', 1], ['props', 'Loading Okaara and its hoard', 3], ['scene', 'Larfleeze’s heaps', 2], ['shaders', 'Getting the light right', 3]];
 LOAD_PLANS.walker = [['code', 'Loading chapter files', 1], ['props', 'Loading Odym', 2], ['scene', 'The plateau, the Blue Lanterns’ battery', 2], ['shaders', 'Getting the light right', 3]];

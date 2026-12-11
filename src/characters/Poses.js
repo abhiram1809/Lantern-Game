@@ -113,6 +113,13 @@ export function flight(state) {
   };
 }
 
+// Indigo-1's (Part Ten): the same, the head held back half as far. Flat out, the flight's neck and head back 0.74 rad with the
+// look-at's pitch on top stretched her throat and chin up out of her collar ("her jaw expands when she flies")
+export function igFlight(state) {
+  const f = flight(state);
+  return (out, t) => { f(out, t); out.nx *= 0.5; out.kx *= 0.5; return out; };
+}
+
 // A Red Lantern's flight (Part Nine): its hunch while it hangs there, flat out as it goes (`state.k`), panting
 export function rageFlight(state) {
   return (out, t) => {

@@ -124,9 +124,11 @@ const _size = new THREE.Vector2();
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Fire {
-  constructor(position, { radius = 0.4, rate = 70, height = 1, smoke = true, embers = true } = {}) {
+  // (`smokeColor`: the smoke's colours over its life; by day the default's grey, at night it wants to be near black: a linear
+  // 0.12 against a black sky is a pale column, and Korugar's fires each had a searchlight's beam over them)
+  constructor(position, { radius = 0.4, rate = 70, height = 1, smoke = true, embers = true, smokeColor = [[0.06, 0.06, 0.065, 0.5], [0.12, 0.12, 0.13, 0.0]] } = {}) {
     this.position = position.clone();
-    Object.assign(this, { radius, rate, height });
+    Object.assign(this, { radius, rate, height, smokeColor });
     this.group = new THREE.Group();
     this.flames = new Particles(Math.ceil(rate * 1.3), { additive: true, soft: 0.05, turbulence: 1.2 });
     this.group.add(this.flames.points);
@@ -161,7 +163,7 @@ export class Fire {
       this.smoke.emit(1, (p, v) => {
         p[0] = p0.x + rnd(-r, r) * 0.5; p[1] = p0.y + 0.6 * hgt; p[2] = p0.z + rnd(-r, r) * 0.5;
         v[0] = rnd(-0.1, 0.1); v[1] = rnd(0.5, 0.9); v[2] = rnd(-0.1, 0.1);
-      }, { life: 7, size: [0.5 * hgt, 3.2 * hgt], color: [[0.06, 0.06, 0.065, 0.5], [0.12, 0.12, 0.13, 0.0]] });
+      }, { life: 7, size: [0.5 * hgt, 3.2 * hgt], color: this.smokeColor });
     }
     if (this.embers && Math.random() < dt * 22 * this.intensity) {
       this.embers.emit(1, (p, v) => {

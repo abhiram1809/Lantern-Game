@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- Dev-only: Part Ten's flashback (scenes/Primordial.js) through the game's own engine (its bloom, grade and tone mapping).
+     /tools/primordial-test.html, then in the page:
+       await shots('name')                     every view of both sets, saved through /__shot as name_<view>.png
+       await shot('name', 'shore', 'wide', { fissure, motes, first, t, fov })   one view (SHORE_CAMS / ORBIT_CAMS, or { pos, look }),
+                                                    level as the story's director frames it; returns the scene's draws
+     `buildProfile` holds the build's time by step.
+     Stand-in capsules (1.1 m, the Guardians' height) are put on the STANDS so the scale reads; `stands(false)` hides them. -->
+<html>
+<head><meta charset="utf-8"><title>Primordial test</title>
+<style>body { margin: 0; background: #000; overflow: hidden; } #info { position: fixed; left: 8px; top: 6px; color: #ccc; font: 12px monospace; }</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="info">loading</div>
+<script type="module">
+import * as THREE from 'three';
+import { Engine } from '/src/engine/Engine.js';
+import { initPhysics } from '/src/engine/Physics.js';
+import { ktx2Support } from '/src/engine/Ktx2.js';
+import { loadProps } from '/src/props/Props.js';
+import { Primordial, PRIMORDIAL_PROPS, STANDS, FISSURE, SHORE_CAMS, ORBIT_CAMS } from '/src/scenes/Primordial.js';
+
+localStorage.gl_res ??= '1.5';
+await initPhysics();
+const engine = new Engine(document.getElementById('app'));
+ktx2Support(engine.renderer);
+await loadProps(PRIMORDIAL_PROPS);
+const t0 = performance.now();
+globalThis.__sliceProfile = {}; // (the build's time by step: engine/Slice.js)
+const P = await new Primordial({ engine }).build();
+window.buildProfile = Object.fromEntries(Object.entries(globalThis.__sliceProfile).map(([k, v]) => [k, Math.round(v)]));
+delete globalThis.__sliceProfile;
+const buildMs = Math.round(performance.now() - t0);
+engine.setScene(P.scene);
+engine.update = (dt, t) => P.update(dt, t, engine.camera, engine.renderer);
+const show = (set) => {
+  P.view(set);
+  const u = P.scene.userData, cam = engine.camera;
+  engine.renderer.toneMappingExposure = u.exposure ?? 1;
+  cam.near = u.near ?? 0.03; cam.far = u.far ?? 900; cam.updateProjectionMatrix();
+};
+show('shore');
+
+// the six stand-ins: grey capsules 1.1 m tall, a nose toward where each faces
+const stand = new THREE.Group();
+const body = new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.7 });
+for (const s of STANDS) {
+  const g = new THREE.Group();
+  const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.66, 6, 14), body);
+  c.position.y = 0.55;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.16), body);
+  nose.position.set(0, 0.85, 0.24);
+  c.castShadow = nose.castShadow = true;
+  g.add(c, nose);
+  g.position.copy(s.at);
+  g.rotation.y = s.yaw;
+  stand.add(g);
+}
+P.shore.add(stand);
+window.stands = (on) => { stand.visible = on; };
+window.P = P; window.engine = engine; window.THREE = THREE;
+
+const CAMS = { shore: SHORE_CAMS, orbit: ORBIT_CAMS };
+const yieldTask = () => new Promise((r) => setTimeout(r, 0));
+// let the KTX2 textures come in (transcoded in workers) and the particles fill the air
+async function settle(seconds = 4) {
+  for (let i = 0; i < 20; i++) { engine.frame(1 / 30, false); await yieldTask(); }
+  await new Promise((r) => setTimeout(r, 600));
+  await engine.advance(seconds);
+}
+let settled = false;
+window.shot = async (name, set, view, { fissure = 0, motes = 0, first = 0, t = 1.5, fov = 55 } = {}) => {
+  if (P.set !== set) show(set);
+  P.fissureLight(fissure); P.motes(motes); P.firstLight(first);
+  const v = typeof view === 'string' ? CAMS[set][view] : view;
+  const cam = engine.camera;
+  cam.fov = fov; cam.updateProjectionMatrix();
+  const aim = () => { cam.position.copy(v.pos); cam.lookAt(v.look); };
+  aim();
+  if (!settled) { await settle(4); settled = true; }
+  await engine.advance(t);
+  aim();
+  // (the stand-in a camera is put in, at a figure's eyes, out of the way)
+  for (const g of stand.children) g.visible = g.position.distanceTo(cam.position) > 1.2;
+  engine.frame(1 / 60);
+  await fetch(`/__shot?name=${name}`, { method: 'POST', body: engine.renderer.domElement.toDataURL('image/png') });
+  // (the scene's own draws: its pass, the shadow map's within it; the bloom's and the grade's passes are the engine's)
+  engine.renderer.render(P.scene, cam);
+  const info = { ...engine.renderer.info.render };
+  for (const g of stand.children) g.visible = true;
+  return { name, calls: info.calls, triangles: info.triangles };
+};
+window.shots = async (name = 'pr') => {
+  const out = [];
+  out.push(await shot(`${name}_orbit_wide`, 'orbit', 'wide', { first: 0 }));
+  out.push(await shot(`${name}_orbit_night`, 'orbit', 'night', { first: 0 }));
+  out.push(await shot(`${name}_orbit_first`, 'orbit', 'night', { first: 1 }));
+  out.push(await shot(`${name}_orbit_limb`, 'orbit', 'limb'));
+  out.push(await shot(`${name}_shore_wide`, 'shore', 'wide'));
+  out.push(await shot(`${name}_shore_wide_lit`, 'shore', 'wide', { fissure: 1, motes: 1 }));
+  out.push(await shot(`${name}_shore_low`, 'shore', 'low'));
+  out.push(await shot(`${name}_shore_low_lit`, 'shore', 'low', { fissure: 1, motes: 0.6 }));
+  out.push(await shot(`${name}_shore_eye`, 'shore', 'eye', { fissure: 1, motes: 1 }));
+  out.push(await shot(`${name}_shore_motes`, 'shore', 'motes', { fissure: 1, motes: 1 }));
+  out.push(await shot(`${name}_shore_sea`, 'shore', 'sea', { fissure: 1, motes: 1 }));
+  out.push(await shot(`${name}_shore_river`, 'shore', 'river'));
+  out.push(await shot(`${name}_shore_dusk`, 'shore', 'dusk', { fov: 70 }));
+  return out;
+};
+document.getElementById('info').textContent = `built in ${buildMs} ms`;
+window.ready = true;
+</script>
+</body>
+</html>

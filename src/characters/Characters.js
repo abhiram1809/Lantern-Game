@@ -12,7 +12,7 @@ import { assetUrl } from '../engine/Assets.js';
 const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth', indigo1: 'indigo_1', nekron: 'nekron', arin: 'arin_sur', arinDead: 'arin_sur_dead' }; // (Part Nine's five and Part Ten's four, the user's: built and rigged, in their part's list as their chapters come)
 // A rebuilt scan's number, added to its address: the service worker (public/sw.js) hands out the copy it
 // holds for one more visit otherwise (her arms were re-rigged and the old model kept showing).
-const SCAN_VERSION = { sapphire: 3, warth: 2 };
+const SCAN_VERSION = { sapphire: 3, warth: 2, indigo1: 2, arinDead: 2 }; // (Part Ten's two: their chins given, 2026-12-07)
 export const PART_SCANS = {
   awakening: [], corps: ['kilowog'], coast: ['carol', 'hammond'], prisoner: ['carol', 'hammond', 'atrocitus', 'kilowog'],
   probation: ['carol', 'katma', 'korCrowd', 'kilowog'], exile: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus'],
@@ -89,9 +89,11 @@ export const JAW = {
   // (Larfleeze's mouth is open as made, his teeth bared: only the lower jaw swung, the seam's dark line kept off it by a front
   // far past his snout; the seam slopes up 3 cm to the corners, so it's at the front's height)
   larfleeze: { seam: 1.295, chin: 1.225, front: 9, width: 0.06, hinge: [1.35, 0.15] },
-  // (Arin Sur risen, the user's: measured off the built model's profile at the midline: the chin's front 1.522, the crease
-  // under the lower lip 1.536, the lower lip 1.550, the line between them 1.558, the upper lip 1.566-1.574, the nose 1.586)
-  arin_sur_dead: { seam: 1.558, chin: 1.51, front: 0.121, width: 0.025, hinge: [1.612, 0.02], soft: 0.002 },
+  // (Arin Sur risen, the user's: a skull's face with its lower jaw modelled dropped and set back. Off the built model's profile:
+  // the upper teeth's front 0.12 down to 1.512, the gap under them at 1.507, the dropped jaw's front 5-8 cm behind them down to
+  // its chin at about 1.40, where the collar begins. The seam is in the gap: set above the upper teeth it turned them down
+  // with the jaw, and the face smeared)
+  arin_sur_dead: { seam: 1.507, chin: 1.405, front: 0.075, width: 0.026, hinge: [1.55, -0.01], soft: 0.003 },
 };
 
 // Adds suit glow, a sweep dissolve for the transformation, a tint, an optional hidden bone, and the
@@ -107,6 +109,8 @@ export function makeUniforms({ glow = 0, hideBone = -1, roughMin = 0, jaw = null
     uJaw: { value: 0 }, uJawOn: { value: jaw ? 1 : 0 }, uJawSoft: { value: jaw?.soft ?? 0.006 }, // (how far under the seam the jaw's weight comes in)
     uMouth: { value: new THREE.Vector4(jaw?.seam ?? 0, jaw?.chin ?? 0, jaw?.front ?? 0, jaw?.width ?? 0.02) },
     uHinge: { value: new THREE.Vector2(...(jaw?.hinge ?? [0, 0])) },
+    // (a rim of the night's light round the figure's edges: off unless a scene asks, Part Ten's night for Hal's suit)
+    uRim: { value: 0 }, uRimCol: { value: new THREE.Color(0.42, 0.52, 0.78) },
   };
 }
 
@@ -164,6 +168,8 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
   mat.userData.u = u;
   u.uGlowCol ??= { value: new THREE.Color(0.25, 1.0, 0.45) }; // (uniforms made before it had one)
   u.uJawSoft ??= { value: 0.006 };
+  u.uRim ??= { value: 0 };
+  u.uRimCol ??= { value: new THREE.Color(0.42, 0.52, 0.78) };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
@@ -179,7 +185,8 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
       .replace('#include <common>', `#include <common>
         varying vec3 vDPos; varying float vHide; varying float vJw;
         uniform float uDissolve, uDissolveOn, uDissolveSign, uGlow, uRoughMin, uJaw, uJawOn, uJawSoft;
-        uniform vec3 uEdgeColor, uTint, uGlowCol;
+        uniform vec3 uEdgeColor, uTint, uGlowCol, uRimCol;
+        uniform float uRim;
         uniform vec4 uMouth;
         float dHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float dNoise(vec3 x) {
@@ -205,7 +212,8 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
           float gm = smoothstep(0.08, 0.3, gc.g - max(gc.r, gc.b) * 1.1) * smoothstep(0.3, 0.65, gc.g);
           totalEmissiveRadiance += uGlowCol * gm * uGlow;
         #endif
-        totalEmissiveRadiance += uEdgeColor * dEdge;`)
+        totalEmissiveRadiance += uEdgeColor * dEdge;
+        if (uRim > 0.0) totalEmissiveRadiance += uRimCol * uRim * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0) * diffuseColor.a;`)
       .replace('#include <opaque_fragment>', 'outgoingLight *= 1.0 - 0.85 * jLit;\n        #include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => `gl-patch-${hideBone >= 0}`;
@@ -237,6 +245,46 @@ export function createHal(gltf, opts) {
 // grey-white, and stayed unlit. It's lit by where it is (bind-pose object space: the eyes at x ±0.036, y 1.687, their
 // fronts from z 0.077), in its own painted shape (what's pale there), in the suit's light as the left is, a shade under
 // it (the left's mask is partial over its texels), and its white tinted the left's pale green.
+// Hal's suit as the White Lantern (Part Ten's end): under a line climbing him (`k`, from his feet), its green white and its
+// black a pale silver below the collar (his face and hair kept); its light and seams white; the White Lanterns' symbol
+// over the emblem (`paintEmblem`: the suit's own, its map swapped if it has one). `rig.setWhite(k)`.
+export function whiteSuit(rig) {
+  if (rig.ws) return rig.setWhite;
+  const ws = (rig.ws = { uWhite: { value: 0 }, uWhiteLine: { value: -1 } });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat);
+    mat.onBeforeCompile = (sh, r) => {
+      base?.(sh, r);
+      Object.assign(sh.uniforms, ws);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uWhite, uWhiteLine;')
+        .replace('diffuseColor.rgb *= uTint;', `diffuseColor.rgb *= uTint;
+        {
+          vec3 wc = diffuseColor.rgb;
+          float wL = dot(wc, vec3(0.299, 0.587, 0.114));
+          float wK = uWhite * (1.0 - smoothstep(uWhiteLine - 0.04, uWhiteLine, vDPos.y));
+          float wG = smoothstep(0.05, 0.2, (wc.g - max(wc.r, wc.b)) / max(wc.g, 0.01));
+          float wB = (1.0 - smoothstep(0.06, 0.14, wL)) * (1.0 - wG) * (1.0 - smoothstep(1.5, 1.56, vDPos.y));
+          vec3 wWhite = vec3(0.88, 0.9, 0.95) * clamp(0.5 + wL * 1.8, 0.55, 1.15), wSilver = vec3(0.5, 0.52, 0.58) * (0.6 + wL * 3.0);
+          diffuseColor.rgb = mix(wc, mix(mix(wc, wSilver, wB), wWhite, wG), wK);
+        }`);
+    };
+    mat.customProgramCacheKey = () => `${key?.() ?? ''}|gl-white`;
+    mat.needsUpdate = true;
+  }
+  const em0 = new Map(), glow0 = rig.u.uGlowCol.value.clone(), WHITE = new THREE.Color(1.25, 1.3, 1.45), SEAM = new THREE.Color(0.9, 0.95, 1.1);
+  if (rig.emb) { rig.emb.uEmbMap.value = symbolTexture('white', 'mask'); rig.emb.uEmbLight.value.setRGB(0.97, 0.98, 1); rig.emb.uEmbDark.value.setRGB(0.36, 0.42, 0.58); rig.emb.uEmbGlow.value.setRGB(0.6, 0.66, 0.85); }
+  else paintEmblem(rig, { centre: [0, 1.381], depth: 0.11, radius: 0.079, map: symbolTexture('white', 'mask'), light: [0.97, 0.98, 1], dark: [0.36, 0.42, 0.58], glow: [0.6, 0.66, 0.85], k: 0 });
+  rig.setWhite = (k) => {
+    ws.uWhite.value = k > 0 ? 1 : 0;
+    ws.uWhiteLine.value = k * 2.0 - 0.05;
+    rig.u.uGlowCol.value.copy(glow0).lerp(WHITE, k);
+    for (const m of rig.meshes) { const mt = m.material; if (!mt.emissiveMap) continue; if (!em0.has(mt)) em0.set(mt, mt.emissive.clone()); mt.emissive.copy(em0.get(mt)).lerp(SEAM, k); }
+    if (rig.emb) { rig.emb.uEmbK.value = k > 0 ? 1 : 0; rig.emb.uEmbLine.value = k * 2.0 - 0.05; }
+  };
+  return rig.setWhite;
+}
+
 function suitEyes(rig) {
   for (const m of rig.meshes) {
     const mat = m.material, base = mat?.onBeforeCompile;
@@ -401,7 +449,7 @@ export function createWilliamHand(gltf) {
         diffuseColor.rgb = mix(bc, mix(bCl, bDead, bSkin), bK);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.92, 0.96), bEye * bK);
         diffuseColor.rgb *= uTint;`)
-        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', 'totalEmissiveRadiance += uBhEyeCol * bEye * bK;\n        totalEmissiveRadiance += uEdgeColor * dEdge;');
+        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', 'totalEmissiveRadiance += uBhEyeCol * bEye * bK * smoothstep(0.25, 0.7, dot(normal, normalize(vViewPosition)));\n        totalEmissiveRadiance += uEdgeColor * dEdge;');
     };
     mat.customProgramCacheKey = () => 'gl-hand';
   }
@@ -1175,6 +1223,31 @@ export function redLantern(rig, k = 1) {
   if (rig.emb) rig.emb.uEmbLine.value = k * 2.15 - 0.06; // (their symbol, `createRedLantern`, under the line too)
 }
 
+// The White Lantern (Part Ten's end): the same sweep up the uniform, its colour (the yellow, the green) gone to white and
+// the rest to a pale silver, the White Lanterns' symbol over the chest's emblem, white on white with a soft blue in its
+// lines. The palette's one set of uniforms: a figure goes from yellow to white whole (in a flash), its line `k` the sweep.
+export function whiteLantern(rig, k = 1) {
+  const su = rig.su;
+  su.uYCol.value.setRGB(0.92, 0.94, 1.0);
+  su.uYGlow.value.setRGB(1.25, 1.3, 1.45);
+  su.uYEmit.value.setRGB(0.3, 0.33, 0.42);
+  su.uYEdge.value.setRGB(1.8, 1.9, 2.4);
+  su.uYRough.value = 0.42;
+  su.uYMetal.value = 0.3;
+  su.uYRestCol.value.setRGB(0.72, 0.74, 0.8);
+  su.uYRestK.value = 1;
+  su.uDead.value = 0;
+  su.uBlood.value = 0;
+  su.uYellow.value = k;
+  const e = rig.emb;
+  if (e) {
+    e.uEmbMap.value = symbolTexture('white', 'mask');
+    e.uEmbLight.value.setRGB(0.97, 0.98, 1.0); e.uEmbDark.value.setRGB(0.36, 0.42, 0.58); e.uEmbGlow.value.setRGB(0.6, 0.66, 0.85);
+    e.uEmbK.value = k > 0 ? 1 : 0;
+    e.uEmbLine.value = k * 2.15 - 0.06;
+  }
+}
+
 // A Black Lantern (Part Ten), one of the dead raised by a black ring: the same sweep up the uniform, its green gone to
 // black and the rest to a grey by its own shading (as the comics' black-and-grey uniforms are), the Black Lanterns' symbol
 // over the chest's emblem, and under the line a corpse: grey skin, the eyes white light, black at the mouth. k 0 (as he
@@ -1757,6 +1830,27 @@ export function drawBlackLanternSymbol(g, cx, cy, R, colour) {
   }
   g.restore();
 }
+// The White Lanterns' (Part Ten's end), read off the white ring's face in Blackest Night #8: a hollow triangle pointing up, low
+// in the disc, and seven rays fanning up from behind it to the rim, a sunrise: the Black Lanterns' mark (its triangle down,
+// five bars over it) turned over and opened out
+export function drawWhiteLanternSymbol(g, cx, cy, R, colour) {
+  const deg = Math.PI / 180, P = (x, y) => [cx + x * R, cy - y * R];
+  g.save();
+  g.fillStyle = g.strokeStyle = colour;
+  g.lineWidth = R * 0.08;
+  g.beginPath(); g.arc(cx, cy, R * 0.95, 0, Math.PI * 2); g.stroke(); // (the rim)
+  g.lineWidth = R * 0.11;
+  g.lineJoin = 'miter';
+  g.beginPath(); g.moveTo(...P(-0.44, -0.56)); g.lineTo(...P(0.44, -0.56)); g.lineTo(...P(0, 0.16)); g.closePath(); g.stroke();
+  // the rays: radial about a point in the triangle, each a wedge from just past the apex out to the rim
+  const ox = 0, oy = -0.34;
+  for (const a of [-75, -50, -25, 0, 25, 50, 75]) {
+    const s = Math.sin(a * deg), c = Math.cos(a * deg), w0 = 0.035, w1 = 0.07, r0 = a === 0 ? 0.62 : 0.56, r1 = 0.83;
+    const q = [[-w0, r0], [w0, r0], [w1, r1], [-w1, r1]].map(([u, r]) => P(ox + s * r + c * u, oy + c * r - s * u));
+    g.beginPath(); q.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+  }
+  g.restore();
+}
 // The Indigo Tribe's (Part Ten), traced from Indigo-1's ring (the user's model): a ring in the middle of a tall diamond, its
 // points up and down and its sides run into the ring, a small solid triangle in each point
 export function drawIndigoSymbol(g, cx, cy, R, colour) {
@@ -1788,10 +1882,10 @@ export function symbolTexture(corps = 'red', kind = 'face', size = 256) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
-  const bg = kind === 'face' ? { red: '#2a0402', fear: '#1e1402', blue: '#020a1e', orange: '#2a1000', black: '#050508', indigo: '#0c0420' }[corps] : '#000';
+  const bg = kind === 'face' ? { red: '#2a0402', fear: '#1e1402', blue: '#020a1e', orange: '#2a1000', black: '#050508', indigo: '#0c0420', white: '#c8d0e0' }[corps] : '#000';
   g.fillStyle = bg;
   g.fillRect(0, 0, size, size);
-  ({ red: drawRedLanternSymbol, fear: drawSinestroSymbol, blue: drawBlueLanternSymbol, orange: drawOrangeLanternSymbol, black: drawBlackLanternSymbol, indigo: drawIndigoSymbol }[corps])(g, size / 2, size / 2, size * 0.47, kind === 'face' ? { red: '#ffd9cf', fear: '#fff2c4', blue: '#dcecff', orange: '#ffe2c0', black: '#e9ecf4', indigo: '#e6dcff' }[corps] : '#fff', bg);
+  ({ red: drawRedLanternSymbol, fear: drawSinestroSymbol, blue: drawBlueLanternSymbol, orange: drawOrangeLanternSymbol, black: drawBlackLanternSymbol, indigo: drawIndigoSymbol, white: drawWhiteLanternSymbol }[corps])(g, size / 2, size / 2, size * 0.47, kind === 'face' ? { red: '#ffd9cf', fear: '#fff2c4', blue: '#dcecff', orange: '#ffe2c0', black: '#e9ecf4', indigo: '#e6dcff', white: '#ffffff' }[corps] : '#fff', bg);
   const t = new THREE.CanvasTexture(c);
   if (kind === 'face') {
     t.colorSpace = THREE.SRGBColorSpace;

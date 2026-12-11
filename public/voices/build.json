@@ -4819,22 +4819,6 @@
    "f0wet": 108.8,
    "beta": 0.946
   },
-  "sinQ4": {
-   "hash": "297ce7e39e15f26e",
-   "ps": "dʒˈɔːdən. juː fˈɒləʊd mˌiː ˌɪntʊ ðə dˈɑːk. bɹˈeɪv. and vˈɛɹi, vˈɛɹi stjˈuːpɪd.",
-   "f0raw": 146.3,
-   "f0dry": 102.1,
-   "f0wet": 102.6,
-   "beta": 0.774
-  },
-  "sinQ5": {
-   "hash": "56cf70fe926a01f8",
-   "ps": "ɡˌəʊ hˈəʊm, ˈɜːθmən. aɪɐm ɡˌəʊɪŋ tə mˈaɪn.",
-   "f0raw": 145.9,
-   "f0dry": 103.5,
-   "f0wet": 104.1,
-   "beta": 0.774
-  },
   "ringQ3": {
    "hash": "2bd6d5228984269c",
    "ps": "bɹˈiːtʃ tə sˈɛktə wˈɒn θˈaʊzənd fˈɔː hˈʌndɹɪdən sˈɛvəntˌiːn, klˈəʊzɪŋ. fˈɒləʊ hˌɪm nˈaʊ.",
@@ -18971,11 +18955,11 @@
    "beta": 0.946
   },
   "atroLy8": {
-   "hash": "71e811f629b817f1",
-   "ps": "jɔː ɡˈɑːdiənz mˌeɪd ðˈɪs. ˈɛvɹɪ ɡɹˈeɪv ɪt ˈəʊpənz, ðeɪ dˈʌɡ. aɪ wɪl stˈand wɪð juː ʌntˈɪl ðə blˈak ɪz ˈɛndɪd.",
-   "f0raw": 112.1,
-   "f0dry": 70,
-   "f0wet": 70.5,
+   "hash": "ab55c2d80377ceab",
+   "ps": "jɔː ɡˈɑːdiənz mˌeɪd ðˈɪs. ˈɛvɹɪ ɡɹˈeɪv ɪt ˈəʊpənz, ðeɪ dˈʌɡ.",
+   "f0raw": 118.8,
+   "f0dry": 74.8,
+   "f0wet": 75.1,
    "beta": 0.77
   },
   "atroLy9": {
@@ -19523,11 +19507,11 @@
    "beta": 0.921
   },
   "ganNk2": {
-   "hash": "59f5b7e7c86441a8",
-   "ps": "wˈɪliəm hˈand ɪz hɪz tˈɛðə, hˈæl. wˌaɪl hˈand stˈandz ɪnðə blˈak, nˈʌθɪŋ ɒv aʊəz kan tˈʌtʃ nˈɛkɹɒn.",
-   "f0raw": 129.3,
-   "f0dry": 142.9,
-   "f0wet": 144.4,
+   "hash": "3388bf7e04b26897",
+   "ps": "ðə bˈatəɹi ɪz fˈʊl, hˈæl. ˈɛvɹɪ dˈɛθ ðeə hɐz ˈɛvə bˌiːn ɪz hɪz tə kˈɔːl ˌɒn nˈaʊ.",
+   "f0raw": 108.2,
+   "f0dry": 98.8,
+   "f0wet": 96.7,
    "beta": 0.989
   },
   "halNk5": {
@@ -19561,6 +19545,1054 @@
    "f0dry": 125.9,
    "f0wet": 126.7,
    "beta": 1.14
+  },
+  "ringEt1": {
+   "hash": "5386457f32bb672a",
+   "ps": "ˈɛvɹɪ lˈaɪt pˈasɪŋ stɹˈeɪt θɹˈuː hˌɪm. nˈəʊ ɪfˈɛkt.",
+   "f0raw": 189.4,
+   "f0dry": 189.4,
+   "f0wet": 190.8,
+   "beta": 1
+  },
+  "nekEt1": {
+   "hash": "ed1d59d2e922597a",
+   "ps": "juː hav nˈʌθɪŋ aɪ dɪdnˌɒt lˈɛnd juː.",
+   "f0raw": 77.8,
+   "f0dry": 54.4,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "scarEt1": {
+   "hash": "eb491389a7a767de",
+   "ps": "maɪ lˈɔːd. ðə bˈatəɹi ɪz fˈʊl. jɔː kˈɔːɹ ɪz ˌɒn ˈɛvɹɪ wˈɜːld. aɪ hav dˈʌn ˈɔːl juː ˈaskt.",
+   "f0raw": 219.9,
+   "f0dry": 136.2,
+   "f0wet": 138.5,
+   "beta": 0.625
+  },
+  "nekEt2": {
+   "hash": "887aef0b10c31df7",
+   "ps": "ðˈɛn juː ɑː dˈʌn.",
+   "f0raw": 127.1,
+   "f0dry": 93.2,
+   "f0wet": 98.4,
+   "beta": 0.817
+  },
+  "ganEt1": {
+   "hash": "f2c2d760ab03f8a0",
+   "ps": "skˈɑː…",
+   "f0raw": 172.6,
+   "f0dry": 98.4,
+   "f0wet": 166.2,
+   "beta": 0.989
+  },
+  "saydEt1": {
+   "hash": "1c3257ece11658d6",
+   "ps": "hiː kˈiːps nˈʌθɪŋ wˈʌns ɪt ɪz jˈuːzd. nˌɒt ˈiːvən hɜː.",
+   "f0raw": 181.5,
+   "f0dry": 181.5,
+   "f0wet": 183.6,
+   "beta": 1
+  },
+  "nekEt3": {
+   "hash": "7e5776e9d0479a93",
+   "ps": "and nˈaʊ ðə lˈast ɒv ɪt. ðə lˈaɪt juː hˈɪd fɹɒm mˌiː ɪn ðɪs wˈɜːld, sˈɪns ðə fˈɜːst mˈɔːnɪŋ.",
+   "f0raw": 87.9,
+   "f0dry": 64.8,
+   "f0wet": 75.1,
+   "beta": 0.817
+  },
+  "ringEt2": {
+   "hash": "ea77d52300f33efd",
+   "ps": "daɪmˈɛnʃənəl bɹˈiːtʃ. sˈʌmθɪŋ ɐlˈaɪv ɒnðɪ ˈʌðə sˈaɪd, ˈəʊldə ðɐn ˈɛnɪθˌɪŋ ˌɒn ɹˈɛkɔːd. ɪt ɹˈiːdz lˈaɪk ˈɛvɹɪ lˈaɪt ɐtwˈɒns.",
+   "f0raw": 181.3,
+   "f0dry": 181.3,
+   "f0wet": 180.7,
+   "beta": 1
+  },
+  "ganEt2": {
+   "hash": "6407638c245c4b97",
+   "ps": "ðɪ ˈɛntɪti. ˈɛvɹɪθˌɪŋ ɐtɹˈɒsɪtəs tˈəʊld juː wɒz tɹˈuː, hˈæl. wiː hˈɪd ɪt ɪn jɔː wˈɜːld, and wiː lˈaɪd.",
+   "f0raw": 113.7,
+   "f0dry": 112.3,
+   "f0wet": 112.7,
+   "beta": 0.989
+  },
+  "halEt1": {
+   "hash": "b78fe270d4d076ce",
+   "ps": "juː hˈɪd ɪɾ ˌʌndɚ maɪ sˈɪɾi.",
+   "f0raw": 119,
+   "f0dry": 110.2,
+   "f0wet": 109.6,
+   "beta": 0.946
+  },
+  "saydEt2": {
+   "hash": "cfb5aacdffe1a96e",
+   "ps": "ˌʌndə ðə wˈɜːld hˌuːz wɪl wɒz stɹˈɒŋɡɪst. wiː θˈɔːt ɪt wʊd biː sˈeɪf.",
+   "f0raw": 187.6,
+   "f0dry": 187.6,
+   "f0wet": 196.8,
+   "beta": 1
+  },
+  "nekEt4": {
+   "hash": "5384e367581f43ed",
+   "ps": "bɹˈɪŋ ɪt tə mˌiː.",
+   "f0raw": 123.7,
+   "f0dry": 87,
+   "f0wet": 112.5,
+   "beta": 0.817
+  },
+  "halEt2": {
+   "hash": "1b537283a26b7bd2",
+   "ps": "kˈiːp ðˌɛm ˈɔf ɪt!",
+   "f0raw": 134.2,
+   "f0dry": 124,
+   "f0wet": 124.3,
+   "beta": 0.946
+  },
+  "carolEt1": {
+   "hash": "6fe6d5e6c8c1e80f",
+   "ps": "ðeɪɚ tˈɛɹɪŋ ˈæɾɪt, hˈæl!",
+   "f0raw": 235.1,
+   "f0dry": 219.5,
+   "f0wet": 219.4,
+   "beta": 0.932
+  },
+  "walkerEt1": {
+   "hash": "a6b8ac817ef5bdb3",
+   "ps": "ɪt ɪz ɪn pˈeɪn. aɪ kan fˈiːl ɪt.",
+   "f0raw": 155.2,
+   "f0dry": 112.1,
+   "f0wet": 116.1,
+   "beta": 0.761
+  },
+  "ringEt3": {
+   "hash": "d42fb8eb376d3547",
+   "ps": "ðə wˈaɪt sˈɪɡnɪtʃəɹ ɪz wˈiːkənɪŋ.",
+   "f0raw": 189.1,
+   "f0dry": 189.1,
+   "f0wet": 177.3,
+   "beta": 1
+  },
+  "nekEt5": {
+   "hash": "8849347f1427fd19",
+   "ps": "ðˈɛn ɡɹˈəʊ. ˈaʊt ðˈeə, ðeəɹ ɪz ɹˈuːm fɔːɹ ˈəʊnli wˈɒn ɒv ˌʌs.",
+   "f0raw": 94.5,
+   "f0dry": 68.6,
+   "f0wet": 67.3,
+   "beta": 0.817
+  },
+  "nekEt6": {
+   "hash": "74c18fd6e34f6f80",
+   "ps": "lˈaɪf wɒz ˈəʊnli ˈɛvəɹ ɐn ˌɪntəɹˈʌpʃən.",
+   "f0raw": 83.3,
+   "f0dry": 60.4,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "ringEt4": {
+   "hash": "a8dc0c6f8893f5e8",
+   "ps": "ðə wˈaɪt sˈɪɡnɪtʃəɹ ɪz spˈaɪkɪŋ. ɪt hɐz nˈəʊ kəntɹˈəʊl ˌəʊvəɹ ɪts ˈəʊn pˈaʊə.",
+   "f0raw": 187.8,
+   "f0dry": 187.8,
+   "f0wet": 187.9,
+   "beta": 1
+  },
+  "sinEt1": {
+   "hash": "8d9f812d0ec87f9d",
+   "ps": "nˈəʊ. ɪf ðat ɪz lˈaɪf ɪtsˈɛlf, ɪt wɪl nˌɒt dˈaɪ ɪn fɹˈʌnt ɒv mˌiː. ɪt wɪl biː mˈaɪn.",
+   "f0raw": 140.6,
+   "f0dry": 95.7,
+   "f0wet": 96.6,
+   "beta": 0.774
+  },
+  "halEt3": {
+   "hash": "a52898df7637fef3",
+   "ps": "sɪnˈɛstɹoʊ, dˈoʊnt!",
+   "f0raw": 127,
+   "f0dry": 96.7,
+   "f0wet": 96.1,
+   "beta": 0.946
+  },
+  "sinEt2": {
+   "hash": "1b3686d236c54f53",
+   "ps": "aɪ kan fˈiːl ˈɛvɹɪ lˈaɪf. ˈɛvɹɪ wˈɒn ðeə hɐz ˈɛvə bˌiːn.",
+   "f0raw": 145.6,
+   "f0dry": 98.7,
+   "f0wet": 98.5,
+   "beta": 0.774
+  },
+  "nekEt7": {
+   "hash": "0d652da508444868",
+   "ps": "ðˈɛn juː wɪl fˈiːl ˈɛvɹɪ wˈɒn ɒv ðˌɛm ˈɛnd.",
+   "f0raw": 118.7,
+   "f0dry": 83.2,
+   "f0wet": 100.3,
+   "beta": 0.817
+  },
+  "sinEt3": {
+   "hash": "f595e5f26ffa3409",
+   "ps": "ɪt wɪl nˌɒt stˈeɪ wɪð mˌiː. ɪt wˈɒnts juː, dʒˈɔːdən. ɒv kˈɔːs ɪt dˈʌz.",
+   "f0raw": 141.4,
+   "f0dry": 96.2,
+   "f0wet": 100.3,
+   "beta": 0.774
+  },
+  "ringEt5": {
+   "hash": "8813476aa3e1bb26",
+   "ps": "pˈaʊə ɹˈɪŋ: wˈaɪt. pˈaʊə lˈɛvəl: ʌnnˈəʊn.",
+   "f0raw": 183.4,
+   "f0dry": 183.4,
+   "f0wet": 182.6,
+   "beta": 1
+  },
+  "halEt4": {
+   "hash": "4bdee2187774e633",
+   "ps": "aɪ kæn sˈiː ðˌɛm. ˈɔːl ʌv ðˌɛm. ˈɛvɹɪwˌʌn hˌuː ˈɛvɚ lˈɪvd ɪn ðɪs sˈɪɾi.",
+   "f0raw": 123.8,
+   "f0dry": 108.6,
+   "f0wet": 110.3,
+   "beta": 0.946
+  },
+  "ringWt1": {
+   "hash": "12f7957054bd930d",
+   "ps": "blˈak bˈatəɹi: wˈɒn hˈʌndɹɪd pəsˈɛnt. ˈɔːl ɒv ɪt hˈɛld ɪn ðɪs wˈɜːld θɹuː wˈɒn lˈɪvɪŋ mˈan.",
+   "f0raw": 177.3,
+   "f0dry": 177.3,
+   "f0wet": 177.1,
+   "beta": 1
+  },
+  "ringWt2": {
+   "hash": "c29d249f6b30412d",
+   "ps": "wˈɪliəm hˈand. wˌaɪl hiː ɪz dˈɛd, nˈɛkɹɒn kˈanɒt biː hˈɑːmd.",
+   "f0raw": 187.4,
+   "f0dry": 187.4,
+   "f0wet": 182.2,
+   "beta": 1
+  },
+  "nekWt1": {
+   "hash": "3cc1dac78ec69ad4",
+   "ps": "hiː kˈeɪm tə mˌiː. hiː ɪz mˈaɪn.",
+   "f0raw": 94.7,
+   "f0dry": 90.6,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "halWt1": {
+   "hash": "34c60db3712f523f",
+   "ps": "nˌɑːt ˌɛni mˈoːɹ.",
+   "f0raw": 123.3,
+   "f0dry": 109.2,
+   "f0wet": 117,
+   "beta": 0.946
+  },
+  "nekWt2": {
+   "hash": "2bf642ade45b4ec4",
+   "ps": "juː wʊd ɡˈɪv hˌɪm bˈak ðə θˈɪŋ hiː hˈeɪtɪd mˈəʊst?",
+   "f0raw": 90.6,
+   "f0dry": 78.8,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "halWt2": {
+   "hash": "536a836ca013855d",
+   "ps": "wˈɪljəm hˈænd ʌv ˈɜːθ… lˈaɪv.",
+   "f0raw": 134.9,
+   "f0dry": 121.7,
+   "f0wet": 120.7,
+   "beta": 0.946
+  },
+  "handWt1": {
+   "hash": "197ece9fddd840d0",
+   "ps": "nˈoʊ. nˈoʊ, aɪ kæn fˈiːl maɪ hˈændz. aɪ dˈɪdnt wˈɔnt ðˈɪs. aɪ nˈɛvɚ wˈɔntᵻd—",
+   "f0raw": 115.2,
+   "f0dry": 112.7,
+   "f0wet": 114,
+   "beta": 0.921
+  },
+  "ringWt3": {
+   "hash": "cb6e990a54d32d05",
+   "ps": "wˈaɪt ɹˈɪŋz. dˈʌzənz ɒv ðˌɛm. ðeɪə ɡˌəʊɪŋ tə ðə dˈɛd.",
+   "f0raw": 180.3,
+   "f0dry": 180.3,
+   "f0wet": 185.1,
+   "beta": 1
+  },
+  "nekWt3": {
+   "hash": "2acb98c7dd1d8331",
+   "ps": "wˌɒt hav juː dˈʌn tə mˌiː?",
+   "f0raw": 75.6,
+   "f0dry": 58.1,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "ganWt1": {
+   "hash": "0b30b066f39c7cb8",
+   "ps": "wɪðˌaʊt hɪz tˈɛðə hiː hɐz nˈəʊ plˈeɪs ɐmˌʌŋ ðə lˈɪvɪŋ. dˈɛθ ɡəʊz bˈak wˌeəɹ ɪt kˈeɪm fɹɒm.",
+   "f0raw": 115.5,
+   "f0dry": 107.8,
+   "f0wet": 110.1,
+   "beta": 0.989
+  },
+  "nekWt4": {
+   "hash": "599361a055ae450d",
+   "ps": "ðˈɛn ɹˈaɪz. ˈɔːl ɒv juː. tˈeɪk ðˌɛm wɪð juː.",
+   "f0raw": 101.5,
+   "f0dry": 70.3,
+   "f0wet": 86.7,
+   "beta": 0.817
+  },
+  "ringWt4": {
+   "hash": "49992c3883303662",
+   "ps": "blˈak bˈatəɹi: zˈiəɹəʊ. ɪts tʃˈeɪndʒɪŋ.",
+   "f0raw": 176.3,
+   "f0dry": 176.3,
+   "f0wet": 176.8,
+   "beta": 1
+  },
+  "sinWt1": {
+   "hash": "0fdd20cf45cc2189",
+   "ps": "ðə bˈatəɹi. ɪts ɡɒn tə ɡɹˈaʊnd. wˈɛst ɒvðə sˈɪti.",
+   "f0raw": 145.4,
+   "f0dry": 100.8,
+   "f0wet": 101.1,
+   "beta": 0.774
+  },
+  "halWt3": {
+   "hash": "b18f1e664a5ff941",
+   "ps": "ðɛɹ ɹˈɪŋz ɑːɹ stˈɪl hˈoʊldɪŋ ðˌɛm. nˌɑːt fɔːɹ lˈɔŋ.",
+   "f0raw": 115.5,
+   "f0dry": 106.8,
+   "f0wet": 104.2,
+   "beta": 0.946
+  },
+  "carolWt1": {
+   "hash": "82d5450b98f2568a",
+   "ps": "hˈæl, ðə hˈaʊzᵻz! pˈiːpəl ɑːɹ kˈʌmɪŋ ˈaʊt!",
+   "f0raw": 229.7,
+   "f0dry": 221.5,
+   "f0wet": 219.7,
+   "beta": 0.932
+  },
+  "crowdWt1": {
+   "hash": "12d2513f4818ee5f",
+   "ps": "ɡɛt ɐwˈeɪ fɹʌm hɜː! sˈʌmbɑːdi hˈɛlp!",
+   "f0raw": 114.3,
+   "f0dry": 99.1,
+   "f0wet": 0,
+   "beta": 0.851
+  },
+  "walkerWt1": {
+   "hash": "5ee7493d002f8183",
+   "ps": "lˈʊk at ðˌɛm, hˈæl. ðeɪ ɑːɹ at pˈiːs.",
+   "f0raw": 151.2,
+   "f0dry": 112.9,
+   "f0wet": 116,
+   "beta": 0.761
+  },
+  "ringWt5": {
+   "hash": "c7bc79faa8f93224",
+   "ps": "blˈak ɹˈɪŋ sˈɪɡnɪtʃəz: nˈɒn.",
+   "f0raw": 182.1,
+   "f0dry": 182.1,
+   "f0wet": 181.5,
+   "beta": 1
+  },
+  "ringWt6": {
+   "hash": "ea75c85dd567a988",
+   "ps": "wˈaɪt lˈaɪt: ɡˈɒn. pˈaʊə ɹˈɪŋ: ɡɹˈiːn. tʃˈɑːdʒ: fˈʊl.",
+   "f0raw": 178.4,
+   "f0dry": 178.4,
+   "f0wet": 175.6,
+   "beta": 1
+  },
+  "halWt4": {
+   "hash": "a837a0b085517333",
+   "ps": "ɪt wɛnt bˈæk. wɛɹˈɛvɚ ðə bˈæɾɚɹi wˈɛnt, ɪt wˈɛnt wɪð ɪt.",
+   "f0raw": 108.6,
+   "f0dry": 95.6,
+   "f0wet": 95.7,
+   "beta": 0.946
+  },
+  "igWt1": {
+   "hash": "79d6d233a93deca0",
+   "ps": "tˈɛθ ˈɒɹɪn. vˈaʃə kˈɑː, hˈand.",
+   "f0raw": 245.2,
+   "f0dry": 149.7,
+   "f0wet": 153.7,
+   "beta": 0.644
+  },
+  "ringWt7": {
+   "hash": "ff7df96dc8958950",
+   "ps": "ʌnˈeɪbəl tə tɹanslˈeɪt.",
+   "f0raw": 181.3,
+   "f0dry": 181.3,
+   "f0wet": 209,
+   "beta": 1
+  },
+  "saydWt1": {
+   "hash": "ebdfb0dfae69fddd",
+   "ps": "ʃiː wɪl tˈeɪk hˌɪm. hɜː tɹˈaɪb tˈeɪks ðəʊz hˌuː hav dˈʌn wɒt kˈɑːnt biː ʌndˈʌn, and tˈiːtʃɪz ðˌɛm tə fˈiːl ɐnˈʌðəz pˈeɪn.",
+   "f0raw": 178.4,
+   "f0dry": 178.4,
+   "f0wet": 181.8,
+   "beta": 1
+  },
+  "handWt2": {
+   "hash": "778f7e3abd3d86ae",
+   "ps": "wˌɛɹ ɑːɹ juː tˈeɪkɪŋ mˌiː? aɪ dˈoʊnt— aɪ dˈoʊnt wˈɔnt tə fˈiːl ˈɛnɪθˌɪŋ.",
+   "f0raw": 118.1,
+   "f0dry": 122.5,
+   "f0wet": 119.8,
+   "beta": 0.921
+  },
+  "atroWt1": {
+   "hash": "fa1a1b220526a0d7",
+   "ps": "ðə dˈɛd ɑːɹ at ɹˈɛst. nˈaʊ aɪ ɡˌəʊ fəðə ɡˈɑːdiənz.",
+   "f0raw": 114.3,
+   "f0dry": 71.3,
+   "f0wet": 77,
+   "beta": 0.77
+  },
+  "ganWt2": {
+   "hash": "f9e39727a77ada6b",
+   "ps": "ɡˈəʊ, ðˈɛn. juː wɪl fˈaɪnd ˌʌs wˈeɪtɪŋ.",
+   "f0raw": 111.7,
+   "f0dry": 110.7,
+   "f0wet": 185.8,
+   "beta": 0.989
+  },
+  "larWt1": {
+   "hash": "46b73af0882f412f",
+   "ps": "sˈeɪd. jʊɹ mˈaɪn nˈaʊ. juː sˈɛd.",
+   "f0raw": 153.7,
+   "f0dry": 158.7,
+   "f0wet": 158.7,
+   "beta": 1.14
+  },
+  "saydWt2": {
+   "hash": "8e19276f8cc66d9a",
+   "ps": "aɪ sˈɛd.",
+   "f0raw": 178.7,
+   "f0dry": 178.7,
+   "f0wet": 199.6,
+   "beta": 1
+  },
+  "sinWt2": {
+   "hash": "1b47cd68dd46be30",
+   "ps": "ðɪs tʃˈeɪndʒɪz nˈʌθɪŋ bɪtwˈiːn ˌʌs, dʒˈɔːdən.",
+   "f0raw": 143.1,
+   "f0dry": 100.2,
+   "f0wet": 100.1,
+   "beta": 0.774
+  },
+  "walkerWt2": {
+   "hash": "54033d29fe9693c8",
+   "ps": "ˈɔːl wɪl biː wˈɛl, hˈæl dʒˈɔːdən.",
+   "f0raw": 155.9,
+   "f0dry": 117,
+   "f0wet": 117.3,
+   "beta": 0.761
+  },
+  "carolWt2": {
+   "hash": "9b8970d7ec42f3dc",
+   "ps": "ɪts nˌɪɹli mˈɔːɹnɪŋ. ɡˌoʊ ænd sˈiː wˌɛɹ ɪt lˈændᵻd. aɪl biː ɹˈaɪt bᵻhˈaɪnd juː.",
+   "f0raw": 205.7,
+   "f0dry": 187.6,
+   "f0wet": 187.7,
+   "beta": 0.932
+  },
+  "ringWt8": {
+   "hash": "eb506f1613d03354",
+   "ps": "ðat wˈaɪt sˈɪɡnɪtʃə. hˈiə. ɪnsˈaɪd ɪt.",
+   "f0raw": 178.3,
+   "f0dry": 178.3,
+   "f0wet": 175.9,
+   "beta": 1
+  },
+  "halWt5": {
+   "hash": "132923fa22f791c4",
+   "ps": "ɪt woʊnt mˈuːv. nˌɑːt ɐn ˈɪntʃ.",
+   "f0raw": 126.3,
+   "f0dry": 115.7,
+   "f0wet": 135.9,
+   "beta": 0.946
+  },
+  "ringWt9": {
+   "hash": "b9a429281f8c1f04",
+   "ps": "pˈaʊə bˈatəɹi. ˈɒɹɪdʒˌɪn: ʌnnˈəʊn. pˈaʊə lˈɛvəl: ʌnnˈəʊn. ɪt ˈɪzənt aʊəz, hˈæl.",
+   "f0raw": 180.2,
+   "f0dry": 180.2,
+   "f0wet": 181.7,
+   "beta": 1
+  },
+  "carolWt3": {
+   "hash": "67750538a8eb4091",
+   "ps": "ˈɛvɹi ɹˈɪŋ ðɛɹ ɪz lˈɪt ˌʌp lˈæst nˈaɪt. ænd ɪt kˈeɪm dˌaʊn hˈɪɹ.",
+   "f0raw": 226.6,
+   "f0dry": 212.3,
+   "f0wet": 212.1,
+   "beta": 0.932
+  },
+  "halWt6": {
+   "hash": "61282ff77cdf5f89",
+   "ps": "kˈoʊst sˈɪɾi. ˈɛvɹɪwˌʌn hˌuː ˈɛvɚ lˈɪvd hˈɪɹ. aɪ θˈɪŋk ɪt wˈɔntᵻd tə stˈeɪ.",
+   "f0raw": 121.1,
+   "f0dry": 107.6,
+   "f0wet": 105.9,
+   "beta": 0.946
+  },
+  "halNk6": {
+   "hash": "ecc093701912bfed",
+   "ps": "ɪts kˈɪlɪŋ ˈɛvɹɪθˌɪŋ ɪt tˈʌtʃᵻz. ðə ɡɹˈæs. ðə lˈaɪts.",
+   "f0raw": 119.5,
+   "f0dry": 114.6,
+   "f0wet": 115.2,
+   "beta": 0.946
+  },
+  "ringNk8": {
+   "hash": "83242c55580a34c7",
+   "ps": "nˈəʊ lˈaɪf sˈaɪnz wɪðˌɪn twˈɛnti mˈiːtəz ɒvðə bˈatəɹi. ðə ɹˈeɪdɪəs ɪz ɡɹˈəʊɪŋ.",
+   "f0raw": 186.7,
+   "f0dry": 186.7,
+   "f0wet": 184,
+   "beta": 1
+  },
+  "carolNk2": {
+   "hash": "7a809f2b9075ba4c",
+   "ps": "hˈæl… ðə ɡɹˈaʊnd. wɪɹ ɪnðə skˈaɪ.",
+   "f0raw": 198.6,
+   "f0dry": 185.4,
+   "f0wet": 187.2,
+   "beta": 0.932
+  },
+  "ringNk7": {
+   "hash": "de0cbde1dad93882",
+   "ps": "ˈaltɪtjˌuːd θɹˈiː hˈʌndɹɪd mˈiːtəz. ðə hˈəʊl blˈɒk ɪz ˈeəbɔːn. kˈəʊst sˈɪtiz pˈaʊə ɡɹˈɪd ɪz fˈeɪlɪŋ bɪlˈəʊ ˌʌs.",
+   "f0raw": 182.7,
+   "f0dry": 182.7,
+   "f0wet": 177.3,
+   "beta": 1
+  },
+  "nekNk5": {
+   "hash": "d6d331435b3bdf1b",
+   "ps": "nˈiːl, lˈɪtəl lˈaɪts. ðeəɹ ɪz nˈəʊ ɡɹˈaʊnd ˌʌndə juː nˈaʊ.",
+   "f0raw": 83.3,
+   "f0dry": 51.6,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "ringVs1": {
+   "hash": "c9a33de6df1ba073",
+   "ps": "bˈəʊθ sˈɪɡnɪtʃəz ɑː pˈast ðɪ ˈɛdʒ ɒvðɪ ˈatməsfˌiə. pˈast ðə sˈəʊlə sˈɪstəm. stˈɪl ɡɹˈəʊɪŋ.",
+   "f0raw": 178.6,
+   "f0dry": 178.6,
+   "f0wet": 179,
+   "beta": 1
+  },
+  "kwVs1": {
+   "hash": "5b94020134f5cbc3",
+   "ps": "pˈuːzɚ! wˌʌt ɪnðə nˈeɪm ʌv ˈoʊə ɪz ðæt ˌʌp ðˈɛɹ?",
+   "f0raw": 112.4,
+   "f0dry": 65.6,
+   "f0wet": 67.3,
+   "beta": 0.733
+  },
+  "ktVs1": {
+   "hash": "5d147f09d8f2d253",
+   "ps": "ðə kˈɔːɹ ɪz hˈəʊldɪŋ ˈəʊə. wiː kˈeɪm fɔː juː, hˈæl.",
+   "f0raw": 205.6,
+   "f0dry": 178.1,
+   "f0wet": 181.8,
+   "beta": 0.875
+  },
+  "ringVs2": {
+   "hash": "a98c854e2876822b",
+   "ps": "ðɪ ˈɛntɪti ɪz dɪstʃˈɑːdʒɪŋ ʌŋkəntɹˈəʊləbli. ɪt kˈɑːnt hˈəʊld ɪts ˈəʊn pˈaʊə.",
+   "f0raw": 176.2,
+   "f0dry": 176.2,
+   "f0wet": 177.2,
+   "beta": 1
+  },
+  "ganVs1": {
+   "hash": "f913f4997a084025",
+   "ps": "ɪt hɐz slˈɛpt sˈɪns ðə fˈɜːst mˈɔːnɪŋ. lˈaɪf kˈanɒt kˈaɹi ɪtsˈɛlf, hˈæl. ɪt nˈiːdz sˈʌmθɪŋ lˈɪvɪŋ tə kˈaɹi ɪt.",
+   "f0raw": 119.9,
+   "f0dry": 109,
+   "f0wet": 121.6,
+   "beta": 0.989
+  },
+  "halVs1": {
+   "hash": "4884cae0e2765b69",
+   "ps": "ɪts kˈʌmɪŋ dˈaʊn. tʊ ˈʌs.",
+   "f0raw": 126.4,
+   "f0dry": 120.9,
+   "f0wet": 111,
+   "beta": 0.946
+  },
+  "nekVs1": {
+   "hash": "668fbe4d64cf0e3f",
+   "ps": "juː ɹˈiːtʃ ˌɪntʊ dˈɛθ fəɹə hˈɑːt, sɪnˈɛstɹəʊ? ðeəɹ ɪz nˈɒn. ðeə nˈɛvə wɒz.",
+   "f0raw": 104,
+   "f0dry": 74.1,
+   "f0wet": 93.1,
+   "beta": 0.817
+  },
+  "sinVs1": {
+   "hash": "cca462160afc7c0a",
+   "ps": "ˈɛvɹɪ lˈaɪf ðeə hɐz ˈɛvə bˌiːn, and ˈɔːl ɒv ɪt wɪl ˈansə tə mˌiː!",
+   "f0raw": 145.3,
+   "f0dry": 100.7,
+   "f0wet": 101,
+   "beta": 0.774
+  },
+  "ringVs3": {
+   "hash": "66ca19a20098b1f6",
+   "ps": "ðɪ ˈɛntɪti ɪz lˈiːvɪŋ hˌɪm. ɪt wɪl nˌɒt biː ɹˈuːld.",
+   "f0raw": 179.7,
+   "f0dry": 179.7,
+   "f0wet": 181,
+   "beta": 1
+  },
+  "sinVs2": {
+   "hash": "8b06f8a7ed62c892",
+   "ps": "ɪt wˈɒntɪd ɐ sˈɜːvənt. nˌɒtə mˈastə.",
+   "f0raw": 152.3,
+   "f0dry": 105,
+   "f0wet": 105.4,
+   "beta": 0.774
+  },
+  "ganVs4": {
+   "hash": "62a39b9742d93ccf",
+   "ps": "ɪt tʃˈuːzɪz, hˈæl. ɪt ˈɔːlweɪz hˈaz.",
+   "f0raw": 124.8,
+   "f0dry": 125.3,
+   "f0wet": 174.3,
+   "beta": 0.989
+  },
+  "nekVs2": {
+   "hash": "1d19c30d6036a9b1",
+   "ps": "sˌəʊ ðə lˈaɪt fˈaʊnd ɐnˈʌðə hˈand tə hˈaɪd ˈɪn. kˈʌm, ðˈɛn. aɪ wɪl tˈeɪk ɪt fɹɒm ðˈɪswˌɒn tˈuː.",
+   "f0raw": 87.7,
+   "f0dry": 70,
+   "f0wet": 82.3,
+   "beta": 0.817
+  },
+  "halVs2": {
+   "hash": "9da3f32739b12221",
+   "ps": "juːl hæv tə kˈætʃ mˌiː fˈɜːst.",
+   "f0raw": 118.1,
+   "f0dry": 106.9,
+   "f0wet": 106.9,
+   "beta": 0.946
+  },
+  "ringVs4": {
+   "hash": "3176a07d6da5d7f8",
+   "ps": "dˈamɪdʒ tə nˈɛkɹɒn: nˈɛɡlɪdʒəbəl. hiː ɪz hˈiːlɪŋ fˈastə ðɐn juː kan hˈɜːt hˌɪm.",
+   "f0raw": 185.2,
+   "f0dry": 185.2,
+   "f0wet": 169.5,
+   "beta": 1
+  },
+  "halVs3": {
+   "hash": "41309f4949e31b36",
+   "ps": "kˈʌm ˈɔn. sˈʌmθɪŋ hɐz tə ɹˈiːtʃ hˌɪm!",
+   "f0raw": 118,
+   "f0dry": 108.8,
+   "f0wet": 108.7,
+   "beta": 0.946
+  },
+  "ringVs5": {
+   "hash": "39b5654abfaa3658",
+   "ps": "ˈɪŋkʌmˌɪŋ tɹansmˈɪʃən. ɡˈanθɪt, ˌɒn ˈɜːθ.",
+   "f0raw": 184.2,
+   "f0dry": 184.2,
+   "f0wet": 187,
+   "beta": 1
+  },
+  "ganVs2": {
+   "hash": "c37f79776fb6f898",
+   "ps": "hˈæl, lˈɪsən tə mˌiː. wˈɪliəm hˈand ɪz hɪz ˈaŋkəɹ ɪn ðɪs wˈɜːld. wˌaɪl hˈand ɪz dˈɛd, nˈʌθɪŋ lˈɪvɪŋ kan hˈɑːm nˈɛkɹɒn.",
+   "f0raw": 125.7,
+   "f0dry": 121.3,
+   "f0wet": 132.9,
+   "beta": 0.989
+  },
+  "halVs4": {
+   "hash": "49f1573a0831d09a",
+   "ps": "ðˈɛn ɡˈɪv hˈænd hɪz lˈaɪf bˈæk.",
+   "f0raw": 132.9,
+   "f0dry": 122,
+   "f0wet": 121.5,
+   "beta": 0.946
+  },
+  "ganVs3": {
+   "hash": "03c1d1ef11953cfe",
+   "ps": "wɪð wˈɒt? ðə wˈaɪt lˈaɪt ɪz ɪn juː, and juː ɑːɹ ˈaʊt ðˈeə.",
+   "f0raw": 116.9,
+   "f0dry": 111.8,
+   "f0wet": 120.4,
+   "beta": 0.989
+  },
+  "halVs5": {
+   "hash": "cb4500f0958e8ea9",
+   "ps": "wɪð ˈɔːl ʌv juː. ˈɛvɹi lˈaɪt ðɛɹˈɪz, təɡˈɛðɚ. ðæts wʌt wˈaɪt ɪz.",
+   "f0raw": 112.6,
+   "f0dry": 102.8,
+   "f0wet": 120.2,
+   "beta": 0.946
+  },
+  "ganWt10": {
+   "hash": "51701a4368d85ba5",
+   "ps": "juː hˈɜːd hˌɪm. ˈɛvɹɪ lˈaɪt wiː hˈav, təɡˈɛðə, ˌɒn wˈɪliəm hˈand.",
+   "f0raw": 108.2,
+   "f0dry": 103.9,
+   "f0wet": 113,
+   "beta": 0.989
+  },
+  "sinWt10": {
+   "hash": "9bc226c397448f6d",
+   "ps": "fɔː lˈaɪf, ðˈɛn. nˌɒt fɔː hˈɪm.",
+   "f0raw": 144.3,
+   "f0dry": 100,
+   "f0wet": 100.2,
+   "beta": 0.774
+  },
+  "larWt10": {
+   "hash": "01fe95cd3a48d1d0",
+   "ps": "maɪ lˈaɪt? mˈaɪn? ˈɔn hˌɪm? …fˈaɪn. ɐ lˈɪɾəl. dʒˈʌst ɐ lˈɪɾəl.",
+   "f0raw": 131.2,
+   "f0dry": 135.7,
+   "f0wet": 138,
+   "beta": 1.14
+  },
+  "carolWt10": {
+   "hash": "be55b5e546de40a1",
+   "ps": "lˈʊk ˈæɾɪt. ɪts tˈɜːnɪŋ wˈaɪt.",
+   "f0raw": 211.3,
+   "f0dry": 198,
+   "f0wet": 199.7,
+   "beta": 0.932
+  },
+  "nekWt10": {
+   "hash": "93b957b5ef531a0e",
+   "ps": "ðeɪ kˈanɒt ɡˈɪv bˈak wɒt aɪ hav tˈeɪkən!",
+   "f0raw": 116.7,
+   "f0dry": 80.2,
+   "f0wet": 94.2,
+   "beta": 0.817
+  },
+  "ganWt11": {
+   "hash": "91b2f0a902be32a7",
+   "ps": "hˈəʊld hˌɪm, hˈæl! kˈiːp hˌɪm ˈɒf ˌʌs!",
+   "f0raw": 148.3,
+   "f0dry": 143.5,
+   "f0wet": 161.3,
+   "beta": 0.989
+  },
+  "ringWt10": {
+   "hash": "1cee7e95f3579fac",
+   "ps": "tˈɛðə sˈɛvəd. nˈɛkɹɒn kan biː hˈɑːmd.",
+   "f0raw": 171.8,
+   "f0dry": 171.8,
+   "f0wet": 173.8,
+   "beta": 1
+  },
+  "ringWt11": {
+   "hash": "1f821ccb49457679",
+   "ps": "dˈamɪdʒ ɹˈɛdʒɪstəɹɪŋ. nˌɒt ɪnˈʌf. ðeəɹ ɪz tˈuː mʌtʃ ɒv hˌɪm.",
+   "f0raw": 184.7,
+   "f0dry": 184.7,
+   "f0wet": 175.9,
+   "beta": 1
+  },
+  "halWt10": {
+   "hash": "a2703b3275f23b8f",
+   "ps": "ðˈɛn aɪ woʊnt dˈuː ðɪs ɐlˈoʊn.",
+   "f0raw": 133.2,
+   "f0dry": 126.7,
+   "f0wet": 129.4,
+   "beta": 0.946
+  },
+  "halWt11": {
+   "hash": "c97caf0e666d63e0",
+   "ps": "kˈæɹəl. ˈɪndɪɡˌoʊ. ɐtɹˈɑːsɪɾəs. wˈɔːkɚ. kˈɪləwˌɑːɡ. kˈætmə. ɹˈaɪz.",
+   "f0raw": 112.2,
+   "f0dry": 118.6,
+   "f0wet": 118.2,
+   "beta": 0.946
+  },
+  "carolWt11": {
+   "hash": "cfb9ff36e51beaab",
+   "ps": "hˈæl… aɪ kæn fˈiːl ˈɛvɹɪwˌʌn. ˈɛvɹɪwˌʌn hˌuː ˈɛvɚ lˈʌvd ˈɛnɪwˌʌn.",
+   "f0raw": 201.1,
+   "f0dry": 185.6,
+   "f0wet": 186.7,
+   "beta": 0.932
+  },
+  "igWt10": {
+   "hash": "57211f88a4681849",
+   "ps": "kˈɑː tˈɛθ. vˈaʃəɹ ˈɒɹɪn.",
+   "f0raw": 266.9,
+   "f0dry": 167.3,
+   "f0wet": 179.2,
+   "beta": 0.644
+  },
+  "atroWt11": {
+   "hash": "c000a68f40051ce1",
+   "ps": "lˈaɪf. ɪn ðiːz hˈandz.",
+   "f0raw": 121,
+   "f0dry": 75.8,
+   "f0wet": 75.8,
+   "beta": 0.77
+  },
+  "walkerWt10": {
+   "hash": "f3edd45bfe8749d7",
+   "ps": "ˈɔːl wɪl biː wˈɛl.",
+   "f0raw": 156.4,
+   "f0dry": 118.9,
+   "f0wet": 120.6,
+   "beta": 0.761
+  },
+  "kwWt10": {
+   "hash": "ea63562b3c6caea2",
+   "ps": "wʊd jɐ lˈʊk æt ðˈæt. pˈuːzɚ mˌeɪd mˌiː wˈaɪt.",
+   "f0raw": 93.2,
+   "f0dry": 53.1,
+   "f0wet": 53.1,
+   "beta": 0.733
+  },
+  "ktWt10": {
+   "hash": "317cceb96ad11705",
+   "ps": "ɪt fˈiːlz lˈaɪk ðə fˈɜːst mˈɔːnɪŋ.",
+   "f0raw": 206.4,
+   "f0dry": 182.4,
+   "f0wet": 183.8,
+   "beta": 0.875
+  },
+  "larWt11": {
+   "hash": "ae09b55ea9fc00d9",
+   "ps": "wˌɛɹz mˈaɪn? wˌɛɹ ɪz mˈaɪn?",
+   "f0raw": 145.1,
+   "f0dry": 162.4,
+   "f0wet": 167.5,
+   "beta": 1.14
+  },
+  "halWt12": {
+   "hash": "0a9e18b11069017e",
+   "ps": "ˈɔːl ʌv juː. nˈaʊ!",
+   "f0raw": 139.9,
+   "f0dry": 126.9,
+   "f0wet": 127.6,
+   "beta": 0.946
+  },
+  "kwWt11": {
+   "hash": "1ebdbcfc18e78aff",
+   "ps": "hˈoʊld ɪt, pˈuːzɚ! wiː ɡˈɑːt juː!",
+   "f0raw": 96,
+   "f0dry": 74.2,
+   "f0wet": 75.3,
+   "beta": 0.733
+  },
+  "nekWt11": {
+   "hash": "24ee3144f46f7ae1",
+   "ps": "aɪɐm ðɪ ˈɛnd ɒv ˈɛvɹɪ lˈaɪt. aɪ wɪl biː wˈeɪtɪŋ at ðɪ ˈɛnd ɒv jˈɔːz.",
+   "f0raw": 103.3,
+   "f0dry": 75.8,
+   "f0wet": 59.5,
+   "beta": 0.817
+  },
+  "ringWt13": {
+   "hash": "5db7d498c38b1baf",
+   "ps": "nˈɛkɹɒn sˈɪɡnɪtʃə: ɡˈɒn.",
+   "f0raw": 171.1,
+   "f0dry": 171.1,
+   "f0wet": 178.8,
+   "beta": 1
+  },
+  "halWt13": {
+   "hash": "fa5db751418852e9",
+   "ps": "ˈɛvɹɪθˌɪŋ ðæt ˈɛvɚ lˈɪvd hˈɪɹ. ɪts kˈʌmɪŋ bˈæk.",
+   "f0raw": 118.1,
+   "f0dry": 104.4,
+   "f0wet": 107.3,
+   "beta": 0.946
+  },
+  "carolWt12": {
+   "hash": "779254b8ecc55413",
+   "ps": "hˈæl. lˈʊk æt ðə stɹˈiːt.",
+   "f0raw": 241.8,
+   "f0dry": 230,
+   "f0wet": 232,
+   "beta": 0.932
+  },
+  "ganWt12": {
+   "hash": "cdd0522cfd9fed1d",
+   "ps": "lˈaɪf bɪɡˈan hˈiə, hˈæl. ˌɒn ˈɜːθ. ɪt wɒz nˈɛvəɹ aʊəz tə hˈaɪd.",
+   "f0raw": 127.2,
+   "f0dry": 119.8,
+   "f0wet": 130.1,
+   "beta": 0.989
+  },
+  "nekEt8": {
+   "hash": "8768c65c443a7e86",
+   "ps": "jɔː kˈaɪndz blˈʌd wɒz ˈɔːlweɪz ɪts blˈʌd. ɪt ɹɪmˈɛmbəz ðə wˈeɪ hˈəʊm.",
+   "f0raw": 92.2,
+   "f0dry": 72,
+   "f0wet": 71.6,
+   "beta": 0.817
+  },
+  "ringEt6": {
+   "hash": "97e466e6d82501ac",
+   "ps": "nˈəʊ ɪfˈɛkt. nˈʌθɪŋ aɪ hav ɹˈiːtʃɪz hˌɪm.",
+   "f0raw": 176.6,
+   "f0dry": 176.6,
+   "f0wet": 196,
+   "beta": 1
+  },
+  "nekEt10": {
+   "hash": "49a844526d7c0826",
+   "ps": "stˈand bˈak, lˈɪtəl lˈaɪt.",
+   "f0raw": 93.4,
+   "f0dry": 82,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "nekEt9": {
+   "hash": "2519c1cf3686b066",
+   "ps": "wˈeɪk. wˈeɪk and sˈiː wɒt ˈɛndz juː.",
+   "f0raw": 75.2,
+   "f0dry": 77.2,
+   "f0wet": 0,
+   "beta": 0.817
+  },
+  "ringEt7": {
+   "hash": "b29b94c1ad49f9e4",
+   "ps": "mˈas ɹˈiːdɪŋz ˈɒf ðə skˈeɪl. bˈəʊθ ɒv ðˌɛm. stˈɪl klˈaɪmɪŋ.",
+   "f0raw": 175.6,
+   "f0dry": 175.6,
+   "f0wet": 174.7,
+   "beta": 1
+  },
+  "halEt5": {
+   "hash": "69e76722103715e4",
+   "ps": "ðeɪɚ stˈɪl ɡɹˈoʊɪŋ.",
+   "f0raw": 122.7,
+   "f0dry": 114.5,
+   "f0wet": 114.8,
+   "beta": 0.946
+  },
+  "halFb1": {
+   "hash": "1fbd28183f04fbf0",
+   "ps": "wˌʌt dˈɪd ðeɪ dˈuː?",
+   "f0raw": 119.9,
+   "f0dry": 108.4,
+   "f0wet": 104.7,
+   "beta": 0.946
+  },
+  "atroFb1": {
+   "hash": "a0c240f872b9081b",
+   "ps": "ˈask jɔː ɹˈɪŋ wˌeə lˈaɪf bɪɡˈan. ɪt wɪl tˈɛl juː ˈəʊə. ɪt lˈaɪz, bɪkˈɒz ðeɪ tˈɔːt ɪt tuː.",
+   "f0raw": 115.4,
+   "f0dry": 71.4,
+   "f0wet": 71,
+   "beta": 0.77
+  },
+  "atroFb2": {
+   "hash": "994dfb2bad52c56a",
+   "ps": "bɪfˌɔː ðeəwˌɜː stˈɑːz ɪnˈʌf tə kˈaʊnt, ðeəwˌɒz wˈɒn wˈɜːld wˌeə ðə lˈaɪt bɪɡˈan. jˈɔːz.",
+   "f0raw": 113.7,
+   "f0dry": 70.3,
+   "f0wet": 70.7,
+   "beta": 0.77
+  },
+  "atroFb3": {
+   "hash": "4176d47523ac9e14",
+   "ps": "lˈaɪf. ɪt wˈəʊk ˌɒn jɔː wˈɜːld, ɐlˈəʊn, and ɪt wɒz ˈɛvɹɪθˌɪŋ.",
+   "f0raw": 110.8,
+   "f0dry": 69.4,
+   "f0wet": 69.4,
+   "beta": 0.77
+  },
+  "atroFb4": {
+   "hash": "c67868a0e606dc6e",
+   "ps": "ˈɛvɹɪθˌɪŋ ðat hɐz ˈɛvə lˈɪvd, ˈɛnɪwˌeə, kˈeɪm ˌaʊtəv ðat lˈaɪt.",
+   "f0raw": 114.9,
+   "f0dry": 70.7,
+   "f0wet": 67.5,
+   "beta": 0.77
+  },
+  "atroFb5": {
+   "hash": "2482a3844c2c5804",
+   "ps": "ðˈɛn ðeɪ kˈeɪm. smˈɔːl blˈuː mˈɛn hˌuː had ɔːlɹˌɛdi ɡˈɪvən ˌʌp fˈiːlɪŋ ˈɛnɪθˌɪŋ. ðeɪ sˈɔː wɒt ɪt wˈɒz, and ðeɪ wɜːɹ ɐfɹˈeɪd ɒv ɪt.",
+   "f0raw": 110.3,
+   "f0dry": 67.9,
+   "f0wet": 68.2,
+   "beta": 0.77
+  },
+  "atroFb6": {
+   "hash": "10ab100043346d24",
+   "ps": "sˌəʊ ðeɪ bˈɛɹid ɪt. ɪn ɐ tˈiəɹ ˌʌndə jɔː wˈɜːld, wˌeəɹ ɪt wʊd slˈiːp, and nˈɛvə tʃˈuːz ˈɛnɪwˌɒn bˌʌt ðˌɛm.",
+   "f0raw": 115.7,
+   "f0dry": 71.1,
+   "f0wet": 71.1,
+   "beta": 0.77
+  },
+  "atroFb7": {
+   "hash": "1326a87917859fc6",
+   "ps": "and ðeɪ ɹˈəʊt ɪt ɪn ðeə bˈʊk: lˈaɪf bɪɡˈan ˈɒn ˈəʊə. ˈɛvɹɪ lˈantən sˈɪns hɐz swˈɔːn baɪ ðə lˈaɪ.",
+   "f0raw": 116.9,
+   "f0dry": 69.3,
+   "f0wet": 72.1,
+   "beta": 0.77
+  },
+  "atroFb8": {
+   "hash": "c9c39fffd8f9bc62",
+   "ps": "ðat ɪz wˌaɪ ðə blˈak bˈatəɹi ɡəʊz tə jɔː wˈɜːld, lˈantən. wˌɒt nˈɛkɹɒn wˈɒnts ɪz bˈɛɹid ˈʌndəɹ ɪt.",
+   "f0raw": 108.6,
+   "f0dry": 66.9,
+   "f0wet": 67.3,
+   "beta": 0.77
+  },
+  "halFb2": {
+   "hash": "e5c623dc4169efaf",
+   "ps": "ðˈɛn ðæts wˌɛɹ wiː ˈɛnd ðˈɪs.",
+   "f0raw": 126.7,
+   "f0dry": 116.6,
+   "f0wet": 116.7,
+   "beta": 0.946
+  },
+  "atroLy10": {
+   "hash": "59f63b17cbfb61af",
+   "ps": "aɪ wɪl stˈand wɪð juː ʌntˈɪl ðə blˈak ɪz ˈɛndɪd.",
+   "f0raw": 112,
+   "f0dry": 70.6,
+   "f0wet": 71.1,
+   "beta": 0.77
+  },
+  "halVs7": {
+   "hash": "20e386ab0484428b",
+   "ps": "hiː tˈʊk ˈɔːl ʌv ɪɾ ˌʌp ðˈɛɹ wɪð hˌɪm.",
+   "f0raw": 114,
+   "f0dry": 117.6,
+   "f0wet": 101.2,
+   "beta": 0.946
+  },
+  "halVs6": {
+   "hash": "90ebf144ba1ed88d",
+   "ps": "sˈʌmθɪŋz kˈʌmɪŋ dˈaʊn. ɪts hˈɪm.",
+   "f0raw": 137.1,
+   "f0dry": 124.6,
+   "f0wet": 121.7,
+   "beta": 0.946
+  },
+  "ringNk9": {
+   "hash": "c026b97669c57cdf",
+   "ps": "fˈɔːlɪŋ. flˈaɪt ɛŋɡˈeɪdʒd.",
+   "f0raw": 182.4,
+   "f0dry": 182.4,
+   "f0wet": 182.8,
+   "beta": 1
   }
  },
  "characters": {

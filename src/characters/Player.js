@@ -531,7 +531,7 @@ export class Player {
     const pitch = this.camPitch + this.camFly * 0.28 * smooth(3, 14, speed);
     const cp = Math.cos(pitch);
     _dir.set(Math.sin(this.camYaw) * cp, Math.sin(pitch), Math.cos(this.camYaw) * cp);
-    const want = THREE.MathUtils.lerp(this.camDist, 4.0 + smooth(8, 20, speed) * 1.4, this.camFly);
+    const want = THREE.MathUtils.lerp(this.camDist, 4.0 + smooth(8, 20, speed) * 1.4, this.camFly) + (this.camExtra ?? 0); // (`camExtra`: further back, for a fight with something huge)
     let dist = want;
     if (this.physics) {
       const ray = new RAPIER.Ray(_pivot, _dir);

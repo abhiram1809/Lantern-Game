@@ -29,7 +29,7 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
 | Seven, Sapphire | `Sapphire` (`Sapphire.js`) | `gl_sapphire_v1` | ask pier strike hold trail zamaron queen predator return wheel hangar hand |
 | Eight, Fear | `Fear` (`Fear.js`, `Siege.js`, `Inside.js`, `Invasion.js`, `Rematch.js`, `Laws.js`) | `gl_fear_v1` | monday hunted amon rings capture siege parallax invasion rematch laws |
 | Nine, Rage | `Rage` (`Rage.js`, `Stray.js`, `Remnants.js`, `Verdict.js`, `Convoy.js`, `Odym.js`, `Bloodlake.js`, `Redring.js`, `Hope.js`, `Interlude.js`, `Vega.js`, `Okaara.js`, `Avarice.js`, `Sting.js`, `Orange.js`) | `gl_rage_v1` | stray remnants verdict convoy odym bloodlake redring hope interlude vega okaara avarice ryut |
-| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`, `Remembrance.js`, `Kept.js`, `Arin.js`, `Laira.js`, `Walker.js`, `Larfleeze.js`, `Nekron.js`) | `gl_night_v1` | william crypt remembrance kept arin laira walker larfleeze nekron |
+| Ten, Blackest Night | `Night` (`Night.js`, `William.js`, `Crypt.js`, `Remembrance.js`, `Kept.js`, `Arin.js`, `Laira.js`, `Walker.js`, `Larfleeze.js`, `Nekron.js`, `Entity.js`, `Vessel.js`, `White.js`, `Past.js`) | `gl_night_v1` | william crypt remembrance kept arin laira walker larfleeze nekron entity vessel white |
 | Free roam (after Six) | `FreeRoam` (`Roam.js`) | `gl_roam_v1` | world |
 
 - `world` is **free roam**, a feature of the game, not a part's chapter: opened by Part Six's end and there for every
@@ -237,7 +237,7 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   the Red Lanterns' red; `tools/figure-test.html` `sheet(name)` makes a review sheet of one), built from committed 2 M-triangle copies (`assets/raw/*-2m.glb`,
   `tools/shrink-raw.mjs`: the originals are git-ignored, over 25 MB; `Sayd.glb` is a copy of Larfleeze's, hers is
   `Sayd-Correct.glb`). Dex-Starr is a download (`characters/Cat.js`, below).
-- **Part Ten, "Blackest Night", is being built** (the user's go, 2026-12-06: my three-act outline, their answers and the four
+- **Part Ten, "Blackest Night", is built** (the user's go, 2026-12-06: my three-act outline, their answers and the four
   models they made, Nekron, Indigo-1, Arin Sur and the Entity, are in memory's `part-ten-plan`; Green Lantern only, no
   other DC heroes). Built: **`william`** (`story/William.js`, `scenes/HandHouse.js`: the Hand family's funeral home from the
   street at 2 AM, a Spanish Revival house built, not downloaded, its upstairs windows put out one at a time, `setWindow`; the
@@ -315,8 +315,44 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   when he flies at her (`player.dash`); at 100% the battle held and its dead dropped, the black lightning (`nkBolt`: wide
   shafts, not `kpBeam`'s), Nekron (the user's model, `JAW.nekron` measured between the teeth, two eye lights put in his
   sockets each frame, his scythe stood at his right with his hand on it by IK, his close-ups from his left) up the street;
+  at 100% (the user's rework, 2026-12-11) death out of the battery over the street (`nkDeath`: fx/Field.js's field, the grass
+  and flowers going, the colour draining, the ground cracking, the lights out as it reaches them, `nk.lights`), Nekron's own
+  death round him as he walks (`nk.nekDeath`); and the street torn up into the sky as an island (`nkUplift`, scenes/Island.js:
+  the world drops away under it, `isle.lift(drop)`, 300 m; Coastville's lights going out under it, `isle.darkness(r)`);
   William Hand (`blackHand`) out of the rubble to a knee before him; the green through him; "Rise", the street's dead
-  up out of the ground again; a "to be continued" card (Next: the Entity); `tools/nekron-bot.js`). The ally mind's floor is the
+  up out of the ground again (death where each comes up); on (played on) into `entity`; `nkAfter` puts the island as it
+  leaves it for a chapter started from its own checkpoint; `tools/nekron-bot.js`) and **`entity`** (`story/Entity.js`, prefix
+  `et`, on the island as `nekron` leaves it: every leader's beam through Nekron for nothing (their ring arms up by IK, `etAim`;
+  Indigo-1's staff aimed, `staff.aim`); his scythe through Scar, and her held up in the air before him while her blood's
+  drawn out of her in streams (dark things in them) into a ring that writes itself over the street (`etBloodFx`, `etBleed`:
+  the Guardians' glyphs round it, the Black Lanterns' mark in it), her body to ash; the ring flares and tears open
+  (fx/Breach.js: a ragged opening and through it a pocket of its own, a scene drawn with the game's camera into a target and
+  shown by the screen's place, roots of light in to the chrysalis deep inside; `field.keep` leaves its colour alone); his
+  chains (`crDarkBeam`, both sides of the opening) dragging it out while you can't stop him (played, `etDrag`: a target that
+  does nothing and says so, `etNoEffect`; close to him he throws you off, `etThrow`); the chrysalis down on the street, the
+  cage cracking, the Entity forced out of it screaming, its life thrown over the street (`etForced`); and both growing past
+  the houses and up off the island into the sky (`etGrow`; `etGiants` keeps them there, 3 km tall, 2.3 km off, out of the
+  fog, a dark sprite behind him and a halo behind it); on into `vessel`; `tools/vessel-bot.js`) and **`vessel`**
+  (`story/Vessel.js`, prefix `vs`: Kilowog and Katma down out of the sky; the Entity's light lashing out over the island,
+  life where it strikes; its column down onto the street, the Entity's shape going out of the sky; Hal to it and Sinestro
+  shoving him out of it (`throwTo`); Sinestro white (`whiteLantern`) up it, growing; out among the galaxies (scenes/Cosmos.js,
+  `vsCosmosIn`/`vsCosmosOut`: the street's rigs carried there and back, `vsTitan`) his hand into Nekron's ribs for his heart
+  (`vsHeart`), the black up his arm, the light leaving him (his palette back, `et.palette`), him down onto the street; the
+  light to Hal (`setWhite`, `vsWhite`: the aura, the tethers, the shield and every construct white each frame) and up it;
+  the fight among the galaxies, played: Nekron three times his size (`TITAN`), a dynamic body the blows find (`vs.tg`),
+  four moves with tells (`vsBossStart`: the scythe's sweep, black bolts, his hand, a nova), every move killing stars where it
+  goes; `sealed` he barely marks and heals at once; `player.camExtra` puts the camera back for something that big; Ganthet's
+  word, through the ring: Hand is his anchor) and **`white`** (`story/White.js`, prefix `wt`, the part's last: every lantern
+  on the island round Hand, their lights into one ball over him (`wtGather`), held off him among the galaxies while it fills
+  (played, `wtHoldOff`); white, into him: "William Hand of Earth… live", the black off him, his tether up to Nekron snapping
+  (`wtLive`); Nekron hurt now, slowly (played, `cut`); six white rings out of Hal's to Carol, Indigo-1, Atrocitus, Walker,
+  Kilowog and Katma (the user's six), each whitened (`wtWhiten`) and up into the sky (`wtRings`); seven beams on him, held
+  (played, `wtBanish`: Laira's hold's way); into the dark between the galaxies (`wtBanished`), the life wave after him
+  (`cosmos.wave`); the island: life out over it from the street, the dead at rest (`wtRest`), the city's lights back
+  (`isle.relight`), the dawn (`street.dawn`), the six back round him; THE END, to free roam (the banishment ends the part,
+  the user's); `tools/vessel-bot.js` `fight`, `hold`). Atrocitus's telling of the Guardians' lie in `laira` is
+  `story/Past.js` (prefix `fb`, `fbTell`: scenes/Primordial.js, the young Earth from orbit and its shore; six Guardians
+  bury the first light in the crack; the Book of Oa, `lwBook`, written in orbit before the world; his red at the edges). The ally mind's floor is the
   chapter's (`kp.floorY`: Kept's plaza is 6 m up, and on Korugar ours hovered over it).
   **Indigo-1**: `createIndigo`, her staff (`indigo_staff`, the sheet's piece) through her right fist each frame after the IK
   (`mpStaff`: the gym's `fingerBones` and `grip` round the shaft, the hand turned thumb up by `showHand`), her ring
@@ -345,7 +381,10 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   (`arin_sur`, `arin_sur_dead`, 1.8 m, one sheet), their arms given; the sheets' other pieces built as plain meshes by
   build-assets' `PIECES` (`indigo_staff`, `indigo_ring`, `nekron_scythe`: the sheet's scale, their maps cut to their part of the
   atlas). The Entity (`Life-Entity-2m.glb`: not Tripo, named parts: the chrysalis, a sleeper in a woven cage under a veil, and
-  the winged form with its eyes, knee lights and wing overlays, facing +Z) isn't built yet: its wings want bones of their own.
+  the winged form with its eyes, knee lights and wing overlays, facing +Z) is two models cut by `tools/build-entity.mjs`
+  (`entity_chrysalis.glb` 2.6 m, `entity.glb` 3.3 m) with no rig: `characters/Entity.js` bends the wings in the vertex shader
+  about a hinge at each shoulder blade (`spread`, `beat`), and both come apart into light (`dissolve`); `tools/entity-test.html`
+  `shots(name, { spread, beat, diss, which })`.
 - **Each Corps wears its own symbol, never the Green Lantern's recoloured** (the user, 2026-11-29). Abin Sur's scan has the
   Green Lantern emblem sculpted on its chest; a paint layer (`Characters.js` `paintEmblem`: a disc in the bind pose, the
   symbol's mask, the relief's light and occlusion taken off inside it) puts another over it. Every figure from his scan has
@@ -441,6 +480,7 @@ npm run build      # production build to dist/; must be clean
 npm run assets     # tools/build-assets.mjs: assets/raw/*.glb → public/models/*.glb, rigged (ONLY=name, DEBUG_DIR=dir)
 npm run props      # tools/build-props.mjs: assets/props/*.glb → public/models/props/, and CREDITS.md
 npm run parallax   # tools/build-parallax.mjs: Parallax's hinged pieces → public/models/parallax.glb (DEBUG=1)
+node tools/build-entity.mjs   # the Life Entity's two figures → public/models/entity.glb, entity_chrysalis.glb (DEBUG=1)
 npm run people     # tools/build-people.mjs: Rocketbox avatars → public/models/people/ (FETCH=1 downloads)
                    # (both, and fetch-textures, write KTX2 textures with basisu: brew install basis_universal)
 npm run voices     # tools/build-voices.mjs: lines.js → public/voices/*.mp3 + manifest.json (ONLY=keys, WHO=chars, FORCE=1)
@@ -472,7 +512,7 @@ src/main.js        boot, title / Continue / Parts / Chapters, loading plans, win
 src/engine/        Engine (renderer, post chain), Input, Gamepad (the controller), Physics (Rapier), CameraDirector,
                    Time (game-time waits and tweens), Audio (synth), Voice (clips, mouth curve), Save, Slice (building in
                    slices), Ktx2 (the compressed textures' loader)
-src/characters/    Rig + Animator, IK, Mocap, Poses, Player (walk + flight), Characters (scans, shaders, JAW), Parallax, Cat (Dex-Starr),
+src/characters/    Rig + Animator, IK, Mocap, Poses, Player (walk + flight), Characters (scans, shaders, JAW), Parallax, Cat (Dex-Starr), Entity (the Life Entity),
                    BodyLanguage, Guardian/Robe/HairCards, FlightSuit, People (Rocketbox)
 src/powers/        RingPowers (charge, health, wheel, aim, guard, constructs), Constructs (list, shaders, geometry)
 src/scenes/        Bedroom, Dream (+ Inside: Part Eight's), Hyperspace, CrashSite (the lake), Space, Oa + Hall + Battery + Crown, Ferris (the field, the
@@ -483,7 +523,9 @@ src/scenes/        Bedroom, Dream (+ Inside: Part Eight's), Hyperspace, CrashSit
                    (Part Nine's lake of blood on Ysmault, the Red Lanterns' battery), Vega (Part Nine's Vega system: open
                    space, Okaara, the pact's markers), Okaara (Larfleeze's world: the hoard, the great heap, the palace),
                    Ryut (Part Nine's sting: the ash plain, the black battery), HandHouse (Part Ten: the funeral home from the
-                   street), Crypt (Part Ten: the crypt of the Corps under Oa), DayCycle
+                   street), Island (Part Ten: the street as an island, Coastville under it), Cosmos (Part Ten: the galaxies,
+                   their stars reading the field), Primordial (Part Ten: the young Earth), Crypt (Part Ten: the crypt of the Corps
+                   under Oa), DayCycle
 src/city/          Coast City: Layout (the map), Plan (blocks, streets), Kit, Building, Signs (+ SignWorker, SignDraw,
                    SignDrawWorker), Ahead + OffThread + CityWorker (the build's work in workers), HalsBlock,
                    Interiors, Shops, Stock (the shops' products), HalsHome (Las Palmas), Homes (the residential streets),
@@ -497,7 +539,7 @@ src/enemies/       Drones, Sinestro, Hammond, Atrocitus, Thunderers, StarSapphir
 src/vehicles/      Drive (the car, raycast vehicle), Jet (flight model, mouse aim)
 src/story/         one file per part (table above), Voyage, Roam (free roam), CityLife, DinerLife, KorugarLife,
                    Siege, Inside, Invasion, Rematch and Laws (Part Eight's siege of Oa, what's inside Hal, Coast City,
-                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt + Remembrance + Kept + Arin + Laira + Walker + Larfleeze + Nekron (Part Ten), Rising (how
+                   Sinestro, the new laws; mixed into Fear), Night + William + Crypt + Remembrance + Kept + Arin + Laira + Walker + Larfleeze + Nekron + Entity + Vessel + White + Past (Part Ten), Rising (how
                    Part Ten's dead come up), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
                    blue ring's hope key against the orange light), Brawl (the fist fight: two boxers on the gym's Body),
                    Life, Work, Emergencies, Pressure, Trap, Album, Gym (the gym's workouts), Shopping (taking, carrying,
@@ -512,12 +554,13 @@ tools/             asset, prop, people and voice builders, autorig, debug render
                    shop-test.js (into a shop, aim, take, pay), prep-products.mjs (the products' downloads cut down),
                    build-parallax.mjs, siege-bot.js, inside-bot.js, invasion-bot.js, rematch-bot.js, laws-bot.js, arkillo-bot.js,
                    window-shots.js (captures of a chapter between two lines: `run({ start, stop, every, prefix })`),
-                   convoy-bot.js, stray-bot.js, crypt-bot.js, remembrance-bot.js, kept-bot.js, arin-bot.js, laira-bot.js, walker-bot.js, larfleeze-bot.js, nekron-bot.js, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
+                   convoy-bot.js, stray-bot.js, crypt-bot.js, remembrance-bot.js, kept-bot.js, arin-bot.js, laira-bot.js, walker-bot.js, larfleeze-bot.js, nekron-bot.js, vessel-bot.js (the vessel's and the White Lanterns' fights and hold), entity-test.html, cosmos-test.html (the galaxies), primordial-test.html (the young Earth), build-entity.mjs, hope-bot.js, interlude-bot.js, vega-bot.js, okaara-bot.js, avarice-bot.js, remnants-bot.js (Varva and the verdict), odym-bot.js, bloodlake-bot.js, cat-test.html,
                    figure-test.html (a scan as the game makes it: `sheet(name)`, `close`, `ringShot`), build-cat.mjs, shrink-raw.mjs (a raw scan cut under 25 MB),
                    check-js.mjs (a module's early errors: `node --experimental-vm-modules tools/check-js.mjs <files>`),
                    head-shots.js (a figure's head from the review views: `heads(prefix, rig)`), blast-test.js (the
                    Energy Blast on Oa's range, `#range`: `run({ far, ground })`), load-probe.js (a chapter's load, stage
-                   by stage, over several reloads)
+                   by stage, over several reloads), smoke-bot.js (`run()` at `/?r=N#id`: that a chapter still starts,
+                   six seconds of it stepped, its scene, any card, the console's errors)
 ```
 
 ### Boot and loading
@@ -572,6 +615,15 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   choke, and a scene's own `uSat` / `uContrast` from `scene.userData.grade`, set by `setScene`). Resolution adapts
   to the frame rate, the samples going to 2× before any resolution; `localStorage.gl_res` and `gl_msaa` fix them,
   `gl_ao = '0'` turns the AO off.
+- **Death and life** (Part Ten, `fx/Field.js`): a `LifeField` is a map over the ground (death in r, life past itself in g),
+  painted each frame by its sources (`add({ at, r, death, life })`, ragged fronts) and kept. A scene with
+  `userData.field` has every pixel's colour taken by where it is (ScenePass's copy, from the depth: drained and the ground
+  cracked under death, flooded under life; light far brighter than white keeps its colour; `field.keep` a sphere left alone;
+  `field.holds`, up to ten feet-and-reach, the Lanterns whose rings hold it off them: `Nekron.js` `nkHolds` each frame);
+  `fx/Meadow.js`'s grass and flowers read it in their vertex shaders (dying, lying down, shut; growing, open, the dormant ones
+  up out of the street as buds that then open; two kinds of flower, a draw each: daisies and five-petalled cups);
+  `field.at(x, z)` is a coarse CPU copy (the street's lights going out, `HandHouse.lights`). The galaxies' stars
+  (scenes/Cosmos.js) read a field of their own.
 - Each frame's matrices are worked out only where something can be drawn (`Engine.js` `updateDrawn`: hidden
   subtrees are skipped, marked to update when next seen). Between frames, read a hidden object's place only after
   `updateWorldMatrix(true, false)` (as `getWorldPosition` does).
@@ -1000,6 +1052,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - `sgHold(pose)` wraps the pose in `still()` itself: pass `POSES.hover`, not `still(POSES.hover)` (copyPose threw).
 - A cable-stayed bridge's stays are colliders: wreckers hung round a tower's head pulled the fight, the player and the
   camera into the fans of cables. A FearCorps post says where its wreckers hang (`slot`, `reach`).
+- A `Fire`'s smoke is a linear grey that reads as smoke by day; against a night sky that grey is a pale column, a
+  searchlight's beam over every fire on Korugar's plaza. At night give it `smokeColor` near black.
 - A `Fire` makes its own `PointLight`: in a scene with a `LampPool` (Coast City), `lamps.adopt(fire.light)`, or each fire
   recompiles every material and lights every pixel.
 - A light with no falloff (`decay` 0, Oa's battery's) over glossy black glass (Qward's) lays a sheet of its colour across
@@ -1035,8 +1089,29 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   `Gamepad.js` (`LAYOUTS`, `where()`, `MENUS`), and a new hint's keys need `GLYPHS`.
 
 **Story flow**
+- Particles' `gravity` is up: a positive one rises (the island's falling soil and water went up into the sky). Falling
+  things want a negative one.
+- `powers.attach` makes the ring's aura again, green: a light that isn't green (the White Lantern's) sets it each frame
+  (`vsWhite`), with the construct tethers' `uColor`, the shield and the grade's flash colour.
+- The field's grade (fx/Field.js) takes a pixel by where it is in the world, whatever's drawn there: the tear's other place,
+  drawn on a plane over dead ground, came out grey. What keeps its own colour sets `field.keep`.
+- The street's sky dome (320 m) writes no depth: what's far past it draws over it (the giants, Coastville 300 m down). Its
+  stars (300 m) draw in front of a giant 2 km off, which reads as out among them.
+- A scan is one material over one texture: whitening a figure whitens its face too (`wtWhiten` keeps the colour to 38% and
+  puts the rest in a glow, a halo and a light).
 - Taken out of the player's hands in the air (a cut mid-flight), Hal is let down to the floor by the ring: hold him where he
   is through the cut (`player.place` each frame) and `player.airborne` after, or the next fight starts 36 m below it (the crypt).
+- A FearCorps breaker hangs 1.3 m and its hips under its post's `anchor` (made for the crypt's seal, overhead), and tears at
+  `DEAD.tear`, the seal's slow rate: a post beside them puts the anchor on its surface at hand height (the chrysalis's, a
+  metre out, kept them off it for good behind its ball collider) and gives a `drain` (1.8 for the chrysalis) to matter. And
+  a post in the battle's `towers` is a column to `keep`: every goal within `col.r + 3` of it is pushed out (the siege's
+  towers), so a post the dead must touch sets `top` and `col.top` far below the floor (`Entity.js` `et.post`).
+- A checkpoint's `prepare` build runs before the ring is made (`Night.prepare` makes it after): a chapter's build that calls
+  `putOnSuit` throws there. Make the suit (`createHal`), don't put it on.
+- A chapter's lights add up under the bloom: the Entity's lamp at 7 under the chrysalis, three light columns and a halo at
+  0.45 turned every shot of it white. Keep a glowing figure's lamp before it and above, its glow under its own emissive, one
+  thin column, a halo under 0.2 (`Entity.js` `LIGHT`).
+- `beaten()` sets a member's `alive` false at once, before it falls: wait on `lying` to act on the body lying down.
 - A FearCorps post's `wreckers` is counted up every frame by whoever's chaining it and zeroed only for the posts in the
   battle's `towers`: the crypt's seal wasn't in them (there they'd steer the dead off it), its count ran into the thousands
   and the leaves, rattled by it, spun by tens of radians every frame round Hal. A post kept out of `towers` is read and
@@ -1150,7 +1225,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   columns; beware big sprites and close lenses.
 - Huge ground planes z-fight: cut them into tiles (`flat()`), near plane 0.1 outdoors, nothing layered
   1 mm apart. Move a following shadow box in whole texels (`Ferris.focus`).
-- Anti-alias procedural lines and windows with `fwidth` and fade sub-pixel patterns to their average;
+- Anti-alias procedural lines and windows with `fwidth` and fade sub-pixel patterns to their average, what's random per
+  window too (which are lit: the far towers at night glittered with it, `Stream.js` `buildFar`);
   paint canvas glow maps on opaque black (transparent canvases upload un-premultiplied).
 - `onBeforeCompile` reading `instanceMatrix` needs `#ifdef USE_INSTANCING`; `Material.clone()` drops
   `onBeforeCompile`. Adding or removing a light recompiles every material.
@@ -1172,6 +1248,11 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   burns a white spot into the hand's close-up: put it 25-30 cm over it (Hand's ring).
 - A figure's light kept at its head or body lights it from inside: Laira's chin, throat and shoulders burned turning red,
   and the cat's coat went salmon. Keep it off them (in front and above).
+- Two materials whose `onBeforeCompile` is one function's source get one program: a define it sets (Meadow's `FL_CUP`) was
+  the first material's for both. Give each its own `customProgramCacheKey`.
+- A cutscene camera inside a box house showed nothing wrong while the house was a box (its faces culled from inside); once
+  it had eaves and a porch hood they filled the frame (Vessel's lash shot stood in a far-side house). Place cameras by the
+  street's houses (`HandHouse.js` `streetHouses`), not by eye.
 - three.js leaves out a shader define whose value is `false` (`#define X false` never appears, and `X ? a : b`
   doesn't compile): give defines 0 or 1. A shader that fails to compile draws nothing and logs little.
 - An impostor painted into a texture: draw it premultiplied on clear black, and divide by alpha when sampling,
@@ -1180,7 +1261,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
 - A sky-lit scene lights its interiors with the sky too (Korugar's tavern went orange by day, violet at night):
   damp the image light and turn the hemisphere fill to the room's own colour while the camera's inside
   (`Korugar.update`, `lightBase`). Code that saves a scene's light values must read the base, not the damped.
-- GLSL in a JS template literal: a backtick in a shader comment ends the string; `half` is a reserved word.
+- GLSL in a JS template literal: a backtick in a shader comment ends the string; `half`, `out`, `in` and `sample` are reserved
+  words (a palm's patch named a variable `out` and every palm on the island vanished).
 - three r187 has no `PCFSoftShadowMap` (it warns and uses PCF): softness is `shadow.radius` on `PCFShadowMap`.
 - r187's `vColor` is a vec4: a shader replacing `color_vertex` writes `vColor = vec4(1.0); vColor.rgb *= …`.
 - WebGL answers occlusion (and timer) queries only after control returns to the browser: a test that renders frames
@@ -1242,6 +1324,13 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   upper lip and half the mouth wide: the jaw looked long one moment and short the next. `soft` is the ramp under the seam
   (6 mm by default): Sayd's 6 mm stretched her lower lip into a pale band; under 3 mm the mouth's inside is darkened, the lit
   colour too (the lips' specular showed pale shapes in it).
+- The autorig finds the neck as the narrowest slice between 0.8 and 0.93 of the height: Arin Sur's (dead) long locks and tall
+  skull put it at 1.67 m, inside her hair, so her neck joint sat at her mouth and every turn of her head sheared her face
+  there (the user's "plenty of visual bugs"). A head that big or a figure that short needs `neckMid` given (hers 0.758), and a
+  jaw modelled dropped needs `chin` given (Indigo-1's chin was half the neck's and stretched when her neck bent back in
+  flight). Look at `inspect-weights.mjs` for every new scan: the face down to the chin solid red.
+- A bone-placed light (an eye's sprite) goes on the bone, its offset worked out in the bind pose (`worldToLocal` of the
+  mesh's `localToWorld`): put each frame at a height off the feet, Nekron's rode up over his skull when his walk lowered him.
 - A `bind` box that stops at the autorig's neck blend leaves a band of the chest's weight across the face above it:
   Warth's boxes ended at 1.95 m, the blend's foot, and the trunk's root stretched into a sheet whenever he nodded talking.
   Run a face's boxes up into the head's own weights (`inspect-weights.mjs` shows the band green).
@@ -1370,14 +1459,32 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   are put away (the plaza's empty but for the dead); the six dead are Korugarians of Abin Sur's scan; Abin and Arin are lit
   by lamps of their own, since black on that plaza showed nothing; the ball of four lights is a white construct sphere, and
   the wet plaza still mirrors its lamp as a spot under it; nobody's pushed back by the hold, only the ball moves; the rings
-  flying off are glints with dotted trails; Arin's mouth isn't checked in close-up.
+  flying off are glints with dotted trails. Arin's jaw (`JAW.arin_sur_dead`) doesn't visibly move in close-up, even with
+  `uJaw` held at 5 (2026-12-11): her program has the hinge, the uniform reaches it, ~1,500 vertices are weighted by the CPU's
+  copy of its formula; the cause isn't found (her meshes are scaled 0.49 in her file: look there first).
 - Part Ten's `nekron` (2026-12-07): run end to end by script (`tools/nekron-bot.js`: flown at Scar and thrown off, then the
   fight, all twelve of the dead ended in the 72 s the charge takes, Hal's health down to 70-79) from `#nekron`, checked in
   captures; not played by hand, voices timed off, and not played on from `larfleeze`. The charge climbs on a clock whatever
-  he does (there's no stopping it: the story's); Scar can't be fought, only thrown off from; the house's rubble is boxes
-  with no colliders (the battery's foot has one); Nekron's walk is his loco at a walk, his hand on the scythe by IK with no
+  he does (there's no stopping it: the story's); Scar can't be fought, only thrown off from; the house's rubble is the rock
+  pack's stones as plaster and tile, with snapped rafters (a box collider each, merged by material); Nekron's walk is his loco at a walk, his hand on the scythe by IK with no
   fingers; the dead rising at "Rise" are the street's twelve again, up out of the ground where they fell; the black
-  lightning is five straight shafts; no civilians in the street (the flare to draw the dead off people is still to come).
+  lightning is five straight shafts; no civilians in the street.
+- Part Ten's rework of its ending (2026-12-11, the user's draft, built while they slept): `nekron`'s hundred percent, `entity`,
+  `vessel` and `white`, and the flashback in `laira`, run end to end by script (`tools/nekron-bot.js`, `tools/vessel-bot.js`,
+  `tools/laira-bot.js`) from their hashes and played on from `nekron` through `entity`, `vessel` and `white` to the end card;
+  checked in captures; not played by hand, voices rendered but timed off. The island's underside is one noise-lumped cone; Coastville
+  under it is instanced boxes, hip roofs and crowns, its lamps points, its streets drawn in the ground's shader (no
+  colliders: off the island Hal flies or falls); the death's cracks and drained colour are a screen pass by world position,
+  the grass and flowers are instanced cards, no other plant dies or grows (the palms only drain). Scar's blood is tubes along
+  curves with lumps in them, no wound; the tear's pocket is its own little scene (fog, roots of light, sprites), the
+  chrysalis in it a second copy; Nekron's chains are instanced links, taut and shivering, with no sag or collision. The growth is the rigs scaled (the Entity's wings bend in
+  its shader at any size); the giants in the island's sky are the same rigs 1,250 and 960 times up, 2.3 km off, out of the
+  fog. Sinestro's hand into Nekron's chest is an IK reach to his chest bone and a beating black shape there (his ribs don't
+  open). The cosmic fights are a story's state machine (`vsBossStart`): the bot guarding every tell was never under 121
+  health; how a player who doesn't guard fares is untested beyond the floor (20). The White Lanterns are their own colours
+  pulled to white with a glow (their uniforms aren't repainted, no White Lantern symbol but Hal's); the banishment's dark is
+  a disc with a violet rim, Nekron pulled into it under a white dissolve. The flashback's Guardians are six of Guardian.js's
+  figures, their hands to the crack by IK; the Book is Laws.js's pages of light.
 - Part Ten's `walker` and `larfleeze` (2026-12-07): run end to end by script (`tools/walker-bot.js`: the walk 8 s, E at
   Walker; `tools/larfleeze-bot.js`) from their hashes, checked in captures; not played by hand, voices timed off, and not
   played on from the chapter before each. Both are short and mostly talk: Odym has a walk and one E, Okaara none. Walker's
@@ -1558,9 +1665,7 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   nod. A cooler's door doesn't open (his hand stops at the glass). The cases' pastries and the bar's bottles aren't
   taken (bought over the counter; Gus's); the produce heaps aren't physical. What he walked out with, or broke, is
   remembered for the session only.
-- Coast City's `player.ground` is `() => 0` (`Roam.js`, `Coast.js`): on a raised floor (a shop's, 15 cm; a pavement)
-  the foot IK drops his hips to the street's level and he walks with bent knees. The gym sets its floor for its
-  workouts only. The gym's workouts (`Gym.js`) are checked in captures and by script, not played by hand; the jump
+- The gym's workouts (`Gym.js`) are checked in captures and by script, not played by hand; the jump
   rope's handles are built (cylinders), the rope a tube drawn each frame; a glove's wide cuff shows the wrist.
 - Performance still to do (2026-11-25, with Las Palmas, the residential streets and the shops' stock: Hal's street at
   11 PM 336 static draws, 529 k shadow triangles, car by day 295, downtown 6 PM 164; their times not taken clean, the
@@ -1570,7 +1675,8 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   trees). Scans have no detail levels in the main pass (a Korugarian is 90 k triangles up
   close); Korugar's built props are ~370 draws of small boxes. The counter's GPU time
   hasn't been read in a visible window (a hidden pane's is meaningless).
-- Light: the suit reads dark at night away from lamps (no rim light yet); Coast City's shop and diner
+- Light: the suit reads dark at night away from lamps: the characters' shader has a rim of the night's light (`u.uRim`,
+  `uRimCol`, off by default), on for Hal's suit on Part Ten's island only; Coast City's shop and diner
   interiors are lit by the sky like the street (only Korugar's tavern damps it). Nothing past the sun's 120 m
   box casts a shadow (downtown from the air is unshadowed). The tyre tracks are faint, and downtown's towers at
   night glow into a haze under the bloom. The polish pass was checked in captures, not played.

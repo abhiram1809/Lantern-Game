@@ -122,6 +122,10 @@ const FRAG = /* glsl */ `
 `;
 
 const GREEN = new THREE.Color(0.05, 0.72, 0.2), RIM = new THREE.Color(0.16, 1.45, 0.42);
+// the light new constructs are made in (the ring's own green, unless a story's changed it: the White Lantern's white,
+// story/Vessel.js): so a construct's first frame is already the right colour
+const LIGHT_NOW = { color: GREEN.clone(), rim: RIM.clone() };
+export function constructLight(color = GREEN, rim = RIM) { LIGHT_NOW.color.copy(color); LIGHT_NOW.rim.copy(rim); }
 // the yellow light of fear (Sinestro's, from Part Six), and a construct turned to it
 export const FEAR = { color: new THREE.Color(0.75, 0.46, 0.02), rim: new THREE.Color(1.5, 0.95, 0.1), spark: [[5, 3.4, 0.5, 1], [1.2, 0.6, 0.05, 0]], light: 0xffc040 };
 export function fearLight(group) {
@@ -136,14 +140,16 @@ export function rageLight(group) {
   if (group.userData.trailU) group.userData.trailU.uTrail.value.set(1.2, 0.08, 0.03);
   return group;
 }
-const GHOST = new THREE.Color(0.4, 1.3, 0.95), BAD = new THREE.Color(1.5, 0.3, 0.16);
+const GHOST = new THREE.Color(0.4, 1.3, 0.95), BAD = new THREE.Color(1.5, 0.3, 0.16), GHOST0 = GHOST.clone();
+// (and where the next one would go, its ghost, in the same light)
+export function constructGhost(color = GHOST0) { GHOST.copy(color); }
 
 function uniforms(opts) {
   return {
     uTime: { value: 0 }, uForm: { value: 1 }, uOpacity: { value: 1 }, uGhost: { value: 0 }, uOutline: { value: 0 },
     uPattern: { value: 0 }, uScale: { value: 0.25 }, uEmblem: { value: 0 }, uInflate: { value: 0 },
     uHit: { value: 0 }, uHitPos: { value: new THREE.Vector3() }, uFadeZ: { value: new THREE.Vector2(0, 0) },
-    uColor: { value: GREEN.clone() }, uRim: { value: RIM.clone() },
+    uColor: { value: LIGHT_NOW.color.clone() }, uRim: { value: LIGHT_NOW.rim.clone() },
     ...Object.fromEntries(Object.entries(opts).map(([k, v]) => [k, { value: v }])),
   };
 }
@@ -462,11 +468,11 @@ export function wallGeometry() {
 // Thin additive beam between two points (the ring's tether to a construct).
 export function createBeam(radius = 0.035) {
   const geo = new THREE.CylinderGeometry(radius, radius, 1, 10, 1, true).translate(0, 0.5, 0);
-  const u = { uTime: { value: 0 }, uOpacity: { value: 0 } };
+  const u = { uTime: { value: 0 }, uOpacity: { value: 0 }, uColor: { value: new THREE.Color(0.5, 3.0, 1.2) } }; // (the white light's is white: story/Vessel.js)
   const mat = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying float vT; varying vec3 vN, vV; void main(){ vT = position.y; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform float uTime, uOpacity; varying float vT; varying vec3 vN, vV; void main(){ float c = pow(abs(dot(normalize(vN), normalize(vV))), 1.5); float pulse = 0.65 + 0.35 * sin(vT * 30.0 - uTime * 40.0); gl_FragColor = vec4(vec3(0.5, 3.0, 1.2) * c * pulse * uOpacity, 1.0); }',
+    fragmentShader: 'uniform float uTime, uOpacity; uniform vec3 uColor; varying float vT; varying vec3 vN, vV; void main(){ float c = pow(abs(dot(normalize(vN), normalize(vV))), 1.5); float pulse = 0.65 + 0.35 * sin(vT * 30.0 - uTime * 40.0); gl_FragColor = vec4(uColor * c * pulse * uOpacity, 1.0); }',
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 23;

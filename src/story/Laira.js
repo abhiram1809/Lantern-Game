@@ -50,8 +50,17 @@ export const LairaChapter = {
     stage('props', 1);
     stage('scene', 0);
     await this.lyFor();
+    stage('scene', 0.7);
+    // (the past Atrocitus tells at the end, story/Past.js, built now: cut to in the middle of the talk, it would be built
+    // in the dark there and its first shots would stutter while they compiled)
+    await this.fbFor?.().catch(console.warn);
     stage('scene', 1);
-    await this.warmUp(this.ly.z.scene, null, [this.ly.z.scene], (k) => stage('shaders', k), { near: BODY_AT, radius: 120 });
+    await this.warmUp(this.ly.z.scene, null, [this.ly.z.scene], (k) => stage('shaders', k * (this.fb ? 0.75 : 1)), { near: BODY_AT, radius: 120 });
+    if (this.fb) {
+      for (const g of this.fb.gs) g.root.visible = true;
+      await this.warmUp(this.fb.set.scene, null, [this.fb.set.scene], (k) => stage('shaders', 0.75 + 0.25 * k));
+      for (const g of this.fb.gs) g.root.visible = false;
+    }
   },
 
   async lyFor() {
@@ -704,6 +713,17 @@ export const LairaChapter = {
       a.anim.lookAt(this.headOf(player.rig), 0.6);
       this.arkClose?.({ rig: a.rig, yaw: a.yaw }, 1.0, 1, 3.0);
       await this.say('atroLy8');
+      // what they did: his telling, as it happened (story/Past.js; the user's rework, 2026-12-11)
+      this.halClose(1.0);
+      await this.say('halFb1');
+      this.arkClose?.({ rig: a.rig, yaw: a.yaw }, 1.0, -1, 3.2);
+      await this.say('atroFb1');
+      await this.fbTell(() => { this.arkClose?.({ rig: a.rig, yaw: a.yaw }, 0.05, 1, 3.0); });
+      await this.say('atroFb8');
+      this.halClose(1.0);
+      await this.say('halFb2');
+      this.arkClose?.({ rig: a.rig, yaw: a.yaw }, 1.0, 1, 3.0);
+      await this.say('atroLy10');
       await this.say('atroLy9');
     }
     if (s) { s.anim.lookAt(() => a?.rig.bonePosition('head', V(0, 0, 0)) ?? s.head(), 0.6); this.qwClose(s, 1.0, -1); await this.lySay(s, 'sinLy3'); }

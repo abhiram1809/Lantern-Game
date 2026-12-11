@@ -164,6 +164,9 @@ export const NIGHT_CHECKPOINTS = [
   { id: 'walker', label: 'Odym', clock: 'ODYM · THE BLUE LANTERNS’ BATTERY' },
   { id: 'larfleeze', label: 'Okaara', clock: 'OKAARA · THE GREAT HEAP' },
   { id: 'nekron', label: 'Nekron', clock: 'COAST CITY · 2:10 AM' },
+  { id: 'entity', label: 'The Entity', clock: 'COAST CITY · 2:30 AM' },
+  { id: 'vessel', label: 'The Vessel', clock: 'COAST CITY · 2:40 AM' },
+  { id: 'white', label: 'The White Lanterns', clock: 'COAST CITY · 3:00 AM' },
 ];
 
 function readCookie(key) {

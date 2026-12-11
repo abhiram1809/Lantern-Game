@@ -6,7 +6,7 @@ import { createRing, createIndigo, deadPerson, deadPersonK } from '../characters
 import { loadPeople, createPerson } from '../characters/People.js';
 import { Animator } from '../characters/Rig.js';
 import { MocapClip } from '../characters/Mocap.js';
-import { makePose, still, copyPose, POSES } from '../characters/Poses.js';
+import { makePose, still, copyPose, POSES, igFlight } from '../characters/Poses.js';
 import { Particles } from '../fx/Particles.js';
 import { glowTexture, noiseTexture } from '../fx/Textures.js';
 import { constructInfo } from '../powers/Constructs.js';
@@ -80,6 +80,7 @@ export const MP_PROPS = ['ship_bell', 'bouquet', 'gravecandle', 'photoframe', 'f
 const SIT_GRASS = makePose({ hy: -0.76, sx: 0.12, cx: 0.05, nx: 0.12, lLx: -2.6, kL: 2.05, lLz: 0.2, lRx: -2.55, kR: 2.05, lRz: -0.2, fL: 0.5, fR: 0.5, aL: [0.28, -0.5, 0.8], eL: 1.15, aR: [-0.28, -0.5, 0.8], eR: 1.15 });
 // a fist round the staff by her side (the forearm forward, the hand thumb up), and the staff held out at what she aims at
 const STAFF = { grip: 0.56, r: 0.02, len: 1.848, head: 1.74 };
+const REST = { out: 0.17, down: 0.38, fwd: 0.1, tilt: 0.16 }; // (her fist at rest from her shoulder, and the staff's lean out)
 // the fight: the floor under Hal's health in each half (they can't be beaten in the first, only held off), how long the first
 // goes, Indigo-1's shots and teleports
 const FIGHT = { floor1: 30, floor2: 12, rebuilt: 3, minT: 18, maxT: 36, shot: [1.5, 2.3], blink: [9, 14], keep: [5, 9] };
@@ -363,10 +364,12 @@ export const RemembranceChapter = {
     c.anim.reach('R', () => {
       const y = yawOf(), f = _b.set(Math.sin(y), 0, Math.cos(y)), r = V(-f.z, 0, f.x);
       rig.bonePosition('upperArm_R', sh);
-      // (r is her right: the fist a little out from the shoulder's line, so the staff stands at her side, not before her face)
+      // (r is her right: the fist out from the shoulder's line and only a little before it, so the staff stands at her side:
+      // 7 cm out and 22 in front, its lantern of a head stood before her face, in her profile)
       // (aimed, the fist out along the line to it, short of it by the staff's length past the fist, so its head meets it)
-      if (S.aim && S.k > 0.01) { const D = S.aim.distanceTo(sh), L = Math.max(0.22, Math.min(0.46, D - (STAFF.head - STAFF.grip * STAFF.len) - 0.1)); fore.copy(S.aim).sub(sh).normalize().multiplyScalar(L).add(sh); return fore.lerp(sh.clone().addScaledVector(r, 0.07).add(V(0, -0.36, 0)).addScaledVector(f, 0.22), 1 - S.k); }
-      return fore.copy(sh).addScaledVector(r, 0.07).add(V(0, -0.36, 0)).addScaledVector(f, 0.22);
+      const rest = sh.clone().addScaledVector(r, REST.out).add(V(0, -REST.down, 0)).addScaledVector(f, REST.fwd);
+      if (S.aim && S.k > 0.01) { const D = S.aim.distanceTo(sh), L = Math.max(0.22, Math.min(0.46, D - (STAFF.head - STAFF.grip * STAFF.len) - 0.1)); fore.copy(S.aim).sub(sh).normalize().multiplyScalar(L).add(sh); return fore.lerp(rest, 1 - S.k); }
+      return fore.copy(rest);
     }, { pole: V(-0.5, -1, -0.6), rate: 6 });
     c.body?.hold?.('R', true); // (her talking takes nothing out of that hand)
     this.showHand(c.anim, rig, 'R', () => { const y = yawOf(); return V(-Math.cos(y), 0, Math.sin(y)); }, () => { const y = yawOf(); return V(Math.sin(y), 0, Math.cos(y)); }, 6);
@@ -377,8 +380,9 @@ export const RemembranceChapter = {
       const hand = rig.bones.hand_R;
       hand.updateWorldMatrix(true, false);
       grip.copy(g.point).applyMatrix4(hand.matrixWorld);
-      // (upright, or its head tipped toward what she aims at)
-      dir.copy(_up);
+      // (upright and tipped a little out, away from her head, or its head tipped toward what she aims at)
+      const y = yawOf();
+      dir.set(-Math.cos(y) * REST.tilt, 1, Math.sin(y) * REST.tilt).normalize();
       if (S.aim && S.k > 0) dir.lerp(_a.copy(S.aim).sub(grip).normalize(), S.k).normalize();
       staff.quaternion.setFromUnitVectors(_up, dir);
       staff.position.copy(grip).addScaledVector(dir, -STAFF.grip * STAFF.len);
@@ -1003,7 +1007,7 @@ export const RemembranceChapter = {
       const p = c.holder.position.clone().sub(V(0, c.hips, 0));
       c.rig.root.removeFromParent();
       c.mode = 'script';
-      const m = (c.member = fc.add({ rig: c.rig, ring: mp.staff?.head ?? c.ring, side: 'will', kind: 'indigo', bolt: 'indigo', damage: 6, at: p, anim: c.anim }));
+      const m = (c.member = fc.add({ rig: c.rig, ring: mp.staff?.head ?? c.ring, side: 'will', kind: 'indigo', bolt: 'indigo', damage: 6, at: p, anim: c.anim, fly: igFlight }));
       m.place(p.add(V(0, 0.2, 0)), c.yaw);
       m.mind = (dt) => this.mpMind(mp, m, dt);
       c.holder.visible = true;

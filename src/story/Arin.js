@@ -141,7 +141,7 @@ export const ArinChapter = {
     kor.scene.add(ar.glow, ar.four, ar.sinLight, ar.carolLight, ar.abinLight, ar.arinLight);
     for (const l of [ar.glow, ar.four, ar.sinLight, ar.carolLight, ar.abinLight, ar.arinLight]) poolLight(kor, l);
     // (fires round the plaza, where the dead have been at the city: flames, smoke and embers, their light the pool's)
-    ar.fires = FIRES.map((p, i) => { const f = new Fire(p, { radius: 0.9 + (i % 2) * 0.4, rate: 90, height: 1.6 + (i % 2) * 0.6 }); kor.scene.add(f.group); kor.lamps.adopt(f.light); return f; });
+    ar.fires = FIRES.map((p, i) => { const f = new Fire(p, { radius: 0.9 + (i % 2) * 0.4, rate: 90, height: 1.6 + (i % 2) * 0.6, smokeColor: [[0.012, 0.011, 0.014, 0.55], [0.018, 0.017, 0.022, 0]] }); kor.scene.add(f.group); kor.lamps.adopt(f.light); return f; });
     ar.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,1)', 'rgba(160,120,255,0.4)'), color: new THREE.Color(0.9, 0.6, 2.2), blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false }));
     ar.flash.visible = false;
     kor.scene.add(ar.flash);

@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Dev-only: the Life Entity (characters/Entity.js) as the game makes it. /tools/entity-test.html, then in the page
+     `await shots('name', { spread, beat, diss, which })` renders four views of it and saves them through /__shot. -->
+<html>
+<head><meta charset="utf-8"><title>Entity test</title>
+<style>body { margin: 0; background: #1c1c1e; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createEntity } from '/src/characters/Entity.js';
+
+const W = 420, H = 520, COLS = 4;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setSize(W * COLS, H);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x17181c);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(3, 6, 4);
+scene.add(sun, new THREE.HemisphereLight(0xdde6ff, 0x332f2a, 0.5));
+const E = await createEntity();
+scene.add(E.entity, E.chrysalis);
+const cam = new THREE.PerspectiveCamera(34, W / H, 0.05, 100);
+const VIEWS = [[0, 0.05], [0.7, 0.1], [Math.PI / 2, 0.05], [Math.PI, 0.15]];
+window.E = E;
+window.shots = async (name, { spread = 1, beat = 0, diss = 0, which = 'entity' } = {}) => {
+  E.entity.visible = which === 'entity'; E.chrysalis.visible = which !== 'entity';
+  E.spread = spread; E.beat = beat; E.dissolve(which, diss);
+  E.update(0);
+  const h = which === 'entity' ? 3.3 : 2.6, c = new THREE.Vector3(0, h * 0.5, 0), r = h * 1.55;
+  renderer.setScissorTest(true);
+  VIEWS.forEach(([yaw, pitch], i) => {
+    cam.position.set(Math.sin(yaw) * Math.cos(pitch) * r, c.y + Math.sin(pitch) * r, Math.cos(yaw) * Math.cos(pitch) * r);
+    cam.lookAt(c);
+    renderer.setViewport(i * W, 0, W, H); renderer.setScissor(i * W, 0, W, H);
+    renderer.render(scene, cam);
+  });
+  renderer.setScissorTest(false);
+  await fetch(`/__shot?name=${name}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+};
+window.ready = true;
+</script>
+</body>
+</html>

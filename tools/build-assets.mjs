@@ -178,10 +178,10 @@ const MODELS = [
   // build-props), Nekron (a skull's face, black robes to the floor, a chain collar; his scythe the other piece) and Arin
   // Sur, Abin Sur's sister, twice: living in a white robe (z > 0) and as a Black Lantern (z < 0). The arm band found no arm
 // on any of them, so the arms are given, measured off GRID renders and slices of the arm
-  { name: 'indigo_1', src: 'assets/raw/Indigo-1-2m.glb', figure: 0.3, facing: 1, tris: 90000, height: 1.85, rig: { arms: [[0.17, 1.40, -0.04], [0.32, 1.22, -0.02], [0.415, 1.10, 0.02]] } },
+  { name: 'indigo_1', src: 'assets/raw/Indigo-1-2m.glb', figure: 0.3, facing: 1, tris: 90000, height: 1.85, rig: { chin: [1.586, 0.118], arms: [[0.17, 1.40, -0.04], [0.32, 1.22, -0.02], [0.415, 1.10, 0.02]] } },
   { name: 'nekron', src: 'assets/raw/Nekron-2m.glb', figure: 0.25, facing: 1, tris: 90000, height: 2.6, rig: { arms: [[0.31, 2.03, -0.09], [0.49, 1.73, -0.1], [0.665, 1.47, -0.07]] } },
   { name: 'arin_sur', src: 'assets/raw/Arin-Sur-2m.glb', figure: 0.29, facing: 1, tris: 90000, height: 1.8, rig: { arms: [[0.16, 1.40, -0.05], [0.33, 1.20, -0.025], [0.45, 1.065, 0.035]] } },
-  { name: 'arin_sur_dead', src: 'assets/raw/Arin-Sur-2m.glb', figure: -0.29, facing: 1, tris: 90000, height: 1.8, rig: { arms: [[0.17, 1.40, -0.03], [0.335, 1.20, -0.015], [0.445, 1.07, 0.03]] } },
+  { name: 'arin_sur_dead', src: 'assets/raw/Arin-Sur-2m.glb', figure: -0.29, facing: 1, tris: 90000, height: 1.8, rig: { neckMid: 0.758, chin: [1.405, 0.08], arms: [[0.17, 1.40, -0.03], [0.335, 1.20, -0.015], [0.445, 1.07, 0.03]] } },
 ];
 
 // The things on a figure's sheet that aren't the figure (Part Ten: Indigo-1's staff and ring, Nekron's scythe), each a plain

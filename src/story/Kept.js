@@ -4,7 +4,7 @@ import { wait, waitFor, tween, ease, onFrame } from '../engine/Time.js';
 import { assetUrl } from '../engine/Assets.js';
 import { createSinestro, yellowLantern, createSinestroCorpsman, createKorugarian, createAmonSur, amonFrame, blackLantern, createRing, createSapphire, createIndigo, deadPerson, deadPersonK } from '../characters/Characters.js';
 import { Animator } from '../characters/Rig.js';
-import { makePose, still, POSES } from '../characters/Poses.js';
+import { makePose, still, POSES, igFlight } from '../characters/Poses.js';
 import { sapFlight } from '../enemies/StarSapphire.js';
 import { FearCorps, DEAD } from '../enemies/FearCorps.js';
 import { Particles } from '../fx/Particles.js';
@@ -587,6 +587,7 @@ export const KeptChapter = {
     const at = c.holder.position.clone().sub(V(0, c.hips, 0));
     c.rig.root.removeFromParent();
     c.mode = 'script';
+    fly ??= kind === 'indigo' ? igFlight : null; // (her head held back less in flight)
     const m = (c.member = kp.fc.add({ rig: c.rig, ring: kind === 'indigo' ? (kp.staff?.head ?? c.ring) : c.ring, side: 'will', kind, bolt, damage: 6, at: at.clone(), anim: c.anim, ...(fly && { fly }) }));
     m.place(at.add(V(0, 0.3, 0)), c.yaw);
     c.holder.visible = true; // (its holder's updater runs its animator)

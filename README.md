@@ -65,7 +65,7 @@ the Blue Lanterns, who takes Hal to Odym, where Ganthet and Sayd have something 
 Lanterns' lake of blood, where Sinestro hangs over the blood and Hal goes in alone to get him; and what Laira's red ring
 does when she's gone. (After Geoff Johns's "Rage of the Red Lanterns", 2008; "Agent
 Orange", 2009, is its second act, still to come.)
-**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; being built, nine chapters so far): two in the
+**Part Ten, Blackest Night** (pick it from the title once Part Nine is done; twelve chapters): two in the
 morning outside the Hand family's funeral home, its windows going dark one at a time; in its basement the Guardian Scar
 and the first black ring, and William Hand rises; on Oa, Torvin's funeral in the crypt of the Corps, until the black
 rings come down the well and the dead get up, again and again; Scar's betrayal; and the climb out with the crypt's dead
@@ -74,9 +74,16 @@ him, the night's dead out of their new graves, and Indigo-1, whose light beside 
 come for his people in the Sapphires' crystals, Carol's crystal over him, the Kept who died in theirs up out of them with
 Amon Sur at their head, and a truce; on Korugar at night, Arin Sur, dead, come out of the dark to Sinestro, Abin Sur
 down out of the sky at you, and four lights together; on Ysmault, Kilowog come for Laira's body and the Reds fighting him
-for it, until a black ring raises her between them; on Odym, Saint Walker, Ganthet and Sayd join you, and the black
+for it, until a black ring raises her between them, and Atrocitus shows you how the Guardians hid the first light of life on
+the young Earth and wrote that it began on Oa; on Odym, Saint Walker, Ganthet and Sayd join you, and the black
 battery leaves Ryut for Earth; on Okaara, Larfleeze joins for a Guardian of his own; and in Coast City the black battery
-comes down on the Hand family's house, and at its full charge Nekron walks up the street. (After Geoff Johns's *Blackest Night*, 2009-10, without the rest of the DC universe.)
+comes down on the Hand family's house, and at its full charge death goes out over the street, the grass and the colour
+dying, and Nekron tears the whole block up into the sky; with Scar's blood he opens the way to the Entity, life itself, drags
+it out of its hiding place, and the two of them grow until they're the size of galaxies; Sinestro takes its light and it
+won't have him; it chooses you, and out among the galaxies you can barely mark Nekron; every lantern's light together raises
+William Hand, his anchor; six White Lanterns rise to stand with you; and seven lights banish Nekron into the dark between the
+galaxies, and life comes back to everything. (After Geoff Johns's *Blackest Night*, 2009-10,
+without the rest of the DC universe.)
 
 ## Run
 
@@ -112,7 +119,7 @@ Once the ring is charged (after the oath):
 | Space twice | Take off / drop out of flight: in the suit the ring lets him down upright and slows him for the touch down (there is no jump) |
 | W / Space / C / Shift (flying) | Fly where you look / climb / descend / boost |
 | L | Keep the lantern in the ring's pocket dimension, or set it down in front of you |
-| H | With the blue ring on (Part Nine's second act, against the Orange Lanterns and Larfleeze): light it for a few seconds; the meter under the ring's charge shows when it's back |
+| H | With the blue ring on (Part Nine's second act, against the Orange Lanterns and Larfleeze): light it for a few seconds; the meter under the ring's charge shows when it's back. |
 
 **Driving** (Part Five's commute):
 
@@ -367,7 +374,10 @@ Part Ten:
 | `laira` | Ysmault: Kilowog's dome over Laira's body, the Reds at it; the black ring raises her; the dead of the lake; red and green on her; Atrocitus joins |
 | `walker` | Odym: up the plateau to Saint Walker, Ganthet and Sayd; the black battery leaves for Earth; the blue on your green |
 | `larfleeze` | Okaara: Larfleeze out of his great heap, his Orange Lanterns over the hoard; Sayd's bargain; the battery comes down on Coast City |
-| `nekron` | Coast City at two in the morning: the black battery down on the Hand house, Scar on it; the dead of the street while its charge climbs; Nekron, and Hand at his feet |
+| `nekron` | Coast City at two in the morning: the black battery down on the Hand house, Scar on it; the dead of the street while its charge climbs; death over the street; Nekron, the island torn up into the sky, Hand at his feet |
+| `entity` | The island in the sky: the lights through Nekron; Scar's blood; the tear and the Entity in it; Nekron drags it out; the two of them grow |
+| `vessel` | Under the two of them: Kilowog and Katma; the Entity's light comes down; Sinestro takes it; it chooses you; Nekron among the galaxies |
+| `white` | The White Lanterns: every light into William Hand; the six; Nekron banished; life back over everything, and dawn |
 
 For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#lantern`.
 
@@ -1056,10 +1066,12 @@ built: its first four chapters.
    ring. Then the black rings come down into the lake, and one to her: she rises between the two sides, sees the guilt in
    you, the fear in Sinestro, the rage in Atrocitus, and the dead come up out of the blood. The Reds fight with you now:
    their red ends the dead after your green. Laira gets back up from any two lights; at the last it's her own two, his red
-   and your green: hold your light on her while her black pulls your aim away. Kilowog catches her. Atrocitus will stand
-   with you until the black is ended, and then he means to kill the Guardians. (The comics': the leaders of the Corps
-   gathered, Atrocitus among them with his oath against the Guardians. Ours: Kilowog's squad, Laira's body, her rising,
-   the hold, the words.)
+   and your green: hold your light on her while her black pulls your aim away. Kilowog catches her. Atrocitus tells you
+   what your Guardians did, and you see it: the young Earth, four billion years ago, the first light of life rising out of
+   it; the Guardians coming down, burying it in a tear under the world, and writing in the Book of Oa that life began on
+   Oa. He'll stand with you until the black is ended, and then he means to kill them. (The comics': the leaders of the
+   Corps gathered, Atrocitus among them with his oath against the Guardians, the Guardians' lie about life on Earth. The
+   user's: Atrocitus telling it, shown. Ours: Kilowog's squad, Laira's body, her rising, the hold, the words.)
 7. **Odym**: walk up the plateau to the Blue Lanterns' battery, where Saint Walker waits with Ganthet and Sayd. They'll
    come. Ganthet tells you the black has a heart, a battery under the ash of Ryut; the ring finds it moving, on its way to
    Earth. Hold your ring out to Walker's (E): blue across to green, and your ring at two hundred percent. Sayd offers
@@ -1071,10 +1083,37 @@ built: its first four chapters.
 9. **Nekron**: the Hand family's street at two in the morning, all of you, and the black battery coming down out of the sky
    onto their house. Scar is on it. The dead come up out of the yards while its charge climbs to a hundred percent,
    whatever you do: end them with green and any second light; fly at Scar and she throws you back across the street. At a
-   hundred percent the lens goes black and Nekron walks up the street out of black lightning, William Hand at his feet.
-   Your green goes straight through him: while Hand kneels in the black, nothing can touch him. (The comics', *Blackest
-   Night* #5-6: the battery on the Hand Mortuary, Scar, its charge to a hundred, Nekron and his tether. Ours: the street
-   fight, the staging, the words.)
+   hundred percent the lens goes black and death goes out of it over the street: the grass going to straw and then to char,
+   the flowers shut and drooping, the colour draining out of everything, the ground cracking, the lights going out one by
+   one as it reaches them. Nekron walks up the street out of black lightning, dying everything he passes, and raises his
+   scythe: the whole block tears out of Coastville and rises into the sky, the town falling away under it, its lights going
+   out. William Hand kneels at his feet. Your green goes straight through him. (The comics', *Blackest Night* #5-6: the
+   battery on the Hand Mortuary, Scar, its charge to a hundred, Nekron. Ours and the user's: the street fight, the death,
+   the island, the staging, the words.)
+10. **The Entity**: every light at once through Nekron, for nothing. Scar kneels to him and his scythe goes through her;
+    he holds her in the air and draws her blood out of her into a ring over the street (a Guardian's blood knows the way to
+    the Entity). The ring tears open into somewhere else, deep and gold, and far inside it, curled in its cage, the Entity.
+    His chains go in after it. Stop him, if you can: nothing you have reaches him. He drags it out onto the street, the cage
+    breaks, and the Entity is forced up out of its sleep, screaming, its life thrown over the street. Then the two of them
+    grow, past the houses, past the island, up into the sky. (The comics', *Blackest Night* #7: a Guardian's blood, the
+    Entity in its tear, Nekron forcing it out. The user's: the galaxies' size, Scar as the Guardian. Ours: the staging.)
+11. **The Vessel**: under them the sky is full of them. Kilowog and Katma come down from Oa. The Entity can't hold its own
+    power; its light lashes out over the island, and then comes down to the street. You go to it and Sinestro shoves you
+    out of it: he's the White Lantern, he grows up the light into the sky, out among the galaxies, and puts his hand into
+    Nekron's chest for his heart, and the light won't have him. It comes back down for you. Out among the galaxies, the size
+    of Nekron, fight him: guard as each of his moves comes (the scythe's sweep, his black lightning, his hand, the nova),
+    parry and he's open. You can barely mark him, and he heals as fast as you hurt him. Ganthet, through the ring: William
+    Hand is his anchor. (The comics', *Blackest Night* #7: Hal reaching for it first, Sinestro taking it, the light leaving
+    him, Hand the tether. The user's: the galaxies, the heart, his ego, barely hurting him.)
+12. **The White Lanterns**: on the island, every lantern there puts their light into one over William Hand, while out among
+    the galaxies you hold Nekron off them. It goes white: "William Hand of Earth, live." His black falls off him and the
+    tether to Nekron snaps. Now Nekron can be hurt, a little, and there's too much of him; your ring sends six white rings
+    down to Earth, to Carol, Indigo-1, Atrocitus, Saint Walker, Kilowog and Katma, and they come up to you. Hold your light
+    on him with theirs while his dark pulls your aim away, and he goes into the dark between the galaxies. Life goes out
+    after him across everything: the stars he put out light again, and on the island the colour comes back into the grass
+    and the flowers, the lights come on, the city's lights come back, the dead are at rest, and it's dawn. (The comics',
+    *Blackest Night* #8: the words, Hand alive, Nekron sent back. The user's: everyone's light raising Hand, the six White
+    Lanterns, the banishment ending it. Ours: the staging, the words.) That's the end of Part Ten.
 
 ## Characters and movement
 

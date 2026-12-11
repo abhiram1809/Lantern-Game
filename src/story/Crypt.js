@@ -149,16 +149,18 @@ export const CryptChapter = {
   // The black rings down the well: from the mouth, each to a vault of its own (or a body), in arcs, one instanced draw
   // of small black rings and their glints. `go(targets, onArrive)`: [{ at: Vector3, delay }], onArrive(i) as each lands.
   // (`from()`: where each comes in from, the crypt's mouth unless it's given: the memorial park's night sky)
-  crRingRain(set, { from = () => V((Math.random() - 0.5) * 5, TOP + 7, (Math.random() - 0.5) * 5), rise = [4, 6], streak = null, glint: gsize = 5.0 } = {}) {
+  // (`white`: the white rings, pale metal lit from inside, a white glint, a thread of pale light behind each: story/White.js)
+  crRingRain(set, { from = () => V((Math.random() - 0.5) * 5, TOP + 7, (Math.random() - 0.5) * 5), rise = [4, 6], streak = null, glint: gsize = 5.0, white = false } = {}) {
     const n = 160, geo = new THREE.TorusGeometry(0.11, 0.03, 6, 14);
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.3, metalness: 0.9 }), n);
+    const mesh = new THREE.InstancedMesh(geo, white ? new THREE.MeshStandardMaterial({ color: 0xe8ebf2, emissive: 0x9aa4c0, emissiveIntensity: 0.6, roughness: 0.35, metalness: 0.6 }) : new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.3, metalness: 0.9 }), n);
     mesh.frustumCulled = false;
     mesh.count = 0;
-    const glint = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.PointsMaterial({ color: new THREE.Color(0.75, 0.65, 1.35), size: gsize, sizeAttenuation: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 }));
+    const glint = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)), new THREE.PointsMaterial({ color: white ? new THREE.Color(1.1, 1.15, 1.3) : new THREE.Color(0.75, 0.65, 1.35), size: gsize, sizeAttenuation: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 }));
     glint.frustumCulled = false;
     glint.geometry.setDrawRange(0, 0);
     // (each leaves a thread of black smoke behind it)
-    const trail = new Particles(1600, { additive: false, soft: 0.4, puffy: true, gravity: 0, drag: 2, turbulence: 0.3 });
+    const trail = new Particles(1600, white ? { additive: true, drag: 2, turbulence: 0.3 } : { additive: false, soft: 0.4, puffy: true, gravity: 0, drag: 2, turbulence: 0.3 });
+    const smoke = white ? [[0.55, 0.58, 0.7, 0.8], [0.15, 0.16, 0.2, 0]] : [[0.03, 0.025, 0.05, 0.75], [0.01, 0.01, 0.015, 0]];
     set.scene.add(mesh, glint, trail.points);
     // (and, seen from far off, `streak`: a pale tail of light behind each, a comet's, its colours over its life)
     const tail = streak && new Particles(6000, { additive: true, drag: 1.5 });
@@ -188,7 +190,7 @@ export const CryptChapter = {
           for (let j = 1; j <= n; j++) tail.emit(1, (qq, v) => { const w = j / n; qq[0] = l.x + (p.x - l.x) * w; qq[1] = l.y + (p.y - l.y) * w; qq[2] = l.z + (p.z - l.z) * w; v[0] = v[1] = v[2] = 0; }, { life: streak.life ?? 0.5, size: streak.size ?? [0.5, 0.04], color: streak.color });
           (r.last ??= V(0, 0, 0)).copy(p);
         }
-        if ((i + Math.floor(clock * 30)) % 2 === 0) trail.emit(1, (qq, v) => { qq[0] = p.x; qq[1] = p.y; qq[2] = p.z; v[0] = v[1] = v[2] = 0; }, { life: 0.7, size: [0.18, 0.04], color: [[0.03, 0.025, 0.05, 0.75], [0.01, 0.01, 0.015, 0]] });
+        if ((i + Math.floor(clock * 30)) % 2 === 0) trail.emit(1, (qq, v) => { qq[0] = p.x; qq[1] = p.y; qq[2] = p.z; v[0] = v[1] = v[2] = 0; }, { life: 0.7, size: white ? [0.07, 0.01] : [0.18, 0.04], color: smoke });
         i++;
       }
       mesh.count = i;

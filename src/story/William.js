@@ -317,8 +317,9 @@ export const WilliamChapter = {
       const rp = V(0, 0, 0);
       w.ringLit = onFrame(() => w.callLight.position.copy(w.ring.getWorldPosition(rp)).add(V(0, 0.28, 0.05))); // (over the hand: at it, it burned a white spot into the close-up)
       tween(1.5, (k) => (w.callLight.intensity = 0.3 * k), ease.inOut);
-      // close on his hand on the heart: the ring lit, the heart's light going into it
-      { const hp = toHand(); director.cut(hp.clone().add(V(-0.3, 0.22, 0.2)), hp.clone(), 30); }
+      // close on his hand on the heart: the ring lit, the heart's light going into it (from far enough off for a hand: at a
+      // forearm's length the frame was one finger, a mitten's, and the heart's facets)
+      { const hp = toHand(); director.cut(hp.clone().add(V(-0.5, 0.5, 0.42)), hp.clone().add(V(0, -0.02, 0)), 34); }
       await tween(1.2, (k) => { m.heartLight.intensity = 1.3 * (1 - k) + 0.4 * k; m.heartGlow.material.opacity = 0.2 * (1 - k); }, ease.inOut);
       await this.say('blrWh1');
       await wait(0.4);

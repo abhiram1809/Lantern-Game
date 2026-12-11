@@ -1,0 +1,255 @@
+<!doctype html>
+<!-- Dev-only: Part Ten's universe (scenes/Cosmos.js) through the game's own Engine (its bloom, grade and tone mapping),
+     with a stand-in Hal (a lit capsule 1.85 m tall) and Nekron (his model at 8 m, or a capsule if it won't load).
+     /tools/cosmos-test.html, then in the page:
+       await shots('name')            renders the views (wide, low, fighter, far, top, inside, andromeda) and saves each
+                                      through /__shot as name_view.png; shots('name', ['wide', 'top']) only those
+       await deathTest('name')        a death source sweeping through part of the disc, then a life source bringing it
+                                      back, then the life wave: captures before, during and after
+       await closeTest('name')        the same close to the Sun's place (the stars' flares, the embers, the dormant catching)
+       await stateTest('name')        whole galaxies dimmed and bloomed (`dim`, `bloom`), Andromeda and the far ones
+       await farShots('name')         each kind of far galaxy close up
+       await perf('wide')             the scene pass's draws, triangles and points, and the GPU's time for it and the frame
+       view('wide'); frame()          to look at one by hand -->
+<html>
+<head><meta charset="utf-8"><title>Cosmos test</title>
+<style>html, body { margin: 0; background: #000; overflow: hidden; } #app canvas { display: block; }</style>
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Engine } from '/src/engine/Engine.js';
+import { initPhysics } from '/src/engine/Physics.js';
+import { Cosmos, SOL, ANDROMEDA, TRIANGULUM, LMC, FIGHT } from '/src/scenes/Cosmos.js';
+
+if (!localStorage.gl_res) localStorage.gl_res = '1.5';
+await initPhysics();
+const engine = new Engine(document.getElementById('app'));
+const cosmos = new Cosmos({ engine });
+const t0 = performance.now();
+cosmos.build();
+const buildMs = Math.round(performance.now() - t0);
+engine.setScene(cosmos.scene);
+const cam = engine.camera, renderer = engine.renderer, u = cosmos.scene.userData;
+renderer.toneMappingExposure = u.exposure ?? 1;
+cam.near = u.near ?? 0.1;
+cam.far = u.far ?? 2000;
+cam.updateProjectionMatrix();
+engine.update = (dt, t) => cosmos.update(dt, t, cam, renderer);
+
+// the stand-ins: Hal a capsule in the suit's colours, Nekron his model (2.6 m as built) at 8 m
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const hal = new THREE.Mesh(new THREE.CapsuleGeometry(0.27, 1.31, 8, 20), new THREE.MeshStandardMaterial({ color: 0x1f6b35, roughness: 0.45, metalness: 0.35 }));
+hal.position.copy(FIGHT.hal).add(V(0, 0.925, 0));
+cosmos.scene.add(hal);
+let nekron = null;
+try {
+  const g = await new GLTFLoader().loadAsync('/models/nekron.glb');
+  nekron = g.scene;
+  const box = new THREE.Box3().setFromObject(nekron);
+  nekron.scale.setScalar(8 / (box.max.y - box.min.y));
+} catch (e) {
+  console.warn('nekron model', e);
+  nekron = new THREE.Mesh(new THREE.CapsuleGeometry(1.1, 5.8, 8, 20), new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.6 }));
+  nekron.position.y = 4;
+  nekron = new THREE.Group().add(nekron);
+}
+nekron.position.copy(FIGHT.nekron);
+nekron.lookAt(V(FIGHT.hal.x, FIGHT.nekron.y, FIGHT.hal.z));
+nekron.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+cosmos.scene.add(nekron);
+
+const NEK_HEAD = () => FIGHT.nekron.clone().add(V(0, 6.6, 0));
+const HAL_AT = () => hal.position.clone();
+const VIEWS = {
+  wide: () => [V(-31, 19, 33), V(14, -2, -14), 55],
+  low: () => [V(-27, 1.1, 15), V(2, -0.4, -2), 50],
+  fighter: () => { const h = HAL_AT(), n = NEK_HEAD(), d = h.clone().sub(n).setY(0).normalize(); return [h.clone().addScaledVector(d, 3.4).add(V(0.9, 1.1, 0)), n.clone().lerp(h, 0.25), 55]; },
+  titan: () => { const h = HAL_AT(), n = NEK_HEAD(), d = h.clone().sub(n).setY(0).normalize(), side = V(-d.z, 0, d.x); return [h.clone().addScaledVector(d, 6).addScaledVector(side, 2.5).add(V(0, -2.4, 0)), n.clone().add(V(0, -1.5, 0)), 55]; },
+  far: () => [V(150, 95, 170), V(10, 0, -30), 55],
+  top: () => [V(0.5, 46, 1.5), V(0, 0, 0), 55],
+  inside: () => [SOL.clone().add(V(0, 0.15, 0)), V(0, 0.3, 0), 60],
+  andromeda: () => [ANDROMEDA.clone().add(V(-38, 6, 30)), ANDROMEDA.clone(), 50],
+  clouds: () => [LMC.clone().add(V(-9, 2, 11)), LMC.clone().lerp(V(0, 0, 0), 0.25), 55],
+  triangulum: () => [TRIANGULUM.clone().add(V(-14, -6, 18)), TRIANGULUM.clone(), 50],
+  fromSun: () => [V(0, 2.5, 0), ANDROMEDA.clone(), 32],
+  sol: () => { const p = cosmos.sol(); return [p.clone().add(V(1.2, 2.2, 3.2)), p, 50]; },
+  edge: () => [V(-15, 0.35, 5.5), V(0, 0.1, 0), 45],
+  under: () => [V(8, -12, 20), V(0, 0, 0), 55],
+  oblique: () => [V(14, 9, 26), V(0, -1, 0), 55],
+};
+window.view = (name) => {
+  const [p, look, fov] = VIEWS[name]();
+  cam.position.copy(p);
+  cam.fov = fov;
+  cam.updateProjectionMatrix();
+  cam.lookAt(look);
+  cam.updateMatrixWorld();
+};
+const yieldTask = () => new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });
+window.frame = (dt = 1 / 60) => engine.frame(dt);
+const save = (name) => fetch(`/__shot?name=${name}`, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+window.shots = async (name = 'cosmos', which = Object.keys(VIEWS)) => {
+  for (const v of which) {
+    view(v);
+    engine.frame(1 / 60);
+    engine.frame(1 / 60);
+    await save(`${name}_${v}`);
+    await yieldTask();
+  }
+  return which.length;
+};
+// steps the world by `secs` in fixed frames (the field paints itself each one), the camera where `v` puts it
+const step = async (secs, v, dt = 1 / 30) => {
+  for (let t = 0; t < secs; t += dt) {
+    if (v) view(v);
+    engine.frame(dt);
+    if (((t / dt) | 0) % 6 === 0) await yieldTask();
+  }
+};
+window.step = step;
+window.deathTest = async (name = 'death', views = ['top', 'fighter']) => {
+  const f = cosmos.field;
+  f.clear();
+  f.reset(0, 0);
+  await step(0.1);
+  const cap = async (tag) => { for (const v of views) { view(v); engine.frame(1 / 60); await save(`${name}_${tag}_${v}`); await yieldTask(); } };
+  await cap('0before');
+  // death out of Nekron, its front creeping across the near arms
+  const at = FIGHT.nekron.clone().setY(0);
+  let reach = 1;
+  const death = f.add({ at, r: () => reach, death: 0.9, ragged: 0.45 });
+  for (let t = 0; t < 4.5; t += 1 / 30) { reach = 1 + t * 2.2; await step(1 / 30); }
+  await cap('1during');
+  for (let t = 0; t < 3; t += 1 / 30) { reach = 10.9 + t * 0.6; await step(1 / 30); }
+  await cap('2dead');
+  // the source gone: what's dead stays dead
+  f.remove(death);
+  await step(3);
+  await cap('3stays');
+  // life from the Sun's place, bringing it back
+  const sol = cosmos.sol();
+  let lr = 0.5;
+  const life = f.add({ at: sol.clone().setY(0), r: () => lr, life: 0.7, ragged: 0.4 });
+  for (let t = 0; t < 4; t += 1 / 30) { lr = 0.5 + t * 3.0; await step(1 / 30); }
+  await cap('4lifeDuring');
+  for (let t = 0; t < 4; t += 1 / 30) { lr = 12.5 + t * 1.5; await step(1 / 30); }
+  await cap('5life');
+  f.remove(life);
+  // death again, then the wave relighting it all
+  reach = 9;
+  const d2 = f.add({ at, r: () => reach, death: 1.2, ragged: 0.45 });
+  await step(3);
+  f.remove(d2);
+  cosmos.dim('andromeda', 1);
+  cosmos.dim('far', 0.85);
+  await step(0.2);
+  await cap('6deadAgain');
+  const w = cosmos.wave(sol, 700);
+  await step(1.6);
+  await cap('7wave');
+  await step(3.4);
+  await cap('8waveFar');
+  let done = false;
+  w.then(() => (done = true));
+  for (let i = 0; i < 600 && !done; i++) await step(0.25);
+  await step(3);
+  await cap('9after');
+  return done;
+};
+// The GPU's own time for a piece of drawing (EXT_disjoint_timer_query_webgl2), the median of `reps`: the browser's
+// readPixels doesn't wait for the GPU here, and the GPU is shared with whatever else is running, so take the least
+// of a few runs
+const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+const gpuTime = async (fn, reps = 6) => {
+  if (!timer) return null;
+  const res = [];
+  for (let k = 0; k < reps; k++) {
+    const q = gl.createQuery();
+    gl.beginQuery(timer.TIME_ELAPSED_EXT, q); fn(); gl.endQuery(timer.TIME_ELAPSED_EXT);
+    for (let i = 0; i < 400 && !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE); i++) await new Promise((r) => setTimeout(r, 4));
+    if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) res.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+    gl.deleteQuery(q);
+  }
+  res.sort((a, b) => a - b);
+  return res.length ? +res[res.length >> 1].toFixed(2) : null;
+};
+// the scene pass's draws, triangles and points, and the GPU's time for it and for the whole frame (bloom and all)
+window.perf = async (v = 'wide', runs = 3) => {
+  view(v);
+  for (let i = 0; i < 3; i++) engine.frame(1 / 60);
+  const rt = engine.renderPass.target;
+  const drawScene = () => { renderer.setRenderTarget(rt); renderer.render(cosmos.scene, cam); renderer.setRenderTarget(null); };
+  renderer.info.autoReset = false;
+  renderer.info.reset();
+  drawScene();
+  const { calls, triangles, points } = renderer.info.render;
+  renderer.info.autoReset = true;
+  let scene = 99, frame = 99;
+  for (let i = 0; i < runs; i++) {
+    scene = Math.min(scene, await gpuTime(drawScene) ?? 99);
+    frame = Math.min(frame, await gpuTime(() => engine.frame(1 / 60)) ?? 99);
+  }
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  return { view: v, sceneGpuMs: scene, frameGpuMs: frame, calls, triangles, points, stars: cosmos.starCount, size: [size.x, size.y], buildMs };
+};
+// a close look at far galaxies, by their atlas cell: the camera put five and a half radii off each, on the origin's side
+window.farShots = async (name = 'far', cells = [...Array(16).keys()]) => {
+  for (const c of cells) {
+    const f = cosmos.far.find((g) => g.cell === c);
+    if (!f) continue;
+    cam.position.copy(f.at).add(f.at.clone().normalize().multiplyScalar(-f.R * 5.5));
+    cam.fov = 40; cam.updateProjectionMatrix();
+    cam.lookAt(f.at); cam.updateMatrixWorld();
+    engine.frame(1 / 60); engine.frame(1 / 60);
+    await save(`${name}_cell${c}`);
+    await yieldTask();
+  }
+};
+// close up: death crossing the stars round the Sun's place, then life lighting the dormant ones there
+window.closeTest = async (name = 'close') => {
+  const f = cosmos.field;
+  f.clear(); f.reset(0, 0);
+  const sol = cosmos.sol(), at = sol.clone().add(V(-6, 0, -3)).setY(0);
+  const v = () => { cam.position.copy(sol).add(V(2.2, 3.0, 4.2)); cam.fov = 50; cam.updateProjectionMatrix(); cam.lookAt(sol.clone().add(V(-1.0, 0, -0.6))); cam.updateMatrixWorld(); };
+  const snap = async (tag) => { v(); engine.frame(1 / 60); await save(`${name}_${tag}`); await yieldTask(); };
+  await step(0.1); await snap('0');
+  let reach = 1;
+  const d = f.add({ at, r: () => reach, death: 0.8, ragged: 0.4 });
+  for (let t = 0; t < 2.6; t += 1 / 30) { reach = 1 + t * 2.6; await step(1 / 30); }
+  await snap('1front');
+  for (let t = 0; t < 1.2; t += 1 / 30) { reach += 2.6 / 30; await step(1 / 30); }
+  await snap('2front');
+  for (let t = 0; t < 4; t += 1 / 30) { reach += 2.6 / 30; await step(1 / 30); }
+  await snap('3dead');
+  f.remove(d);
+  let lr = 0.3;
+  const l = f.add({ at: sol.clone().setY(0), r: () => lr, life: 0.6, ragged: 0.35 });
+  for (let t = 0; t < 1.5; t += 1 / 30) { lr = 0.3 + t * 2.5; await step(1 / 30); }
+  await snap('4life');
+  for (let t = 0; t < 3; t += 1 / 30) { lr += 2.5 / 30; await step(1 / 30); }
+  await snap('5life');
+  f.remove(l);
+  f.reset(0, 0);
+  await step(0.1);
+};
+// whole galaxies put out and lit: Andromeda dimmed by steps seen from the Sun, then bloomed; the far ones dimmed
+window.stateTest = async (name = 'state') => {
+  const snap = async (tag, v = 'fromSun') => { view(v); engine.frame(1 / 60); engine.frame(1 / 60); await save(`${name}_${tag}`); await yieldTask(); };
+  for (const k of [0, 0.35, 0.55, 1]) { for (const g of ['andromeda', 'm32', 'm110']) cosmos.dim(g, k); await snap(`dim${Math.round(k * 100)}`); }
+  cosmos.dim('local', 0);
+  for (const k of [0.5, 1]) { cosmos.bloom('andromeda', k); await snap(`bloom${Math.round(k * 100)}`); }
+  cosmos.bloom('local', 0);
+  for (const k of [0.3, 0.6, 0.9]) { cosmos.dim('far', k); await snap(`far${Math.round(k * 100)}`, 'far'); }
+  cosmos.bloom('far', 0.8); cosmos.dim('far', 0); await snap('farBloom', 'far');
+  cosmos.bloom('milkyway', 1); await snap('mwBloom', 'sol');
+  cosmos.bloom('all', 0); cosmos.dim('all', 0); await snap('mwNormal', 'sol');
+};
+window.cosmos = cosmos;
+window.engine = engine;
+window.ready = true;
+</script>
+</body>
+</html>

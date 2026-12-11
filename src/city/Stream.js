@@ -277,7 +277,12 @@ export class CityStream {
           float fl = fH(vec3(floor(vInfo.w), row, 3.0)), pf = fl < 0.4 ? 0.04 : fl < 0.7 ? 0.15 : fl < 0.9 ? 0.45 : 0.8;
           float tint = fH(vec3(floor(u / cw), row, floor(vInfo.w) + 7.0));
           vec3 litC = tower > 0.5 ? (tint < 0.5 ? vec3(0.78, 0.86, 1.0) : vec3(1.0, 0.82, 0.6)) : (tint < 0.55 ? vec3(1.0, 0.68, 0.38) : tint < 0.92 ? vec3(1.0, 0.8, 0.56) : vec3(0.82, 0.88, 1.0));
-          fLit = litC * win * step(cell, pf) * uNight * 0.8;
+          // (and which of them are lit is its average too, the floor's share and then the whole's, as are their colours: picked
+          // window by window under a pixel, the far towers at night were a glitter of dashes that crawled)
+          float pxu = fwidth(u) / cw, pxv = fwidth(y) / fh, su = smoothstep(0.18, 0.5, pxu), sv = smoothstep(0.18, 0.5, pxv);
+          float lit1 = mix(mix(step(cell, pf), pf, su), 0.34, sv); // (a little over the real share far off: the streets' glow is in it)
+          litC = mix(litC, tower > 0.5 ? vec3(0.95, 0.82, 0.66) : vec3(1.0, 0.74, 0.47), max(su, sv));
+          fLit = litC * win * lit1 * uNight * 0.8 * (1.0 + 1.1 * max(su, sv)); // (the bloom found the glitter's points; it finds no average)
         }`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fLit;');
     };

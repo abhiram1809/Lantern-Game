@@ -11,6 +11,8 @@ const PALETTES = {
   // the Black Central Battery (Part Nine's sting, on Ryut): black, its seams a dead grey-white, its lens a black with a
   // faint grey core; next to no light out of it
   black: { shell: [0x0a0a0c, 0x000000], trim: [0x101013, 0x000000], seam: [0.36, 0.36, 0.4], deep: [0.0, 0.0, 0.0], core: [0.05, 0.05, 0.06], lamp: 0x8a8a9a, glow: 'rgba(170,170,190,0.18)', halo: [0.32, 0.32, 0.36] },
+  // the white (Part Ten's end, by the road to the field): pale pearl, its seams and lens a soft blue-white light
+  white: { shell: [0xc8ccd6, 0x5a6070], trim: [0x9aa0ae, 0x30343e], seam: [1.3, 1.36, 1.55], deep: [0.55, 0.62, 0.78], core: [1.4, 1.45, 1.6], lamp: 0xe8eeff, glow: 'rgba(230,238,255,0.35)', halo: [0.9, 0.94, 1] },
   yellow: { shell: [0x3a2c0a, 0x2a1a02], trim: [0x15110a, 0x0a0702], seam: [1.6, 1.05, 0.2], deep: [0.78, 0.42, 0.04], core: [1.5, 1.05, 0.35], lamp: 0xffb030, glow: 'rgba(255,190,60,0.35)', halo: [1, 0.68, 0.18] },
 };
 

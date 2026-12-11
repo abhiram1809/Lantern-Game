@@ -7,6 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SkyEnv } from '../fx/SkyEnv.js';
 import { DepthAO, AO_APPLY_GLSL } from '../fx/AO.js';
+import { FIELD_GLSL } from '../fx/Field.js';
 
 // The world's matrices brought up to date before a frame, only where something can be drawn (the perf pass,
 // 2026-11-23): three.js walks every object in the scene each frame, hidden or not, and Coast City's has 27,000,
@@ -43,6 +44,8 @@ function updateDrawn(o, force) {
 // `samples` from `localStorage.gl_msaa` when set (0, 2, 4): the foliage's alpha-to-coverage needs some. The
 // ambient occlusion (fx/AO.js) comes from the depth it leaves, laid on in the copy: `scene.userData.ao` its
 // strength (0.55 unless a scene says, 0 or false for none; `gl_ao = '0'` turns it off everywhere).
+const _noKeep = new THREE.Vector4(0, 0, 0, 0);
+const FIELD_HOLDS = 10;
 class ScenePass extends Pass {
   constructor(scene, camera, samples) {
     super();
@@ -52,15 +55,88 @@ class ScenePass extends Pass {
     this.ao = new DepthAO();
     this.aoOff = globalThis.localStorage?.gl_ao === '0';
     this.copy = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, uAOTexel: { value: new THREE.Vector2(1, 1) }, uAO: { value: 0 }, uProjInvA: { value: new THREE.Matrix4() } },
+      uniforms: {
+        tDiffuse: { value: null }, tAO: { value: null }, tDepth: { value: null }, uAOTexel: { value: new THREE.Vector2(1, 1) }, uAO: { value: 0 }, uProjInvA: { value: new THREE.Matrix4() },
+        // (Part Ten's death and life, fx/Field.js: `scene.userData.field`)
+        uField: { value: null }, uFieldRect: { value: new THREE.Vector4(0, 0, 1, 0) }, uFieldOn: { value: 0 }, uFieldSky: { value: new THREE.Vector2() }, uFieldTop: { value: 40 },
+        uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() }, uFieldTime: { value: 0 }, uFieldKeep: { value: new THREE.Vector4(0, 0, 0, 0) },
+        uFieldHold: { value: Array.from({ length: FIELD_HOLDS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+      },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
         uniform sampler2D tDiffuse; varying vec2 vUv;
         ${AO_APPLY_GLSL}
+        ${FIELD_GLSL}
+        uniform float uFieldOn, uFieldTime, uFieldTop; uniform vec2 uFieldSky; uniform mat4 uCamWorld; uniform vec3 uCamPos; uniform vec4 uFieldKeep; uniform vec4 uFieldHold[10];
+        // the distance to the nearest edge between cells (F2 - F1, Worley's): the ground's cracks
+        float fCrack(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          float m1 = 9.0, m2 = 9.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y)), o = vec2(fHash(i + g), fHash(i + g + 19.7));
+            vec2 r = g + o - f;
+            float d = dot(r, r);
+            if (d < m1) { m2 = m1; m1 = d; } else if (d < m2) m2 = d;
+          }
+          return sqrt(m2) - sqrt(m1);
+        }
+        // the colour of the world where death has it, or life: by the place each pixel shows (its depth taken back into the
+        // world), the field's map there. Death drains it to a cold grey, the ground going to ash and cracking open (a faint
+        // violet down in the cracks); life floods it past itself, warm. Light itself (what's far brighter than white: the
+        // rings, the constructs) keeps its colour either way.
+        vec3 fieldGrade(vec3 col) {
+          float dz = texture2D(tDepth, vUv).x;
+          vec4 v = uProjInvA * vec4(vUv * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0);
+          vec3 wp = (uCamWorld * vec4(v.xyz / v.w, 1.0)).xyz;
+          vec3 dx = dFdx(wp), dy = dFdy(wp);
+          vec3 n = normalize(cross(dx, dy));
+          if (dot(n, uCamPos - wp) < 0.0) n = -n;
+          float dist = max(1.0, length(wp - uCamPos));
+          float sky = step(0.99999, dz);
+          vec2 f = mix(fieldAt(wp.xz) * (1.0 - smoothstep(uFieldTop, uFieldTop * 1.6, wp.y)), uFieldSky, sky) * uFieldOn;
+          // (a place the field leaves as it is: the tear into the Entity's hiding place, which is somewhere else)
+          f *= smoothstep(uFieldKeep.w * 0.85, uFieldKeep.w, length(wp - uFieldKeep.xyz));
+          // (and those whose rings hold it off them: a Lantern's body keeps its colour in the dead street, a little round his feet
+          // with it; the field's holds, each his feet and how far it reaches)
+          float held = 0.0;
+          for (int i = 0; i < 10; i++) {
+            vec4 hh = uFieldHold[i];
+            if (hh.w <= 0.0) continue;
+            vec3 q = wp - hh.xyz;
+            q.y -= clamp(q.y, 0.3, 1.7);
+            held = max(held, 1.0 - smoothstep(hh.w * 0.45, hh.w, length(q)));
+          }
+          f.x *= 1.0 - 0.85 * held;
+          float d = f.x, l = f.y;
+          if (d + l < 0.002) return col;
+          float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          float bright = smoothstep(1.4, 3.5, max(col.r, max(col.g, col.b)));
+          vec3 dead = vec3(lum) * vec3(0.86, 0.88, 1.0) * 0.62;
+          // (the ground: up-facing, and not across an edge in depth, where the facing's made up)
+          float up = smoothstep(0.72, 0.9, n.y) * (1.0 - sky) * (1.0 - smoothstep(0.012, 0.03, (length(dx) + length(dy)) / dist));
+          float ash = fFbm(wp.xz * 0.9);
+          dead = mix(dead, vec3(lum * 1.3 + 0.003) * vec3(0.93, 0.93, 0.96), up * smoothstep(0.45, 0.8, ash) * 0.5);
+          // (the cracks: cells warped out of true, their edges thicker and thinner along them, each one opening only once the
+          // death there's past its own share, so the network spreads instead of appearing whole)
+          vec2 cp = wp.xz + (vec2(fFbm(wp.xz * 0.21), fFbm(wp.xz * 0.21 + 9.3)) - 0.5) * 2.4;
+          float c1 = fCrack(cp * 0.62), c2 = fCrack(cp * 1.9 + 3.1);
+          float wv = 0.35 + 0.9 * fNoise(cp * 1.3);
+          float w = 0.05 * wv * smoothstep(0.25, 1.0, d), a1 = fwidth(c1) + 1e-4, a2 = fwidth(c2) + 1e-4;
+          float ck = (1.0 - smoothstep(w - a1, w + a1, c1)) * smoothstep(0.0, 0.15, d - 0.25 - 0.45 * fNoise(cp * 0.45 + 2.0));
+          ck = max(ck, (1.0 - smoothstep(w * 0.45 - a2, w * 0.45 + a2, c2)) * smoothstep(0.0, 0.2, d - 0.55 - 0.4 * fNoise(cp * 0.9 + 5.0)) * 0.8);
+          ck *= up * (1.0 - smoothstep(60.0, 110.0, dist));
+          dead *= 1.0 - 0.9 * ck;
+          dead += vec3(0.012, 0.003, 0.03) * ck * smoothstep(0.75, 1.0, d) * (0.6 + 0.4 * sin(uFieldTime * 1.1 + wp.x * 0.35 + wp.z * 0.25));
+          col = mix(col, dead, clamp(d, 0.0, 1.0) * (1.0 - bright));
+          // life: the colour past itself, a little brighter and warm
+          col = max(mix(vec3(lum), col, 1.0 + 0.42 * l), 0.0) * (1.0 + 0.16 * l) * mix(vec3(1.0), vec3(1.06, 1.03, 0.9), l);
+          return col;
+        }
         void main() {
           vec4 c = texture2D(tDiffuse, vUv);
           if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
           if (uAO > 0.0) c.rgb *= aoAt(vUv, c.rgb);
+          if (uFieldOn > 0.0) c.rgb = fieldGrade(c.rgb);
           gl_FragColor = vec4(min(c.rgb, vec3(60.0)), c.a);
         }`,
       depthTest: false,
@@ -77,8 +153,23 @@ class ScenePass extends Pass {
     u.uAO.value = k;
     if (k > 0) {
       u.tAO.value = this.ao.render(renderer, this.target.depthTexture, this.camera);
-      u.tDepth.value = this.target.depthTexture;
       u.uAOTexel.value.set(1 / this.ao.raw.width, 1 / this.ao.raw.height);
+    }
+    const f = this.scene.userData.field;
+    u.uFieldOn.value = f ? f.strength : 0;
+    if (f) {
+      u.uField.value = f.uniforms.uField.value;
+      u.uFieldRect.value.copy(f.uniforms.uFieldRect.value);
+      u.uFieldSky.value.copy(f.sky);
+      u.uFieldTop.value = f.top ?? 40;
+      u.uFieldKeep.value.copy(f.keep ?? _noKeep);
+      for (let i = 0; i < FIELD_HOLDS; i++) u.uFieldHold.value[i].copy(f.holds?.[i] ?? _noKeep);
+      u.uCamWorld.value.copy(this.camera.matrixWorld);
+      u.uCamPos.value.setFromMatrixPosition(this.camera.matrixWorld);
+      u.uFieldTime.value = performance.now() / 1000;
+    }
+    if (k > 0 || f) {
+      u.tDepth.value = this.target.depthTexture;
       u.uProjInvA.value.copy(this.camera.projectionMatrixInverse);
     }
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);

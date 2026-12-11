@@ -10,6 +10,10 @@ import { LairaChapter } from './Laira.js';
 import { WalkerChapter } from './Walker.js';
 import { LarfleezeChapter } from './Larfleeze.js';
 import { NekronChapter } from './Nekron.js';
+import { EntityChapter } from './Entity.js';
+import { VesselChapter } from './Vessel.js';
+import { PastChapter } from './Past.js';
+import { WhiteChapter } from './White.js';
 
 // Part Ten, "Blackest Night" (the user's go, 2026-12-06, from my outline of the day before): Geoff Johns's Blackest Night
 // (Green Lantern vol. 4 #43-52, Blackest Night #0-8), Green Lantern only. Act One, Rise: Black Hand's origin (the cold open,
@@ -31,6 +35,9 @@ export class Night extends Rage {
       walker: () => this.walkerOnOdym(),
       larfleeze: () => this.larfleezeOnOkaara(),
       nekron: () => this.nekronComes(),
+      entity: () => this.entityRises(),
+      vessel: () => this.vesselChosen(),
+      white: () => this.whiteLanterns(),
     };
   }
 
@@ -41,6 +48,9 @@ export class Night extends Rage {
     if (id === 'remembrance') await this.buildRemembrance((k, x) => ui.loadStage(k, x)); // (Coast City, the memorial park's new graves, its people, the dead, Indigo-1)
     if (id === 'kept') await this.buildKept((k, x) => ui.loadStage(k, x)); // (Zamaron: the valley, the garden of the Kept, the citadel; Carol, Sinestro and his Corpsmen, Indigo-1, the dead)
     if (id === 'arin') await this.buildArin((k, x) => ui.loadStage(k, x)); // (Korugar at night, the statue down; Sinestro, Carol, Indigo-1; Abin and Arin Sur and the city's dead)
+    if (id === 'white') await this.buildWhite((k, x) => ui.loadStage(k, x)); // (the island and the galaxies as the vessel's chapter leaves them; the lanterns' light, the White Lanterns)
+    if (id === 'vessel') await this.buildVessel((k, x) => ui.loadStage(k, x)); // (the island under the two of them; Kilowog and Katma; the galaxies)
+    if (id === 'entity') await this.buildEntity((k, x) => ui.loadStage(k, x)); // (the street as Nekron's coming leaves it; the Entity, its chrysalis, the tear; Hal's suit's white)
     if (id === 'nekron') await this.buildNekron((k, x) => ui.loadStage(k, x)); // (the Hand family's street; the black battery, Scar, the street's dead, Nekron and Hand; all the leaders)
     if (id === 'larfleeze') await this.buildLarfleeze((k, x) => ui.loadStage(k, x)); // (Okaara before the great heap; Larfleeze and his battery, his Orange Lanterns; all the leaders)
     if (id === 'walker') await this.buildWalker((k, x) => ui.loadStage(k, x)); // (Odym's plateau and battery; Walker, Ganthet, Sayd; Sinestro, Carol, Indigo-1, Atrocitus)
@@ -56,4 +66,4 @@ export class Night extends Rage {
   }
 }
 
-Object.assign(Night.prototype, WilliamChapter, CryptChapter, RemembranceChapter, KeptChapter, ArinChapter, LairaChapter, WalkerChapter, LarfleezeChapter, NekronChapter);
+Object.assign(Night.prototype, WilliamChapter, CryptChapter, RemembranceChapter, KeptChapter, ArinChapter, LairaChapter, WalkerChapter, LarfleezeChapter, NekronChapter, EntityChapter, VesselChapter, WhiteChapter, PastChapter);
