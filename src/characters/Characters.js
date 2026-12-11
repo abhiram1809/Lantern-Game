@@ -85,7 +85,9 @@ export const JAW = {
   // dip between them 1.025; the mouth 7 cm across). The seam was a centimetre up, on the upper lip, and the jaw half the mouth's
   // width: a hole opened in its middle and the chin dropped as a strip (the user: "sometimes very long, sometimes very short")
   // (`soft`: the jaw's weight in within 1.5 mm of the seam, not 6: the lower lip's top half stretched into a pale band)
-  sayd: { seam: 1.025, chin: 0.985, front: 0.09, width: 0.026, hinge: [1.066, 0.0], soft: 0.0015 },
+  // (`corner`: past the mouth's corners the jaw's edge curves down toward the jaw's angle, and softens: the sharp seam run
+  // straight back across the cheek slid her lower face down under it in a step, the user's "still not fixed", 2026-12-11)
+  sayd: { seam: 1.025, chin: 0.985, front: 0.09, width: 0.026, hinge: [1.066, 0.0], soft: 0.0015, corner: 1 },
   // (Larfleeze's mouth is open as made, his teeth bared: only the lower jaw swung, the seam's dark line kept off it by a front
   // far past his snout; the seam slopes up 3 cm to the corners, so it's at the front's height)
   larfleeze: { seam: 1.295, chin: 1.225, front: 9, width: 0.06, hinge: [1.35, 0.15] },
@@ -140,6 +142,7 @@ export function makeUniforms({ glow = 0, hideBone = -1, roughMin = 0, jaw = null
     uGlowCol: { value: new THREE.Color(0.25, 1.0, 0.45) }, // (the suit's light: Part Eight's Parallax turns it to fear's)
     uEdgeColor: { value: new THREE.Color(0.5, 4, 1.4) }, uHideBone: { value: hideBone },
     uJaw: { value: 0 }, uJawOn: { value: jaw ? 1 : 0 }, uJawSoft: { value: jaw?.soft ?? 0.006 }, // (how far under the seam the jaw's weight comes in)
+    uJawCorner: { value: jaw?.corner ?? 0 },
     uMouth: { value: new THREE.Vector4(jaw?.seam ?? 0, jaw?.chin ?? 0, jaw?.front ?? 0, jaw?.width ?? 0.02) },
     uHinge: { value: new THREE.Vector2(...(jaw?.hinge ?? [0, 0])) },
     // (a rim of the night's light round the figure's edges: off unless a scene asks, Part Ten's night for Hal's suit)
@@ -154,11 +157,18 @@ const JAW_VERTEX = /* glsl */ `
   vJw = 0.0;
   if (uJawOn > 0.5 && uJaw > 0.001) {
     vec3 jp = position;
+    float jax = abs(jp.x);
+    // (uJawCorner: out past the lips the jaw's top edge drops toward the jaw's angle and goes soft, and its sides and its back
+    // fade out over more of the cheek: a lower jaw, not a slab cut off along the lips' line)
+    // (from the mouth's corners on, so the corners part less than its middle, as a mouth's do)
+    float jcK = uJawCorner * smoothstep(uMouth.w * 0.62, uMouth.w * 1.6, jax);
+    float jSeam = uMouth.x - jcK * (uMouth.x - uMouth.y) * 0.72;
+    float jSoft = mix(uJawSoft, max(uJawSoft, 0.03), jcK);
     float jwd = mix(uMouth.w, uMouth.w * 2.2, smoothstep(uMouth.x, uMouth.y, jp.y));
-    float jw = (1.0 - smoothstep(uMouth.x - uJawSoft, uMouth.x + 0.0005, jp.y))
+    float jw = (1.0 - smoothstep(jSeam - jSoft, jSeam + 0.0005 + 0.006 * jcK, jp.y))
              * smoothstep(uMouth.y - 0.03, uMouth.y + 0.006, jp.y)
-             * smoothstep(uHinge.y, uHinge.y + 0.04, jp.z)
-             * (1.0 - smoothstep(jwd, jwd * 1.9, abs(jp.x)));
+             * smoothstep(uHinge.y - 0.02 * uJawCorner, uHinge.y + 0.04 + 0.03 * uJawCorner, jp.z)
+             * (1.0 - smoothstep(jwd * mix(1.0, 1.15, uJawCorner), jwd * mix(1.9, 2.9, uJawCorner), jax));
     vJw = jw; // (to the fragment: a triangle with one end on the jaw and the other off it is a bridge across the lips, stretched)
     float ja = uJaw * 0.2 * jw;
     vec2 jd = transformed.yz - uHinge;
@@ -189,8 +199,11 @@ const JAW_FRAGMENT = /* glsl */ `
     jb = max(jb, jin * jSharp);
     // (a sharp seam's bridges: on a coarse mesh the triangles across the lips are long, stretched pale as the jaw drops, and
     // their middles lie outside any band about the seam's height)
+    // (and not at a curved jaw's corners, uJawCorner: there the skin's own weight goes soft across them, and read as bridges
+    // it was dark bars down from the mouth's corners)
+    float jcF = uJawCorner * smoothstep(0.55, 1.0, abs(vDPos.x) / uMouth.w);
     float jbr = smoothstep(0.03, 0.2, vJw) * (1.0 - smoothstep(0.8, 0.97, vJw)) * (1.0 - smoothstep(0.012, 0.02, abs(vDPos.y - uMouth.x)))
-              * (1.0 - smoothstep(0.78, 1.04, abs(vDPos.x) / uMouth.w)) * jSharp;
+              * (1.0 - smoothstep(0.78, 1.04, abs(vDPos.x) / uMouth.w)) * jSharp * (1.0 - jcF);
     jb = max(jb, jbr);
     // (a sharp seam's gap dark from the first opening: speech opens it a fifth to a half, and at 0.35 to be dark the gap was
     // half lit there, mottled, the scan's rough teeth showing through it pale)
@@ -204,12 +217,13 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
   mat.userData.u = u;
   u.uGlowCol ??= { value: new THREE.Color(0.25, 1.0, 0.45) }; // (uniforms made before it had one)
   u.uJawSoft ??= { value: 0.006 };
+  u.uJawCorner ??= { value: 0 };
   u.uRim ??= { value: 0 };
   u.uRimCol ??= { value: new THREE.Color(0.42, 0.52, 0.78) };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vDPos;\nvarying float vHide;\nvarying float vJw;\nuniform float uHideBone, uJaw, uJawOn, uJawSoft;\nuniform vec4 uMouth;\nuniform vec2 uHinge;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDPos;\nvarying float vHide;\nvarying float vJw;\nuniform float uHideBone, uJaw, uJawOn, uJawSoft, uJawCorner;\nuniform vec4 uMouth;\nuniform vec2 uHinge;')
       .replace('#include <skinning_vertex>', `${JAW_VERTEX}
         #include <skinning_vertex>
         vDPos = position;
@@ -220,7 +234,7 @@ export function patchMaterial(mat, { glow = 0, hideBone = -1, u = makeUniforms({
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vDPos; varying float vHide; varying float vJw;
-        uniform float uDissolve, uDissolveOn, uDissolveSign, uGlow, uRoughMin, uJaw, uJawOn, uJawSoft;
+        uniform float uDissolve, uDissolveOn, uDissolveSign, uGlow, uRoughMin, uJaw, uJawOn, uJawSoft, uJawCorner;
         uniform vec3 uEdgeColor, uTint, uGlowCol, uRimCol;
         uniform float uRim;
         uniform vec4 uMouth;
@@ -320,6 +334,38 @@ export function whiteSuit(rig) {
     if (rig.emb) { rig.emb.uEmbK.value = k > 0 ? 1 : 0; rig.emb.uEmbLine.value = k * 2.0 - 0.05; }
   };
   return rig.setWhite;
+}
+
+// Light in a skull's sockets (Nekron's, Part Ten: the user, 2026-12-11, "eye sockets still not well lit up": two points of
+// light sat on his brow over dark sockets). The socket's own surface glows, brightest on its floor and fading up its walls to
+// the rim, a hot core in each: by where it is in the bind pose (metres off the feet), each socket an ellipse across the face
+// (`at`: [x, y] of each, `r`: its half-width and half-height) and its depth from floor to rim (`depth`: [floor, rim] z).
+// `rig.sockets.k` sets how bright.
+export function socketGlow(rig, { at, r, depth, color = [0.9, 0.95, 1.25], k = 1 }) {
+  const sk = (rig.sockets = { uSockA: { value: new THREE.Vector2(...at[0]) }, uSockB: { value: new THREE.Vector2(...at[1]) }, uSockR: { value: new THREE.Vector2(...r) }, uSockZ: { value: new THREE.Vector2(...depth) }, uSockCol: { value: new THREE.Color(...color) }, uSockK: { value: k } });
+  Object.defineProperty(sk, 'k', { get: () => sk.uSockK.value, set: (v) => (sk.uSockK.value = v) });
+  for (const m of rig.meshes) {
+    const mat = m.material, base = mat.onBeforeCompile, key = mat.customProgramCacheKey?.bind(mat);
+    mat.onBeforeCompile = (sh, rr) => {
+      base?.(sh, rr);
+      Object.assign(sh.uniforms, sk);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec2 uSockA, uSockB, uSockR, uSockZ;\nuniform vec3 uSockCol;\nuniform float uSockK;')
+        .replace('totalEmissiveRadiance += uEdgeColor * dEdge;', `totalEmissiveRadiance += uEdgeColor * dEdge;
+        {
+          float sdA = length((vDPos.xy - uSockA) / uSockR), sdB = length((vDPos.xy - uSockB) / uSockR), sd = min(sdA, sdB);
+          // (and nothing far behind the floor: across the face alone, the back of the skull lit at the same height)
+          float sIn = (1.0 - smoothstep(0.55, 1.05, sd)) * (1.0 - smoothstep(uSockZ.x + 0.2 * (uSockZ.y - uSockZ.x), uSockZ.y, vDPos.z))
+                    * smoothstep(uSockZ.x - 1.2 * (uSockZ.y - uSockZ.x), uSockZ.x - 0.2 * (uSockZ.y - uSockZ.x), vDPos.z);
+          float sCore = (1.0 - smoothstep(0.0, 0.42, sd)) * (1.0 - smoothstep(uSockZ.x, mix(uSockZ.x, uSockZ.y, 0.6), vDPos.z))
+                      * smoothstep(uSockZ.x - 1.2 * (uSockZ.y - uSockZ.x), uSockZ.x - 0.2 * (uSockZ.y - uSockZ.x), vDPos.z);
+          totalEmissiveRadiance += uSockCol * uSockK * (0.55 * sIn + 1.6 * sCore);
+        }`);
+    };
+    mat.customProgramCacheKey = () => `${key?.() ?? ''}|gl-sockets`;
+    mat.needsUpdate = true;
+  }
+  return sk;
 }
 
 function suitEyes(rig) {
@@ -454,12 +500,14 @@ export function createAgapo(gltf) {
 // grey by their own shading, the Black Lanterns' symbol on his chest, his skin a corpse's, his eyes white light. Skin is
 // what's warm and not dark (his hair stays) on the head (over `neck`) and the hands (their bones' weights: 7 and 10).
 // In the bind pose: `eyes` x, y, the face's depth they start at, the eye's half width and half height.
-const HAND_DEAD = { neck: 1.5, eyes: [0.031, 1.6565, 0.085, 0.0115, 0.0048], emblem: { centre: [0, 1.31], depth: 0.06, radius: 0.072 }, height: 1.8 };
+// (his eyes, off a depth map of the built model's face: 2 cm under his brow, the face 6.5 mm off the middle, so each eye's
+// paint about its own middle, `eyeC`; and the hollows round them lit when he's risen, `sockets`, as Nekron's are)
+const HAND_DEAD = { neck: 1.5, eyes: [0.0265, 1.6545, 0.085, 0.0115, 0.0048], eyeC: -0.0065, sockets: { at: [[-0.033, 1.652], [0.02, 1.652]], r: [0.018, 0.0115], depth: [0.088, 0.105], k: 1.1 }, emblem: { centre: [0, 1.31], depth: 0.06, radius: 0.072 }, height: 1.8 };
 export function createWilliamHand(gltf) {
   const rig = createCharacter(gltf, { roughMin: 0.55, jaw: JAW.hand });
   const D = HAND_DEAD, e = D.eyes;
   const bh = (rig.bh = {
-    uBhLine: { value: -1 }, uBhNeck: { value: D.neck }, uBhEye: { value: new THREE.Vector4(e[0], e[1], e[2], e[3]) }, uBhEyeH: { value: e[4] },
+    uBhLine: { value: -1 }, uBhNeck: { value: D.neck }, uBhEye: { value: new THREE.Vector4(e[0], e[1], e[2], e[3]) }, uBhEyeH: { value: e[4] }, uBhEyeC: { value: D.eyeC },
     uBhSkin: { value: new THREE.Color(0.34, 0.35, 0.4) }, uBhEyeCol: { value: new THREE.Color(1.3, 1.35, 1.6) }, uBhCloth: { value: new THREE.Color(0.3, 0.31, 0.34) },
   });
   for (const m of rig.meshes) {
@@ -470,14 +518,14 @@ export function createWilliamHand(gltf) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBhHand;').replace('#include <skinning_vertex>', `#include <skinning_vertex>
         vBhHand = dot(skinWeight, vec4(equal(skinIndex, vec4(7.0)))) + dot(skinWeight, vec4(equal(skinIndex, vec4(10.0))));`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vBhHand;\nuniform float uBhLine, uBhNeck, uBhEyeH;\nuniform vec4 uBhEye;\nuniform vec3 uBhSkin, uBhEyeCol, uBhCloth;')
+        .replace('#include <common>', '#include <common>\nvarying float vBhHand;\nuniform float uBhLine, uBhNeck, uBhEyeH, uBhEyeC;\nuniform vec4 uBhEye;\nuniform vec3 uBhSkin, uBhEyeCol, uBhCloth;')
         .replace('diffuseColor.rgb *= uTint;', `
         float bK = 1.0 - smoothstep(uBhLine - 0.04, uBhLine, vDPos.y);
         vec3 bc = diffuseColor.rgb;
         float bL = dot(bc, vec3(0.299, 0.587, 0.114));
         float bWarm = smoothstep(0.015, 0.06, bc.r - bc.b) * smoothstep(0.07, 0.15, bL);
         float bSkin = max(smoothstep(uBhNeck, uBhNeck + 0.025, vDPos.y), smoothstep(0.3, 0.7, vBhHand)) * bWarm;
-        vec2 bE = vec2((abs(vDPos.x) - uBhEye.x) / uBhEye.w, (vDPos.y - uBhEye.y) / uBhEyeH);
+        vec2 bE = vec2((abs(vDPos.x - uBhEyeC) - uBhEye.x) / uBhEye.w, (vDPos.y - uBhEye.y) / uBhEyeH);
         float bEye = (1.0 - smoothstep(0.75, 1.0, length(bE))) * smoothstep(uBhEye.z - 0.006, uBhEye.z, vDPos.z);
         float bMot = dNoise(vDPos * 34.0) * 0.6 + dNoise(vDPos * 95.0) * 0.4;
         float bVein = (1.0 - smoothstep(0.0, 0.035, abs(dNoise(vDPos * 52.0 + 4.0) - 0.5))) * smoothstep(0.35, 0.75, dNoise(vDPos * 9.0 + 2.0));
@@ -491,6 +539,7 @@ export function createWilliamHand(gltf) {
     mat.customProgramCacheKey = () => 'gl-hand';
   }
   paintEmblem(rig, { ...D.emblem, map: symbolTexture('black', 'mask'), light: [0.78, 0.8, 0.86], dark: [0.008, 0.008, 0.011], glow: [0.05, 0.05, 0.08], k: 0 });
+  socketGlow(rig, { ...D.sockets, k: 0 });
   return rig;
 }
 // him risen (k 0 as he was .. 1), the line up him from his feet
@@ -499,6 +548,8 @@ export function blackHand(rig, k = 1) {
   rig.bh.uBhLine.value = line;
   rig.emb.uEmbK.value = k > 0 ? 1 : 0;
   rig.emb.uEmbLine.value = line;
+  // (his eyes' hollows lit as the black passes them, out as it comes off him)
+  if (rig.sockets) rig.sockets.k = HAND_DEAD.sockets.k * Math.min(1, Math.max(0, (line - 1.62) / 0.07));
 }
 
 // Indigo-1 of the Indigo Tribe (Part Ten, the user's model, 2026-12-06): as made (violet skin, bandaged arms and shins), matte

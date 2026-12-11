@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wait, waitFor, tween, ease, onFrame } from '../engine/Time.js';
 import { assetUrl } from '../engine/Assets.js';
-import { createRing, createCharacter, createSinestro, yellowLantern, createSapphire, createIndigo, createScar, createWilliamHand, blackHand, createBlackLantern, createOrangeBattery, deadPerson, deadPersonK, JAW } from '../characters/Characters.js';
+import { createRing, createCharacter, socketGlow, createSinestro, yellowLantern, createSapphire, createIndigo, createScar, createWilliamHand, blackHand, createBlackLantern, createOrangeBattery, deadPerson, deadPersonK, JAW } from '../characters/Characters.js';
 import { createGuardian } from '../characters/Guardian.js';
 import { Animator } from '../characters/Rig.js';
 import { loadPeople, createPerson } from '../characters/People.js';
@@ -44,7 +44,9 @@ const NEK_FROM = V(36, 0, STREET_Z), NEK_AT = V(7.5, 0, STREET_Z - 0.4); // up t
 const YARDS = [V(-16, 0, -2), V(-12, 0, 2.5), V(14, 0, -1), V(18, 0, 3), V(-20, 0, STREET_Z + 7), V(-6, 0, STREET_Z + 8), V(10, 0, STREET_Z + 7.5), V(24, 0, STREET_Z + 6.5)];
 const PEOPLE = ['male-adult-04', 'female-adult-05', 'male-adult-06', 'female-adult-03', 'business-male-01', 'female-adult-12', 'construction-male-01', 'male-adult-09'];
 const FIGHT = { floor: 22, time: 60, from: 0.62, near: 7.5 };
-const NEK_EYES = { y: 2.455, z: 0.15 }; // (his sockets in the bind pose, off the built model's profile)
+// (his sockets in the bind pose, off a depth map of the built model's face: wide, under the brow, their floors 4 cm behind it;
+// the face is 6 mm off the middle. 2.455, where the eyes were, is the brow's underside)
+const NEK_EYES = { at: [[-0.051, 2.428], [0.063, 2.428]], r: [0.031, 0.022], depth: [0.125, 0.172] };
 // the scythe (the sheet's piece: 2.5 m, its shaft off its origin at x -0.39, the head over the top): held 1.45 m up its shaft, the
 // fist from his shoulder out, down and before it (88% of his arm's reach: straight, it shook)
 const SCYTHE = { shaft: [-0.39, 0.02], r: 0.03, grip: 1.45, out: 0.2, down: 0.48, fwd: 0.1, tilt: 0.22 }; // (leant out: its lantern of a head away from his face)
@@ -113,24 +115,24 @@ export const NekronChapter = {
     if (ch.hand) { const r = createWilliamHand(ch.hand); blackHand(r, 1); const h = comp('hand', r, { spread: 0.04, look: 0.85, stances: {}, groundStance: true }); h.mode = 'script'; h.ring = blackRing(createRing()); this.attachRing(h.ring, r); }
     if (ch.nekron) {
       const r = createCharacter(ch.nekron, { glow: 0, roughMin: 0.5, jaw: JAW.nekron });
-      // (his eyes: two cold points of light in the skull's sockets, on the head bone where the bind pose has them: put there
-      // each frame off his feet, they rode up over his skull when his walk lowered him. The place is off his feet in the bind
-      // pose's metres, the root's frame: through the mesh's own matrix (scaled 0.49 in his file, which skinning cancels) they
-      // sat at half his height, in his crotch)
-      const eye = new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,1)', 'rgba(170,170,255,0.3)'), color: new THREE.Color(1.3, 1.3, 1.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9 });
+      // (his eyes: the sockets themselves lit, their floors brightest and their walls fading up to the rim, Characters.js
+      // `socketGlow`; and in each a cold spark on the head bone, a centimetre off the socket's floor, found on the face by a ray.
+      // The place is off his feet in the bind pose's metres, the root's frame: through the mesh's own matrix (scaled 0.49 in
+      // his file, which skinning cancels) they sat at half his height, in his crotch; put each frame off his feet, they rode up
+      // over his skull when his walk lowered him; at the brow's height they sat on it as two dots over dark sockets)
+      socketGlow(r, { at: NEK_EYES.at, r: NEK_EYES.r, depth: NEK_EYES.depth, color: [0.85, 0.92, 1.3], k: 1.15 });
+      const eye = new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,1)', 'rgba(170,170,255,0.3)'), color: new THREE.Color(1.2, 1.25, 1.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.85 });
       r.root.updateMatrixWorld(true);
       const head = r.bones.head;
       if (head) {
         const hs = head.getWorldScale(V(0, 0, 0)).x || 1;
-        // (and a little in front of the socket's surface, found on the face: the skull's sockets are shallow, and at the depth
-        // measured off the profile both were 2 cm behind it, hidden)
         const ray = new THREE.Raycaster();
-        for (const x of [-0.043, 0.043]) {
-          const from = r.root.localToWorld(V(x, NEK_EYES.y, 1));
-          ray.set(from, r.root.localToWorld(V(x, NEK_EYES.y, 0)).sub(from).normalize());
+        for (const [x, y] of NEK_EYES.at) {
+          const from = r.root.localToWorld(V(x, y, 1));
+          ray.set(from, r.root.localToWorld(V(x, y, 0)).sub(from).normalize());
           const hit = ray.intersectObjects(r.meshes, false)[0];
-          const z = hit ? r.root.worldToLocal(hit.point.clone()).z + 0.012 : NEK_EYES.z;
-          const sp = new THREE.Sprite(eye); sp.position.copy(head.worldToLocal(r.root.localToWorld(V(x, NEK_EYES.y, z)))); sp.scale.setScalar(0.07 / hs); head.add(sp);
+          const z = hit ? r.root.worldToLocal(hit.point.clone()).z + 0.01 : NEK_EYES.depth[0] + 0.01;
+          const sp = new THREE.Sprite(eye); sp.position.copy(head.worldToLocal(r.root.localToWorld(V(x, y, z)))); sp.scale.setScalar(0.045 / hs); head.add(sp);
         }
       }
       // (his right hand closed round the scythe's shaft: the gym's finger joints, its own skin first)

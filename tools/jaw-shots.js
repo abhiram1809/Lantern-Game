@@ -1,7 +1,7 @@
 // A figure's mouth shut and open, and its middle (where a jaw put in the wrong units would move), from the front and
 // the side, as `$SHOT_DIR/<prefix><view>.png`. In the page: `const J = await import('/tools/jaw-shots.js');
 // await J.jaws('scar_', rig)`. Not shipped.
-export async function jaws(prefix, rig, { open = [0, 1], dist = 0.55, fov = 30 } = {}) {
+export async function jaws(prefix, rig, { open = [0, 1], dist = 0.55, fov = 30, sides = false, mid = true } = {}) {
   const g = window.__game, cam = g.engine.camera, V3 = cam.position.constructor;
   const keep = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
   rig.root.updateWorldMatrix(true, true);
@@ -22,7 +22,11 @@ export async function jaws(prefix, rig, { open = [0, 1], dist = 0.55, fov = 30 }
     const tag = `j${Math.round(k * 100)}`;
     out.push(await snap(`${tag}_front`, mouth, mouth.clone().addScaledVector(fwd, dist * s).add(new V3(0, 0.02 * s, 0)), fov));
     out.push(await snap(`${tag}_three`, mouth, mouth.clone().addScaledVector(fwd, dist * s * 0.75).addScaledVector(side, dist * s * 0.6), fov));
-    out.push(await snap(`${tag}_mid`, hips, hips.clone().addScaledVector(fwd, 1.4 * s).addScaledVector(side, 0.5 * s), 40));
+    if (sides) {
+      out.push(await snap(`${tag}_threeR`, mouth, mouth.clone().addScaledVector(fwd, dist * s * 0.75).addScaledVector(side, -dist * s * 0.6), fov));
+      out.push(await snap(`${tag}_prof`, mouth, mouth.clone().addScaledVector(fwd, dist * s * 0.2).addScaledVector(side, -dist * s), fov));
+    }
+    if (mid) out.push(await snap(`${tag}_mid`, hips, hips.clone().addScaledVector(fwd, 1.4 * s).addScaledVector(side, 0.5 * s), 40));
   }
   rig.u.uJaw.value = j0;
   cam.position.copy(keep.p); cam.quaternion.copy(keep.q); cam.fov = keep.fov; cam.updateProjectionMatrix();

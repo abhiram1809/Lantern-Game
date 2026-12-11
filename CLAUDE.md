@@ -315,8 +315,8 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   Corps' from the sky, four more when the street's thinning (`wave` 2), ours loose (`nkLoose`/`nkBack`: Walker's light `hope`,
   Atrocitus and Larfleeze among them, his battery the snatch's source, `batteryAt`), Scar throwing him back across the street
   when he flies at her (`player.dash`); at 100% the battle held and its dead dropped, the black lightning (`nkBolt`: wide
-  shafts, not `kpBeam`'s), Nekron (the user's model, `JAW.nekron` measured between the teeth, two eye lights on his head bone
-  a centimetre before the socket's surface, found by a ray at build, his scythe stood at his right with his hand on it by IK, his close-ups from his left) up the street;
+  shafts, not `kpBeam`'s), Nekron (the user's model, `JAW.nekron` measured between the teeth, his sockets lit (`Characters.js` `socketGlow`:
+  their floors brightest, by a depth map of the model's face, `NEK_EYES`) and a spark on each floor on the head bone, his scythe stood at his right with his hand on it by IK, his close-ups from his left) up the street;
   at 100% (the user's rework, 2026-12-11) death out of the battery over the street (`nkDeath`: fx/Field.js's field, the grass
   and flowers going, the colour draining, the ground cracking, the lights out as it reaches them, `nk.lights`), Nekron's own
   death round him as he walks (`nk.nekDeath`); and the street torn up into the sky as an island (`nkUplift`, scenes/Island.js:
@@ -380,7 +380,8 @@ story class with its own save store and checkpoints. Checkpoint ids are unique a
   five bars above it, in a rim: the comics' and the Hand family's mark), `blackRing` (Exile.js). **The risings** (the user,
   2026-12-06: "more action like... it looks very robotic"; `story/Rising.js`): a black ring takes a body, it doesn't wake it:
   `seize` (arched off its rest, jerking), `throwTo` (a fast arc with an overshoot), `fall` under gravity, `landFx` (`POSES.land`,
-  a ring of grit) and `riseFrom`; Torvin out of his vault, the dead out of theirs in the fight (`crRise`), Hand on his table,
+  a ring of grit) and `riseFrom`; Hand's eyes white, their hollows lit as the black passes them (`HAND_DEAD.sockets`, `socketGlow`, as Nekron's; his
+  face is 6.5 mm off the middle, `eyeC`); Torvin out of his vault, the dead out of theirs in the fight (`crRise`), Hand on his table,
   the park's out of the earth (`mpRise`: the grave heaving, its flowers thrown off, the arms up through it). Hand's call
   (`whCall`): off the table's edge onto his feet, his arms by IK at 92-95% of their length, the ring hand a fist (the gym's
   `grip` round an 8 mm bar), the knuckles turned forward (`showHand`), the black off the ring a plume (`w.plume`), the lamps
@@ -1365,14 +1366,19 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   mouth's, measured off the dense scan's profile (`TRIS=` on `npm run assets` keeps it dense). Scar's (Sayd's) was on the
   upper lip and half the mouth wide: the jaw looked long one moment and short the next. `soft` is the ramp under the seam
   (6 mm by default): Sayd's 6 mm stretched her lower lip into a pale band; under 3 mm the mouth's inside is darkened, the lit
-  colour too (the lips' specular showed pale shapes in it).
+  colour too (the lips' specular showed pale shapes in it). A seam that sharp run straight back across the cheek slid the lower
+  face down under it in a step from the mouth's corner to under the ear (the user's shot of Scar): `corner: 1` curves the jaw's
+  edge down from the corners toward the jaw's angle, softens it there and keeps the bridges' darkening off it. To see a jaw's
+  weight, paint `vJw` over the colour for a frame (a wrapped `onBeforeCompile` and a cache key of its own).
 - The autorig finds the neck as the narrowest slice between 0.8 and 0.93 of the height: Arin Sur's (dead) long locks and tall
   skull put it at 1.67 m, inside her hair, so her neck joint sat at her mouth and every turn of her head sheared her face
   there (the user's "plenty of visual bugs"). A head that big or a figure that short needs `neckMid` given (hers 0.758), and a
   jaw modelled dropped needs `chin` given (Indigo-1's chin was half the neck's and stretched when her neck bent back in
   flight). Look at `inspect-weights.mjs` for every new scan: the face down to the chin solid red.
 - A bone-placed light (an eye's sprite) goes on the bone, its offset worked out in the bind pose (`worldToLocal` of the
-  mesh's `localToWorld`): put each frame at a height off the feet, Nekron's rode up over his skull when his walk lowered him.
+  root's `localToWorld`): put each frame at a height off the feet, Nekron's rode up over his skull when his walk lowered him.
+  Find a face's features on the model, not by eye off a render (a depth map rasterised from its triangles): his eyes went on
+  his brow, 2.7 cm over the sockets, and sat there as two dots over dark holes.
 - A `bind` box that stops at the autorig's neck blend leaves a band of the chest's weight across the face above it:
   Warth's boxes ended at 1.95 m, the blend's foot, and the trunk's root stretched into a sheet whenever he nodded talking.
   Run a face's boxes up into the head's own weights (`inspect-weights.mjs` shows the band green).
