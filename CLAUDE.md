@@ -480,7 +480,7 @@ lines are pre-rendered clips (`public/voices/`), with `speechSynthesis` only as 
   click or `F` guard; double-tap Space flies (Space up, C down, Shift boost); `L` stores or summons
   the lantern; `H` lights the blue ring (Part Nine's second act, `story/Orange.js`); `E` interacts, and high in flight opens the star chart; `M` travel menu; `T` Hal or
   Green Lantern; `C` changes the view in the car and the jet (`V` toggles voices); `G` phone; `N` map;
-  `K` ring stats; Esc or `P` pause. (`` ` `` is mine: the performance counter.) A controller plays all of it (the user,
+  `K` ring stats; Esc or `P` pause; Space or Enter held (A) skips a cutscene seen before (`story/Skip.js`). (`` ` `` is mine: the performance counter.) A controller plays all of it (the user,
   2026-12-02: "Controller Support" in Settings), its layout in `engine/Gamepad.js` `LAYOUTS` and the README.
 
 ## Commands
@@ -554,6 +554,7 @@ src/story/         one file per part (table above), Voyage, Roam (free roam), Ci
                    Sinestro, the new laws; mixed into Fear), Night + William + Crypt + Remembrance + Kept + Arin + Laira + Walker + Larfleeze + Nekron + Entity + Vessel + White + Past (Part Ten), Rising (how
                    Part Ten's dead come up), Rage + Stray + Remnants + Verdict + Convoy + Odym + Bloodlake + Redring + Hope + Interlude + Vega + Okaara + Avarice + Sting (Part Nine), Orange (the
                    blue ring's hope key against the orange light), Brawl (the fist fight: two boxers on the gym's Body),
+                   Skip (which cutscenes have been seen, and skipping them),
                    Life, Work, Emergencies, Pressure, Trap, Album, Gym (the gym's workouts), Shopping (taking, carrying,
                    paying), Inventory (what Hal has on him), lines.js (all dialogue)
 src/ui/            UI (HUD, subtitles, cards, pause, loading), PowerHud, TravelHud, VehicleHud, Phone, CityMap,
@@ -678,6 +679,16 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   (`Save.resumeAfterReload`, `gl_resume` in sessionStorage).
 - **Adding a checkpoint:** an entry in the part's list in `engine/Save.js` (unique id), a step in
   `steps()`, state in `prepare()`. Then test it from `#id` **and** played on from the step before.
+- **Skipping cutscenes** (the user, 2026-12-11: once seen, everywhere; the jet mission's first one the first time): `story/Skip.js`
+  `Cutscenes` (`story.cuts`). A cutscene is a stretch with the letterbox up (`ui.cinematicOn`) and no control, named
+  `part:checkpoint:n` (the nth since the checkpoint); in free roam's stretches (`FREE`) by the interaction that began it
+  (its action's source, `tagged`), a name given (`named`: travel's `to:earth>oa`), or its first line. Seen once it ends
+  (`gl_seen_v1`), or if its chapter was finished before (the next checkpoint reached); `ALWAYS` is the first-time list
+  (`probation:testflight:0`, the walk out to the jet). Held 0.8 s it fast-forwards: `engine.fastForward` (`fastFrames`, 30 ms
+  of 1/30 s steps a frame, nothing drawn, under `#skipveil`), lines over at once with their cues fired (`ui.fastForward`),
+  voices off (`voice.fast`), the mix hushed (`audio.hush`). It stops at `onAsk` (UI and PowerHud call it: the letterbox
+  down, `objective(text)`, a `prompt` with a key, `choice`, `pick`, `screen`, `hud.tutorial`, a callout of kind `attack` or
+  `fly`), at a checkpoint, or after `LONG` s of game time.
 - **A chapter sets up what it needs itself** (suit, HUD, constructs: e.g. `Prisoner.lanternUp()`);
   `prepare()` never runs for a step that's played into.
 - Saves (`createSave` in `Save.js`): one store per part in localStorage with a cookie mirror,
@@ -1113,6 +1124,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   it with a config adding the main checkout's `node_modules` to `server.fs.allow`.
 - Start stepping a chapter only once `#loading` has `done`: the loading screen ends on a `requestAnimationFrame`,
   which a hidden pane doesn't run while a loop steps frames (the whole chapter played out behind it).
+- A bot that holds Space (or Enter) 0.8 s of real time in a cutscene seen before starts a skip (`story/Skip.js`): the chapter
+  then runs on fast until something asks for the player. Clear `localStorage.gl_seen_v1` to see everything as new (a
+  chapter finished before still counts as seen).
 - A `ui.choice` with a `delay` takes no click for its first moments: a bot clicks its answer each frame until the choice
   goes (`tools/remnants-bot.js`), or it waits there for ever.
 - Lines held by voices wait for real time, and cutscene lines for a click: voices off (`Save.setting('voice',
@@ -1177,6 +1191,9 @@ tools/             asset, prop, people and voice builders, autorig, debug render
   left him in the last scene, and every camera at the lake looked at an empty shore).
 - A chapter method can't share a name with a story field (`site`, `pilot`, `trail`): the field wins. The
   `site` step's method is `atrocitus()`; `trail`'s is `followWake()`; the flight-suit rig is `pilotRig`.
+- A moment the player acts in without `giveControl` (a hold, a press, a pull) must say so through the UI (`hud.tutorial`, a
+  `ui.prompt` with a key, `ui.objective`, `hud.callout(text, 'attack')`), or a skipped cutscene runs on through it with
+  nobody at the keys (story/Skip.js stops at those).
 - A part's end card that starts the next part must save this part's last checkpoint first.
 - A scripted jet or NPC must wait for the player: slow its clock while it's off screen.
 - Talk over a scripted flight goes at the talk's pace, not a tween's: Varva's flight in was 11 s, its lines 16, and the two

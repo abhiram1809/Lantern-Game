@@ -23,6 +23,14 @@ export class AudioBank {
 
   get t() { return this.ctx.currentTime; }
 
+  // The mix silent while a cutscene's skipped (story/Skip.js): what it starts plays into nothing.
+  hush(on) {
+    if (!this.ctx) return;
+    const g = this.master.gain;
+    g.cancelScheduledValues(this.t);
+    g.setTargetAtTime(on ? 0 : 0.85, this.t, on ? 0.02 : 0.2);
+  }
+
   gain(value, dest) {
     const g = this.ctx.createGain();
     g.gain.value = value;

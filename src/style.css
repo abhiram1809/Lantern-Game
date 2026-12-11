@@ -132,6 +132,19 @@ body.powers #subtitle { max-width: min(760px, 56vw); }
 #fade { position: absolute; inset: 0; background: #000; opacity: 1; }
 #flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #eafff0 0%, #5dff95 45%, #0b5e2a 100%); opacity: 0; mix-blend-mode: screen; }
 
+/* a cutscene skipped (story/Skip.js): black over the picture while the story runs on fast under it, and the hint in the
+   letterbox's bottom bar, its ring filling while the key's held */
+#skipveil { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.6s; display: flex; align-items: flex-end; justify-content: flex-end; gap: 10px; padding: 0 34px calc(4.5vh - 8px) 0; box-sizing: border-box; font: 600 13px/1 var(--hud-font); letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-dim); }
+#skipveil.on { opacity: 1; transition: opacity 0.22s; }
+#skipveil .disk { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--green); box-shadow: 0 0 10px var(--green-soft); animation: spin 1.2s linear infinite; border-right-color: transparent; }
+#skiphint { position: absolute; right: 34px; bottom: calc(4.5vh - 12px); display: flex; align-items: center; gap: 8px; font: 600 14px/1 var(--hud-font); letter-spacing: 0.08em; color: var(--ink-dim); opacity: 0; transition: opacity 0.4s; }
+#skiphint.show { opacity: 1; transition: opacity 0.15s; }
+#skiphint kbd { display: inline-block; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--green-soft); color: var(--ink); font: 700 12px/1 var(--hud-font); }
+#skiphint svg { transform: rotate(-90deg); }
+#skiphint circle { fill: none; stroke-width: 2.2; }
+#skiphint .track { stroke: rgba(233, 255, 241, 0.18); }
+#skiphint .arc { stroke: var(--green); stroke-dasharray: 50.3; stroke-dashoffset: 50.3; filter: drop-shadow(0 0 3px var(--green-soft)); }
+
 #checkpoint {
   position: absolute; top: calc(clamp(12px, 2.4vw, 34px) + 58px); right: calc(clamp(12px, 2.4vw, 34px) + 26px);
   display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--green-faint);

@@ -332,6 +332,7 @@ export class Engine {
       this.perf?.begin(); // (the performance counter, ui/PerfHud.js, while it's up)
       this.onTick?.(); // (every frame, paused or not: the controller, engine/Gamepad.js, works the pause menu too)
       if (this.paused) this.composer.render(0); // keep drawing the frozen frame under the menu
+      else if (this.fastForward) this.fastFrames().catch(console.error);
       else this.frame(dt);
       this.perf?.end(timestamp);
     });
@@ -381,6 +382,20 @@ export class Engine {
     this.cpu = { update: t1 - t0, render: t2 - t1 };
     // (dev only: frames over 50 ms, how long the game's update and the render each took)
     if (import.meta.env.DEV && t2 - t0 > 50) (window.__slowFrames ??= []).push({ at: Math.round(t0), update: Math.round(t1 - t0), render: Math.round(t2 - t1) });
+  }
+
+  // A cutscene being skipped (story/Skip.js): as many fixed steps as fit in 30 ms a frame, the story's code let run
+  // between them as `advance` lets it, nothing drawn (a veil's over the picture).
+  async fastFrames() {
+    if (this.fasting) return;
+    this.fasting = true;
+    const t0 = performance.now();
+    try {
+      while (this.fastForward && !this.paused && performance.now() - t0 < 30) {
+        this.frame(1 / 30, false);
+        for (let k = 0; k < 12; k++) await null;
+      }
+    } finally { this.fasting = false; }
   }
 
   // Debug: advance the game by `seconds` in fixed steps (independent of the browser's frame rate),

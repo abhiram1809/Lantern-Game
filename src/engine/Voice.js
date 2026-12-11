@@ -74,7 +74,7 @@ export class Voice {
 
   // Resolves when the line finishes. onWord(charIndex) follows the words as they're spoken.
   speak(text, who = 'hal', onWord) {
-    if (!this.enabled) return Promise.resolve();
+    if (!this.enabled || this.fast) return Promise.resolve(); // (`fast`: a cutscene being skipped, story/Skip.js)
     if (!this.loaded) return this.ready.then(() => this.speak(text, who, onWord)); // (a line asked for before the manifest is in)
     const clip = this.clips.get(`${who}|${text}`);
     if (clip && this.audio?.ctx) return this.play(clip, who, onWord);

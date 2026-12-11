@@ -23,6 +23,7 @@ import { settingsMenu } from '../ui/Settings.js';
 import { LINES } from './lines.js';
 import { loadProps } from '../props/Props.js';
 import { breath } from '../engine/Slice.js';
+import { Cutscenes } from './Skip.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ORB_SPOT = V(0.55, 1.5, -0.75);
@@ -55,6 +56,7 @@ export class Story {
     this.hud = new PowerHud();
     this.powers = new RingPowers({ engine, input, audio, voice, hud: this.hud, player: this.player, director: this.director });
     this.powers.onDeath = () => this.collapse();
+    this.cuts = new Cutscenes(this); // (which cutscenes have been seen, and skipping them: story/Skip.js)
     this.applyLevel(); // (his level in the ring from the start, in every part: story/Life.js)
     this.current = null;
     this.focus = null;
@@ -87,6 +89,7 @@ export class Story {
     if (dt > 0) this.current?.update(dt, t, engine.camera, engine.renderer); // frozen while time is stopped
     this.updateInteractions();
     this.director.update(dt, t);
+    this.cuts.update();
   }
 
   // Lip sync: the speaker's jaw follows the voice's mouth curve (each character opening it by their
@@ -133,6 +136,7 @@ export class Story {
       this.busy = true; // (so an action mustn't return early on `busy`: it's always set by now)
       this.ui.prompt();
       this.focus = null;
+      this.cuts.tagged(best);
       Promise.resolve(best.action()).finally(() => (this.busy = false));
     }
   }
@@ -252,7 +256,7 @@ export class Story {
     this.ui.cinematic(true);
   }
 
-  say(key, extra) { return this.ui.say({ ...LINES[key], ...extra }); }
+  say(key, extra) { this.cuts.line(key); return this.ui.say({ ...LINES[key], ...extra }); }
 
   // A line performed by a character's BodyLanguage: beats of the head throughout, and gestures cued
   // to words (from the voice's word boundaries, or the line's pace when the voice is silent).
@@ -324,6 +328,7 @@ export class Story {
   chapterSelect(show = this.ui.screen.bind(this.ui)) { return chapterMenu(show, this.save); }
 
   checkpoint(id) {
+    this.cuts.chapter(id);
     const fresh = !this.save.load().reached.includes(id);
     this.checkpointId = id;
     this.save.checkpoint(id);

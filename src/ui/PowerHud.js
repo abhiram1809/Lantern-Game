@@ -201,7 +201,9 @@ export class PowerHud {
 
   // A word over the reticle for what just happened in a fight: 'parry', 'block', 'turned' (a blow
   // the opponent's guard took), 'counter' (a hit into an opening).
+  // ('attack' and 'fly' tell him to act: a skipped cutscene, story/Skip.js, stops there: `onAsk`)
   callout(text, kind = '') {
+    if (kind === 'attack' || kind === 'fly') this.onAsk?.('callout');
     const c = this.call, now = performance.now();
     if (c.dataset.kind === 'parry' && kind !== 'parry' && now - this.callAt < 600) return; // (a parry's word stays up)
     this.callAt = now;
@@ -237,6 +239,7 @@ export class PowerHud {
     const t = this.tut;
     document.body.classList.toggle('training', !!step);
     if (!step) { t.classList.remove('show'); return; }
+    this.onAsk?.('tutorial');
     const same = t.dataset.title === step.title;
     t.dataset.title = step.title;
     t.innerHTML = `<div class="kicker">${esc(step.kicker ?? 'Ring training')}<span>${step.n} / ${step.of}</span></div><div class="title">${esc(step.title)}</div><div class="body">${padText(step.html, step.pad)}</div>`;

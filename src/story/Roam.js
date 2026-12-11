@@ -503,6 +503,7 @@ export class Roam extends Exile {
   // space.
   async goTo(id) {
     const { ui, powers } = this, P = PLACES[id], from = this.roam.where, fromWorld = PLACES[from]?.world;
+    this.cuts.named(`to:${fromWorld}>${P.world}`); // (the voyage seen once is skippable: story/Skip.js)
     if (this.civilian && P.world !== 'earth') {
       if (powers.charge < 2) { this.audio.denied(); this.ringSay('ringSuitLow'); this.giveControl(this.roamObjective()); return; }
       if (this.watchers().length) { this.refuseSeen(); this.giveControl(this.roamObjective()); return; }

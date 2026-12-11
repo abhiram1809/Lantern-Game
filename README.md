@@ -107,6 +107,7 @@ Open http://localhost:5173 and click **Begin** (audio starts on that click; head
 | Mouse | Look (click the canvas to capture the pointer) |
 | E | Interact / reach for the ring / recharge at the lantern; high in flight, enter hyperspace |
 | Space, Enter, click | Advance dialogue |
+| Space or Enter, held | Skip a cutscene you've seen before (the hint in the letterbox fills as you hold; Part Five's walk out to the jet can be skipped the first time) |
 | Y / N | Answer the light |
 | V | Toggle spoken voices |
 | Esc / P | Pause menu |
@@ -167,7 +168,7 @@ mouse back in too). On Xbox names (PlayStation: A is ✕, B ○, X □, Y △):
 | --- | --- | --- | --- |
 | Left stick | Move (tilt it a little to walk slowly); L3 runs, or boosts in flight, until the stick's let go | Steer | Roll |
 | Right stick | Look (held at the edge, faster) | Look round | Point where to fly |
-| A | Twice: take off, drop out of flight; held in flight: climb; skips a line | Handbrake | Wheel brakes |
+| A | Twice: take off, drop out of flight; held in flight: climb; skips a line; held in a cutscene you've seen: skips it | Handbrake | Wheel brakes |
 | B | Held in flight: descend | View | View |
 | X | Interact; high in flight, the star chart | Get out (stopped) | Get out (stopped) |
 | Y | Hal Jordan or Green Lantern | | |
@@ -181,6 +182,14 @@ mouse back in too). On Xbox names (PlayStation: A is ✕, B ○, X □, Y △):
 In menus, the cards and the story's choices, the left stick or the d-pad moves the highlight, A picks and
 B goes back. In the phone, the map and the star chart the d-pad is their arrows (the map zooms on the
 triggers, X clears its waypoint).
+
+**Skipping cutscenes**: a cutscene you've seen once (played to its end, or in a chapter you'd already finished) shows
+"Hold Space to skip" in the letterbox when it starts or when you press Space. Hold Space or Enter (A on the controller)
+until the ring fills: the screen goes black and the story runs on fast underneath, so everything ends up exactly where
+the scene would have left it. It stops wherever you're needed: when you get control, at a choice or a card, at a prompt
+or a tutorial, and at the next chapter. Part Five's walk out to the prototype (the test flight's opening, which plays
+again after a crash) can be skipped the first time too. In free roam a voyage between worlds is skippable once you've
+flown that route, and anything an interaction starts once you've seen it.
 
 **Fighting someone who thinks** (Sinestro, Atrocitus) is block, then strike. Between their attacks
 their guard is up: punches are turned (a sliver gets through) and answered, and the gatling is

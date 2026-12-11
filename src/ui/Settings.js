@@ -55,7 +55,7 @@ const row = (title, keys) => `<span class="padrow"><span class="h">${title}</spa
 // Every button, by where he is
 export function controllerLayout(show, pad) {
   const body = [
-    row('On foot', [['L stick', 'move'], ['L3', 'run'], ['R stick', 'look (held at the edge, faster)'], ['A', 'twice: fly · skip a line'], ['X', 'interact'], ['Y', 'Hal / Green Lantern'], ['RT', 'use the construct'], ['LT', 'guard · parry'], ['LB', 'hold: constructs, aim, let go'], ['RB', 'Energy Blast'], ['RS', 'put it away']]),
+    row('On foot', [['L stick', 'move'], ['L3', 'run'], ['R stick', 'look (held at the edge, faster)'], ['A', 'twice: fly · skip a line · held: skip a cutscene seen'], ['X', 'interact'], ['Y', 'Hal / Green Lantern'], ['RT', 'use the construct'], ['LT', 'guard · parry'], ['LB', 'hold: constructs, aim, let go'], ['RB', 'Energy Blast'], ['RS', 'put it away']]),
     row('Flying', [['A', 'up'], ['B', 'down'], ['L3', 'boost'], ['X', 'high up: star chart']]),
     row('D-pad', [['▲', 'phone'], ['▼', 'lantern'], ['◀', 'hope (the blue ring)'], ['▶', 'inventory · hold: ring stats']]),
     row('Anywhere', [['View', 'map · hold: travel'], ['Menu', 'pause']]),

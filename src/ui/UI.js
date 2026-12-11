@@ -121,9 +121,11 @@ export class UI {
 
   chapter(text) { this.el.chapter.textContent = text ?? ''; }
   clock(text) { this.el.clock.textContent = text ?? ''; }
+  // (`onAsk(why)`: story/Skip.js's, called wherever the player's asked to act, which ends a skip)
   objective(text) {
     const o = this.el.objective;
     if (!text) { o.classList.remove('show'); return; }
+    this.onAsk?.('objective');
     o.textContent = text;
     o.classList.remove('show');
     void o.offsetWidth;
@@ -134,6 +136,7 @@ export class UI {
     const p = this.el.prompt;
     this.shownPrompt = text ? [key, text] : null;
     if (!text) { p.classList.remove('show'); return; }
+    if (key) this.onAsk?.('prompt');
     const k = padKey(key);
     p.innerHTML = `${k ? `<kbd${k !== key ? ' class="pad"' : ''}>${esc(k)}</kbd>` : ''}${esc(text)}`;
     p.classList.add('show');
@@ -152,6 +155,8 @@ export class UI {
       : `<b>WASD</b> move &nbsp; <b>Shift</b> run &nbsp; <b>Mouse</b> look (click to capture)<br>${keys}<b>E</b> interact &nbsp; <b>Space</b> advance dialogue &nbsp; <b>V</b> voice &nbsp; <b>Esc</b> / <b>P</b> pause`;
   }
   cinematic(on) {
+    this.cinematicOn = on;
+    if (!on) this.onAsk?.('play');
     this.el.letterbox.classList.toggle('on', on);
     this.el.body.classList.toggle('cinematic', on);
     if (on) this.prompt();
@@ -177,6 +182,7 @@ export class UI {
   // Shows one subtitle line, voices it and waits for it to finish (or for the player to skip).
   // skip: false for lines spoken while the player has control (clicks and Space are theirs then).
   // onWord(charIndex) is called as the voice reaches each word (when the speech engine reports it).
+  // A cutscene being skipped (`fastForward`, story/Skip.js): over at once, every cue on its words fired.
   async say({ who = 'hal', text, alien = false, style, voice = true, hold, keep = false, name, skip = true, onWord }) {
     const { sub, speaker, text: textEl } = this.el;
     sub.className = '';
@@ -184,6 +190,12 @@ export class UI {
     if (style) sub.classList.add(style);
     speaker.textContent = name ?? SPEAKERS[who] ?? '';
     const shown = [...(alien ? toGlyphs(text) : text)];
+    if (this.fastForward) {
+      onWord?.(text.length);
+      textEl.textContent = shown.join('');
+      if (keep) sub.classList.add('show');
+      return;
+    }
     textEl.textContent = '';
     sub.classList.add('show');
 
@@ -194,15 +206,16 @@ export class UI {
     else if (voice && (who !== 'thought' || this.voice.has(text, who))) voiceDone = this.voice.speak(text, who, onWord);
 
     const rate = alien ? 0.03 : 0.024;
-    for (let i = 1; i <= shown.length && presses === 0; i++) {
+    for (let i = 1; i <= shown.length && presses === 0 && !this.fastForward; i++) {
       textEl.textContent = shown.slice(0, i).join('');
       await wait(rate);
     }
     textEl.textContent = shown.join('');
     const typedPresses = presses;
     const minHold = hold ?? Math.max(1.3, shown.length * 0.04);
-    await Promise.race([Promise.all([voiceDone, wait(minHold)]), waitFor(() => presses > typedPresses)]);
-    if (presses > typedPresses) this.voice.cancel();
+    await Promise.race([Promise.all([voiceDone, wait(minHold)]), waitFor(() => presses > typedPresses || this.fastForward)]);
+    if (presses > typedPresses || this.fastForward) this.voice.cancel();
+    if (this.fastForward) onWord?.(text.length); // (skipped partway: the cues still to come)
     stop();
     if (!keep) this.hideSubtitle();
     await wait(0.12);
@@ -224,6 +237,7 @@ export class UI {
   // A small menu over the scene (an order at the diner): number keys or a click; the scene keeps going.
   // Resolves with the option's index; `cancel()` on the returned promise closes it unanswered (-1).
   pick(title, options) {
+    this.onAsk?.('pick');
     const { pick, pickTitle, pickOptions } = this.el;
     pickTitle.textContent = title;
     pickOptions.innerHTML = options.map((o, i) => `<button data-i="${i}"><span class="key">${i + 1}</span>${esc(o)}</button>`).join('');
@@ -290,6 +304,7 @@ export class UI {
   // set); `delay` s before it takes an answer (a key or a click left over from skipping the line before it picked
   // for the player: the Hall's, played with Enter).
   choice(question, options, { numbers = false, kicker = '', scrim = false, delay = 0 } = {}) {
+    this.onAsk?.('choice');
     const { choice, question: q, options: box, keys } = this.el;
     q.textContent = question;
     choice.dataset.kicker = kicker;
@@ -326,7 +341,7 @@ export class UI {
 
   // Full-screen card. Resolves with the index of the button pressed. A button is a label or
   // { label, sub, disabled }; `stack` lays them out as a vertical menu.
-  screen(opts) { this.loadEnd(); return this.card(this.el.screen, opts); } // (a card, the error's included: over the scene, not under the loading screen)
+  screen(opts) { this.loadEnd(); this.onAsk?.('card'); return this.card(this.el.screen, opts); } // (a card, the error's included: over the scene, not under the loading screen)
 
   // The pause menu uses its own layer so it can open over anything.
   pauseMenu(opts) { return this.card(this.el.pause, opts); }
