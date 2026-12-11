@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { wait, waitFor, tween, ease, onFrame } from '../engine/Time.js';
+import { wait, waitFor, tween, ease, onFrame, clamp } from '../engine/Time.js';
 import { assetUrl } from '../engine/Assets.js';
 import { createRing, createIndigo, deadPerson, deadPersonK } from '../characters/Characters.js';
 import { loadPeople, createPerson } from '../characters/People.js';
@@ -375,7 +375,7 @@ export const RemembranceChapter = {
     this.showHand(c.anim, rig, 'R', () => { const y = yawOf(); return V(-Math.cos(y), 0, Math.sin(y)); }, () => { const y = yawOf(); return V(Math.sin(y), 0, Math.cos(y)); }, 6);
     const grip = V(0, 0, 0), dir = V(0, 0, 0);
     S.update = () => {
-      staff.visible = c.holder.visible || !!c.member;
+      staff.visible = (c.holder.visible || !!c.member) && !S.hidden; // (`hidden`: gone with her in her flash)
       if (!staff.visible) return;
       const hand = rig.bones.hand_R;
       hand.updateWorldMatrix(true, false);
@@ -949,30 +949,73 @@ export const RemembranceChapter = {
     c.loco.speed = 0;
   },
 
-  // her flash: the indigo light out of nothing and her in it (`into`), or her gone in it
-  async mpBlink(mp, p, into) {
-    const c = mp.indigo, u = c.rig.u, fl = mp.flash;
+  // her flash: the indigo light out of nothing and her in it (`into`), or her gone in it; and whoever goes with her in it
+  // (`also`: companions, rigs, Hal's, or anything else, which is hidden at the flash's height), dissolved out in her light
+  // or in out of it as she is, each a moment apart (the user, 2026-12-11: her teleport was hers alone, and the four of them
+  // that went in it were simply gone). An arrival's company is made ready hidden first (`mpReady`), before the picture's up.
+  async mpBlink(mp, p, into, also = []) {
+    const c = mp.indigo, u = c?.rig.u, fl = mp.flash;
+    const figs = also.filter(Boolean).map((f) => ({ f, rig: f.rig ?? (f.u && f.meshes ? f : null), delay: Math.random() * 0.14 }));
+    for (const x of figs) {
+      const fu = x.rig?.u;
+      if (!fu) continue;
+      x.edge = fu.uEdgeColor.value.clone();
+      fu.uDissolveOn.value = 1; fu.uDissolveSign.value = into ? -1 : 1; fu.uEdgeColor.value.setRGB(0.9, 0.55, 3.0);
+      fu.uDissolve.value = -0.1;
+    }
     this.audio.whoosh?.(0.6, 0.3);
     this.audio.ringChime?.();
     fl.visible = true;
     fl.position.copy(p).setY(p.y + 1.1);
     mp.glow.position.copy(fl.position);
-    u.uDissolveOn.value = 1;
-    u.uDissolveSign.value = into ? -1 : 1;
-    u.uEdgeColor.value.setRGB(0.9, 0.55, 3.0);
-    mp.motes.emit(60, (q, v) => { q[0] = p.x + (Math.random() - 0.5) * 0.8; q[1] = p.y + Math.random() * 1.9; q[2] = p.z + (Math.random() - 0.5) * 0.8; v[0] = (Math.random() - 0.5) * 2.5; v[1] = (Math.random() - 0.2) * 2; v[2] = (Math.random() - 0.5) * 2.5; }, { life: 0.9, size: [0.07, 0], color: [[1.2, 0.8, 3.6, 1], [0.3, 0.15, 1.0, 0]] });
+    if (u) {
+      u.uDissolveOn.value = 1;
+      u.uDissolveSign.value = into ? -1 : 1;
+      u.uEdgeColor.value.setRGB(0.9, 0.55, 3.0);
+      if (into) u.uDissolve.value = -0.1; // (hidden till the flash brings her in)
+    }
+    const motes = (at, n) => mp.motes.emit(n, (q, v) => { q[0] = at.x + (Math.random() - 0.5) * 0.8; q[1] = at.y + Math.random() * 1.9; q[2] = at.z + (Math.random() - 0.5) * 0.8; v[0] = (Math.random() - 0.5) * 2.5; v[1] = (Math.random() - 0.2) * 2; v[2] = (Math.random() - 0.5) * 2.5; }, { life: 0.9, size: [0.07, 0], color: [[1.2, 0.8, 3.6, 1], [0.3, 0.15, 1.0, 0]] });
+    motes(p, 60);
+    const S = mp.staff;
+    if (S && into) S.hidden = true;
+    const feet = V(0, 0, 0);
+    for (const x of figs) { (x.rig?.root ?? x.f.root ?? x.f).getWorldPosition?.(feet); motes(feet, 30); }
     await tween(0.55, (k) => {
       const s = Math.sin(k * Math.PI);
       fl.material.opacity = s;
-      fl.scale.setScalar(0.6 + 2.6 * s);
+      fl.scale.setScalar(0.6 + 2.6 * s * (figs.length ? 1.25 : 1));
       mp.glow.intensity = 14 * s;
-      u.uDissolve.value = -0.1 + 1.25 * k;
+      if (u) u.uDissolve.value = -0.1 + 1.25 * k;
+      if (S) S.hidden = into ? k < 0.45 : k > 0.55; // (her staff with her, at the flash's height: it hung there after her)
+      // (theirs over the same time, each a little after the flash comes, to past the crown of the tallest)
+      for (const x of figs) {
+        const kk = clamp((k * 0.55 - x.delay) / 0.4, 0, 1);
+        if (x.rig?.u) x.rig.u.uDissolve.value = -0.1 + 1.5 * kk;
+        else if (!x.gone && kk >= 0.5) { x.gone = true; x.f.visible = into; }
+      }
     }, ease.linear);
     fl.visible = false;
     mp.glow.intensity = 0;
-    u.uDissolveOn.value = 0;
-    u.uDissolve.value = 0;
-    if (!into) c.holder.visible = false;
+    // (gone in a fight, she stays dissolved till her flash brings her in again: put back whole, she showed for a frame where
+    // she'd been)
+    if (u && (into || !c.member)) { u.uDissolveOn.value = 0; u.uDissolve.value = 0; } else if (u) u.uDissolve.value = 1.4;
+    if (!into && c) c.holder.visible = false;
+    if (S) S.hidden = !into && !!c?.member;
+    // (gone: hidden, and their dissolve put back for whenever they're shown again; in: whole)
+    for (const x of figs) {
+      const fu = x.rig?.u;
+      if (!into) { if (x.f.holder) x.f.holder.visible = false; else if (x.f === this.player.rig) this.player.object.visible = false; else (x.f.root ?? x.f).visible = false; }
+      if (fu) { fu.uDissolveOn.value = 0; fu.uDissolve.value = 0; fu.uDissolveSign.value = 1; if (x.edge) fu.uEdgeColor.value.copy(x.edge); }
+      else if (into && !x.f.holder) x.f.visible = true;
+    }
+  },
+  // her flash's company, hidden until it brings them in (before the picture fades up)
+  mpReady(...figs) {
+    for (const f of figs) {
+      const fu = (f?.rig ?? f)?.u;
+      if (!fu) { if (f?.isObject3D) f.visible = false; continue; } // (a thing that can't dissolve, a Guardian in his robe: there at the flash's height)
+      fu.uDissolveOn.value = 1; fu.uDissolveSign.value = -1; fu.uDissolve.value = -0.1;
+    }
   },
 
   // the two lights' beam: `span(from, to, k, light)` green from his ring to her staff; `bolt(from, to)` the indigo out of it
@@ -1002,16 +1045,9 @@ export const RemembranceChapter = {
     // the held ones back into it
     for (const z of mp.dead) if (z.member?.alive) { z.member.mode = 'fight'; z.member.anim.reach('L', null); z.member.anim.reach('R', null); }
     fc.paused = false;
-    // her: one of ours in the battle, her animator the companion's (the staff's hold on it), her bolts indigo from its head
-    if (c) {
-      const p = c.holder.position.clone().sub(V(0, c.hips, 0));
-      c.rig.root.removeFromParent();
-      c.mode = 'script';
-      const m = (c.member = fc.add({ rig: c.rig, ring: mp.staff?.head ?? c.ring, side: 'will', kind: 'indigo', bolt: 'indigo', damage: 6, at: p, anim: c.anim, fly: igFlight }));
-      m.place(p.add(V(0, 0.2, 0)), c.yaw);
-      m.mind = (dt) => this.mpMind(mp, m, dt);
-      c.holder.visible = true;
-    }
+    // her: one of ours in the battle, her own way (Styles.js 'blinker': her flash in beside one of them, her staff on it, and
+    // away; bolts from its head between), her animator the companion's (the staff's hold on it)
+    if (c) this.kpLoose(mp, c, { kind: 'indigo', bolt: 'indigo' });
     hud.show(true);
     player.autoAnim = true;
     player.lookAt(null);
@@ -1028,44 +1064,6 @@ export const RemembranceChapter = {
     fc.onFinished = null;
     await wait(1.6);
     void engine;
-  },
-
-  // Indigo-1's mind in the battle: near Hal, a little off his shoulder; a shot from her staff every second or two, at one his
-  // light has just knocked apart or marked if there is one (she finishes what he starts), else the nearest to him; and now and
-  // then she's gone in a flash and somewhere else round him
-  mpMind(mp, m, dt) {
-    const fc = mp.fc, player = this.player, S = mp.staff;
-    m.indigo ??= { cool: 1.2, blink: FIGHT.blink[0], a: Math.random() * 6, busy: false };
-    const st = m.indigo;
-    if (st.busy) return null;
-    st.a += dt * 0.25;
-    const r = FIGHT.keep[0] + (Math.sin(st.a * 0.7) * 0.5 + 0.5) * (FIGHT.keep[1] - FIGHT.keep[0]);
-    m.goal.set(player.position.x + Math.sin(st.a) * r, Math.max(1.2, player.position.y + 0.6), player.position.z + Math.cos(st.a) * r);
-    const now = this.engine.time, live = fc.members.filter((o) => o.side === 'death' && o.alive);
-    const hers = live.find((o) => o.mark?.light === 'will' && now - o.mark.t < 3) ?? live.slice().sort((a, b) => a.pos.distanceTo(player.position) - b.pos.distanceTo(player.position))[0];
-    st.cool -= dt;
-    if (hers && st.cool <= 0) {
-      const tg = hers.tg?.position ?? hers.pos;
-      if (S) { S.aim = tg.clone(); tween(0.25, (k) => (S.k = k), ease.out); }
-      st.cool = FIGHT.shot[0] + Math.random() * (FIGHT.shot[1] - FIGHT.shot[0]);
-      wait(0.3).then(() => { if (hers.alive) fc.allyBolt(m, hers); if (S) tween(0.5, (k) => (S.k = 1 - k), ease.inOut); });
-    }
-    // the flash: out, and in again on the far side of him
-    st.blink -= dt;
-    if (st.blink <= 0 && !m.action) {
-      st.blink = FIGHT.blink[0] + Math.random() * (FIGHT.blink[1] - FIGHT.blink[0]);
-      st.busy = true;
-      (async () => {
-        await this.mpBlink(mp, m.pos.clone(), false);
-        st.a += Math.PI * (0.6 + Math.random() * 0.8);
-        const p = V(player.position.x + Math.sin(st.a) * FIGHT.keep[0], Math.max(1.2, player.position.y + 0.6), player.position.z + Math.cos(st.a) * FIGHT.keep[0]);
-        m.place(p, yawTo(p, player.position));
-        mp.indigo.holder.visible = true;
-        await this.mpBlink(mp, p, true);
-        st.busy = false;
-      })().catch(console.warn);
-    }
-    return hers ? (hers.tg?.position ?? hers.pos) : null;
   },
 
   // which light is on each of them, for as long as the other can still end it: a ring of its colour round its chest

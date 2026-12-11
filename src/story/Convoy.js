@@ -216,7 +216,8 @@ export const ConvoyChapter = {
       update(dt) {
         if (!holder.visible) return;
         anim.update(dt);
-        glow.position.copy(holder.position).y += hips + 0.2;
+        // (in a battle as one of ours, Kept.js `kpLooseAtro`: his figure's in its member's holder, and his light with it)
+        glow.position.copy(a.member ? a.member.pos : holder.position).y += hips + 0.2;
         light.position.copy(glow.position);
       },
     };

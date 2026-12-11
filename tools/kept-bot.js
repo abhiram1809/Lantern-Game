@@ -52,12 +52,12 @@ function fighter(s, fc, { pick = null } = {}) {
     st.minH = Math.min(st.minH, s.powers.health);
     const dead = fc.members.filter((m) => m.alive && m.side === 'death');
     const f = pick?.(dead) ?? dead.filter((m) => m.state !== 'apart').sort((a, b) => a.pos.distanceTo(p.position) - b.pos.distanceTo(p.position))[0];
-    const rushing = dead.find((m) => m.action?.kind === 'grab' && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 10);
+    const rushing = dead.find((m) => m.action?.kind === 'grab' && (!m.action.foe || m.action.foe.isHal) && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 10);
     if (rushing && !st.guarding) { key('KeyF', true); st.guarding = true; st.guards++; } else if (!rushing && st.guarding) { key('KeyF', false); st.guarding = false; }
     if (!f) { key('KeyW', false); return; }
     const dist = aim(p, { x: f.pos.x, y: f.pos.y + f.hips, z: f.pos.z });
     if (!st.guarding && dist < 12 && n % 14 === 0) { mouse('mousedown'); mouse('mouseup'); st.swings++; }
-    key('KeyW', dist > 6 && !st.guarding);
+    key('KeyW', dist > 6); // (on at it behind the shield: standing still behind it, it never got in reach)
   };
   st.stop = () => { key('KeyW', false); key('KeyF', false); };
   return st;

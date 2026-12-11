@@ -223,13 +223,14 @@ export const ArinChapter = {
     const hal = player.rig;
     hal.u.uDissolveOn.value = 1; hal.u.uDissolveSign.value = -1; hal.u.uEdgeColor.value.setRGB(0.9, 0.55, 3.0); hal.u.uDissolve.value = -0.1;
     for (const [c, at] of [[ar.sin, SIN_AT], [ar.carol, CAROL_AT], [ar.indigo, IG_AT]]) if (c) { c.holder.visible = true; c.place(at, Math.PI); c.anim.play(c.loco, 0); }
+    this.mpReady(ar.sin, ar.carol); // (in out of her flash with him)
     this.ambience(audio.wind(0.04), audio.pad?.([41.2, 49, 61.7], 0.022, { cutoff: 380, fadeIn: 2 }));
     // low on the plaza, looking up past them at the sky over the towers: yellow streaks, and the pale ones on their tails
     director.cut(HAL_AT.clone().add(V(3.6, 1.0, 5.5)), V(0, 26, -30), 52);
     director.move(HAL_AT.clone().add(V(3.0, 1.1, 4.6)), V(0, 18, -30), 6, ease.inOut, 50);
     ui.loadEnd?.();
     await ui.fade(0, 0.6);
-    this.mpBlink(ar, IG_AT, true).catch(console.warn);
+    this.mpBlink(ar, IG_AT, true, [ar.sin, ar.carol]).catch(console.warn);
     audio.whoosh?.(0.6, 0.3);
     await tween(0.6, (k) => (hal.u.uDissolve.value = -0.1 + 1.25 * k), ease.linear);
     hal.u.uDissolveOn.value = 0; hal.u.uDissolve.value = 0; hal.u.uEdgeColor.value.setRGB(0.5, 4, 1.4);
@@ -332,17 +333,19 @@ export const ArinChapter = {
     });
     // the two of them in it: each back up from any two lights, till all four are on them
     ar.pairs = new Map();
-    const lead = (c, name) => {
+    const lead = (c, name, target = null) => {
       if (!c) return null;
       const at = c.holder.position.clone().sub(V(0, c.hips, 0));
       c.rig.root.removeFromParent();
-      const m = (c.member = fc.add({ rig: c.rig, ring: c.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 8, anim: c.anim, name }));
+      const m = (c.member = fc.add({ rig: c.rig, ring: c.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 8, anim: c.anim, name, target }));
       m.place(at.add(V(0, 0.4, 0)), c.yaw);
       c.holder.visible = true;
       if (m.tg) { m.tg.maxHealth *= 1.8; m.tg.health = m.tg.maxHealth; }
       ar.pairs.set(m, 0);
       const end = m.lightHit.bind(m);
-      m.lightHit = (light, p) => {
+      m.hold = 6;
+      m.lightHit = (light, p, amount) => {
+        if (!m.takesHold(light, amount)) return false; // (one of ours' light only once enough of it's on him)
         const now = engine.time, mk = m.mark, pair = mk && mk.light !== light && now - mk.t < DEAD.window;
         if (!pair) return end(light, p);
         ar.pairs.set(m, ar.pairs.get(m) + 1);
@@ -357,8 +360,9 @@ export const ArinChapter = {
       };
       return m;
     };
-    ar.abinM = lead(ar.abin, 'Abin Sur');
-    ar.arinM = lead(ar.arin, 'Arin Sur');
+    // (each after the one the dead remember: Abin Sur the man who has his ring, Arin her husband; their own ways, Styles.js)
+    ar.abinM = lead(ar.abin, 'Abin Sur', () => (Math.random() < 0.75 ? 'player' : 'sinestro'));
+    ar.arinM = lead(ar.arin, 'Arin Sur', 'sinestro');
     // ours: Sinestro won't put his light on her till he's said so
     ar.sinStays = true;
     this.kpLoose(ar, ar.carol, { kind: 'carol', bolt: 'love', fly: sapFlight });
@@ -600,7 +604,7 @@ export const ArinChapter = {
     // her flash, the four of them in it: from past Abin Sur, low, the lit towers behind them
     director.cut(halAt.clone().addScaledVector(back, -5.4).addScaledVector(rt, 1.6).add(V(0, 1.9, 0)), halAt.clone().addScaledVector(back, 0.9).add(V(0, 1.1, 0)), 44);
     await wait(0.6);
-    await this.mpBlink(ar, halAt.clone(), false);
+    await this.mpBlink(ar, halAt.clone(), false, [s, ar.carol, player.rig]);
     for (const f of [s, ar.carol, ig]) if (f) f.holder.visible = false;
     player.object.visible = false;
     await wait(0.8);

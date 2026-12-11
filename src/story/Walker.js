@@ -185,13 +185,14 @@ export const WalkerChapter = {
     wk.from = { sin: onGround(ARRIVE.clone().addScaledVector(side, 2.2).add(V(0, 0, 0.8))), carol: onGround(ARRIVE.clone().addScaledVector(side, -2.0).add(V(0, 0, 0.6))), ig: onGround(ARRIVE.clone().addScaledVector(side, -3.6).add(V(0, 0, 2.0))), atro: onGround(ARRIVE.clone().addScaledVector(side, 4.4).add(V(0, 0, 2.2))) };
     for (const [c, at] of [[wk.sin, wk.from.sin], [wk.carol, wk.from.carol], [wk.indigo, wk.from.ig]]) if (c) { c.holder.visible = true; c.place(at, yawTo(at, HAL_AT)); c.anim.play(c.loco, 0); }
     if (wk.atro) { wk.atro.holder.visible = true; wk.atro.place(wk.from.atro, yawTo(wk.from.atro, HAL_AT)); wk.atro.anim.play(still(POSES.stand, 0.3), 0); }
+    this.mpReady(wk.sin, wk.carol, wk.atro); // (in out of her flash with him)
     wk.walker?.anim.lookAt(() => player.rig.bonePosition('head', V(0, 0, 0)), 0.5);
     // (behind them, low: up the path past them to the battery on its summit, Walker's light before it)
     director.cut(ARRIVE.clone().addScaledVector(side, -1.2).add(V(0, 1.4, 5.0)), TERRACE.clone().add(V(0, 6, -10)), 46);
     director.move(ARRIVE.clone().addScaledVector(side, -0.9).add(V(0, 1.5, 4.0)), TERRACE.clone().add(V(0, 5, -10)), 6, ease.inOut, 44);
     ui.loadEnd?.();
     await ui.fade(0, 0.6);
-    this.mpBlink(wk, wk.from.ig, true).catch(console.warn);
+    this.mpBlink(wk, wk.from.ig, true, [wk.sin, wk.carol, wk.atro]).catch(console.warn);
     audio.whoosh?.(0.6, 0.3);
     await tween(0.6, (k) => (hal.u.uDissolve.value = -0.1 + 1.25 * k), ease.linear);
     hal.u.uDissolveOn.value = 0; hal.u.uDissolve.value = 0; hal.u.uEdgeColor.value.setRGB(0.5, 4, 1.4);
@@ -347,7 +348,7 @@ export const WalkerChapter = {
     const at = player.position.clone();
     director.cut(at.clone().add(V(5.5, 2.6, 7.5)), at.clone().add(V(0, 1.2, -1.5)), 46);
     await wait(0.5);
-    await this.mpBlink(wk, at.clone(), false);
+    await this.mpBlink(wk, at.clone(), false, [wk.sin, wk.carol, wk.walker, sd, wk.atro, gan.root, player.rig]);
     for (const f of [wk.sin, wk.carol, ig, wk.walker, sd]) if (f) f.holder.visible = false;
     if (wk.atro) wk.atro.holder.visible = false;
     gan.root.visible = false;

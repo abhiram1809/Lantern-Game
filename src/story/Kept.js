@@ -4,7 +4,7 @@ import { wait, waitFor, tween, ease, onFrame } from '../engine/Time.js';
 import { assetUrl } from '../engine/Assets.js';
 import { createSinestro, yellowLantern, createSinestroCorpsman, createKorugarian, createAmonSur, amonFrame, blackLantern, createRing, createSapphire, createIndigo, deadPerson, deadPersonK } from '../characters/Characters.js';
 import { Animator } from '../characters/Rig.js';
-import { makePose, still, POSES, igFlight } from '../characters/Poses.js';
+import { makePose, still, POSES, igFlight, rageFlight, flight } from '../characters/Poses.js';
 import { sapFlight } from '../enemies/StarSapphire.js';
 import { FearCorps, DEAD } from '../enemies/FearCorps.js';
 import { Particles } from '../fx/Particles.js';
@@ -580,19 +580,47 @@ export const KeptChapter = {
     for (const m of kp.fc.members) if (m.alive && m.tg) this.powers.addTarget(m.tg); // (a Set: adding twice is nothing)
   },
 
-  // a companion into the battle as one of ours: its own mind, its light's bolts (`skip()` one it leaves alone; `blink`:
-  // Indigo-1's flash about him)
-  kpLoose(kp, c, { kind, bolt, fly, skip = () => null, blink = false, target = null }) {
+  // a companion into the battle as one of ours, fighting its own way (enemies/Styles.js: its `style`, its kind's by default:
+  // Carol's, Indigo-1's, Sinestro's, Walker's...), its own foe chosen by it, not what Hal's marked (the user, 2026-12-11:
+  // "do not make it so that everyone follows Hal"). `target`: one it goes after first (Sinestro's: Amon); `skip()`: one it
+  // leaves alone (Arin, till he's said so). Indigo-1's flashes about the fight are her flash (`mpBlink`), her bolts and
+  // blows out of her staff.
+  kpLoose(kp, c, { kind, bolt, fly, skip = () => null, target = null, style = null, damage = 6 }) {
     if (!c) return null;
     const at = c.holder.position.clone().sub(V(0, c.hips, 0));
     c.rig.root.removeFromParent();
     c.mode = 'script';
     fly ??= kind === 'indigo' ? igFlight : null; // (her head held back less in flight)
-    const m = (c.member = kp.fc.add({ rig: c.rig, ring: kind === 'indigo' ? (kp.staff?.head ?? c.ring) : c.ring, side: 'will', kind, bolt, damage: 6, at: at.clone(), anim: c.anim, ...(fly && { fly }) }));
+    const m = (c.member = kp.fc.add({ rig: c.rig, ring: kind === 'indigo' ? (kp.staff?.head ?? c.ring) : c.ring, side: 'will', kind, bolt, damage, at: at.clone(), anim: c.anim, style, target, avoid: skip, ...(fly && { fly }) }));
     m.place(at.add(V(0, 0.3, 0)), c.yaw);
     c.holder.visible = true; // (its holder's updater runs its animator)
-    m.mind = (dt) => this.kpMind(kp, c, m, dt, { skip, blink, target });
+    m.onUpdate = () => { c.yaw = m.yaw; }; // (its facing, for whatever reads the companion's: Larfleeze's battery)
+    if (kind === 'indigo') {
+      m.blinkFx = async (p, into) => { await this.mpBlink(kp, p, into); c.holder.visible = true; };
+      m.onShoot = (tg) => { const S = kp.staff; if (!S) return; S.aim = (tg.tg?.position ?? tg.pos).clone(); tween(0.25, (k) => (S.k = k), ease.out).then(() => tween(0.5, (k) => (S.k = 1 - k), ease.inOut)).catch(console.warn); };
+    }
     return m;
+  },
+  // Atrocitus into it the same way (his own figure: Convoy.js `cvMakeAtrocitus`), his stream and his claws; and back
+  kpLooseAtro(kp, a) {
+    if (!a || a.member) return a?.member ?? null;
+    const at = a.holder.position.clone();
+    const m = (a.member = kp.fc.add({ rig: a.rig, side: 'will', kind: 'atrocitus', bolt: 'rage', damage: 7, at: at.clone(), anim: a.anim, fly: rageFlight }));
+    m.place(at, a.yaw);
+    m.onUpdate = () => { a.yaw = m.yaw; };
+    return m;
+  },
+  kpBackAtro(kp, a, at = null, yaw = a?.yaw) {
+    const m = a?.member;
+    if (!m) return;
+    const p = m.pos.clone();
+    a.pivot.add(a.rig.root);
+    a.rig.root.position.set(0, -a.hips, 0);
+    a.rig.root.rotation.set(0, 0, 0);
+    kp.fc.drop(m);
+    a.member = null;
+    a.place(at ?? p, yaw);
+    a.anim.play(flight(a.state), 0.3);
   },
   // and back into the story's hands, set down at `at`
   kpBack(kp, c, at = null, yaw = c.yaw) {
@@ -604,49 +632,6 @@ export const KeptChapter = {
     c.rig.root.rotation.set(0, 0, 0);
     c.place(at, yaw);
     c.anim.play(c.loco, 0.4);
-  },
-
-  // one of ours round Hal: a bolt at one of the dead his green has just marked (only those: the two lights are his to
-  // finish with them, never theirs without him), or `target()` (Sinestro's: Amon); Indigo-1 flashing about him
-  kpMind(kp, c, m, dt, { skip, blink, target }) {
-    const fc = kp.fc, player = this.player;
-    m.kp ??= { cool: 1.2 + Math.random(), blink: FIGHT.blink[0], a: Math.random() * 6, busy: false };
-    const st = m.kp;
-    if (st.busy) return null;
-    st.a += dt * 0.25;
-    const r = FIGHT.keep[0] + (Math.sin(st.a * 0.7) * 0.5 + 0.5) * (FIGHT.keep[1] - FIGHT.keep[0]);
-    // (`kp.floorY`: the ground of the chapter using it; Zamaron's plaza is 6 m up)
-    const fy = kp.floorY ?? P.y;
-    m.goal.set(player.position.x + Math.sin(st.a) * r, Math.max(fy + 1.2, player.position.y + 0.6), player.position.z + Math.cos(st.a) * r);
-    const now = this.engine.time, no = skip();
-    const forced = target?.();
-    const live = fc.members.filter((o) => o.side === 'death' && o.alive && o !== no && o.state !== 'apart');
-    const hers = forced?.alive ? forced : live.find((o) => o.mark?.light === 'will' && now - o.mark.t < 2.6) ?? null;
-    st.cool -= dt;
-    if (hers && st.cool <= 0) {
-      const S = c === kp.indigo ? kp.staff : null;
-      if (S) { S.aim = (hers.tg?.position ?? hers.pos).clone(); tween(0.25, (k) => (S.k = k), ease.out); }
-      const shot = c === kp.sin ? FIGHT.sinShot : FIGHT.shot;
-      st.cool = shot[0] + Math.random() * (shot[1] - shot[0]);
-      wait(0.25).then(() => { if (hers.alive) fc.allyBolt(m, hers); if (S) tween(0.5, (k) => (S.k = 1 - k), ease.inOut); });
-    }
-    if (blink) {
-      st.blink -= dt;
-      if (st.blink <= 0 && !m.action) {
-        st.blink = FIGHT.blink[0] + Math.random() * (FIGHT.blink[1] - FIGHT.blink[0]);
-        st.busy = true;
-        (async () => {
-          await this.mpBlink(kp, m.pos.clone(), false);
-          st.a += Math.PI * (0.6 + Math.random() * 0.8);
-          const p = V(player.position.x + Math.sin(st.a) * FIGHT.keep[0], Math.max(fy + 1.2, player.position.y + 0.6), player.position.z + Math.cos(st.a) * FIGHT.keep[0]);
-          m.place(p, yawTo(p, player.position));
-          c.holder.visible = true;
-          await this.mpBlink(kp, p, true);
-          st.busy = false;
-        })().catch(console.warn);
-      }
-    }
-    return hers ? (hers.tg?.position ?? hers.pos) : null;
   },
 
   // ---- 6. Amon at the glass; Hal's word; Carol lets Sinestro out; the truce
@@ -735,7 +720,8 @@ export const KeptChapter = {
     const at = a.holder.position.clone().sub(V(0, a.hips, 0));
     a.rig.root.removeFromParent();
     a.mode = 'script';
-    const am = (kp.amonM = fc.add({ rig: a.rig, ring: a.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 9, anim: a.anim, name: 'Amon Sur' }));
+    // (his own way, his father's lance (Styles.js 'amon'), and after his father more than anyone)
+    const am = (kp.amonM = fc.add({ rig: a.rig, ring: a.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 9, anim: a.anim, name: 'Amon Sur', target: () => (Math.random() < 0.6 ? 'sinestro' : 'player') }));
     am.place(at.add(V(0, 0.4, 0)), a.yaw);
     a.holder.visible = true;
     if (am.tg) { am.tg.maxHealth *= 2.2; am.tg.health = am.tg.maxHealth; }
@@ -743,7 +729,9 @@ export const KeptChapter = {
     // him; one pair ended him in two seconds)
     kp.amonPairs = 0;
     const end = am.lightHit.bind(am);
-    am.lightHit = (light, p) => {
+    am.hold = 6;
+    am.lightHit = (light, p, amount) => {
+      if (!am.takesHold(light, amount)) return false; // (one of ours' light only once enough of it's on him)
       const now = engine.time, mk = am.mark, pair = mk && mk.light !== light && now - mk.t < DEAD.window;
       if (!pair) return end(light, p);
       kp.amonPairs++;
@@ -836,7 +824,7 @@ export const KeptChapter = {
     // her flash, all four of them in it: wide
     director.cut(halAt.clone().add(V(5.5, 2.4, 7.5)), halAt.clone().add(V(0, 1.2, 0)), 46);
     await wait(0.6);
-    await this.mpBlink(kp, halAt.clone(), false);
+    await this.mpBlink(kp, halAt.clone(), false, [s, c, player.rig]);
     for (const f of [s, c, ig]) f.holder.visible = false;
     player.object.visible = false;
     await wait(0.8);

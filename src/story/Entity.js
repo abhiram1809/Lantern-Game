@@ -325,6 +325,8 @@ export const EntityChapter = {
     nk.batLight.intensity = 5.7;
     const at = (o) => HAL_AT.clone().add(o);
     for (const k of ['sin', 'carol', 'indigo', 'walker', 'sayd']) { const c = nk[k]; if (!c) continue; if (c.member) this.kpBack(nk, c, null); const p = at(SPOTS[k === 'indigo' ? 'ig' : k]); c.holder.visible = true; c.place(p, yawTo(p, NEK_AT)); c.anim.play(c.loco, 0); }
+    if (nk.larf?.member) this.kpBack(nk, nk.larf, null);
+    if (nk.atro?.member) this.kpBackAtro(nk, nk.atro);
     if (nk.larf) { const p = at(SPOTS.larf); nk.larf.holder.visible = true; nk.larf.place(p, yawTo(p, NEK_AT)); nk.orange.visible = true; this.nkHug(nk, true); }
     const gp = at(SPOTS.gan);
     nk.gan.root.visible = true; nk.gan.root.position.copy(gp); nk.gan.root.rotation.y = yawTo(gp, NEK_AT);
@@ -575,10 +577,7 @@ export const EntityChapter = {
       d.member.place(p, yawTo(p, HAL_AT));
       void i;
     });
-    this.kpLoose(nk, nk.carol, { kind: 'carol', bolt: 'love', fly: sapFlight });
-    this.kpLoose(nk, nk.indigo, { kind: 'indigo', bolt: 'indigo', blink: true });
-    this.kpLoose(nk, nk.sin, { kind: 'sinestro', bolt: 'fear' });
-    this.kpLoose(nk, nk.walker, { kind: 'walker', bolt: 'hope' });
+    this.nkLoose(nk);
     nk.held = false;
     powers.attach(this.nkAttach(nk));
     powers.setCharge(100);
@@ -661,7 +660,7 @@ export const EntityChapter = {
     nk.held = true;
     for (const m of fc.members) if (m.alive) { m.endAction?.(0.4); m.mode = 'hold'; m.point?.(null); m.vel?.set(0, 0, 0); }
     await ui.fade(1, 0.3);
-    for (const k of ['sin', 'carol', 'indigo', 'walker']) { const c = nk[k]; if (c?.member) this.kpBack(nk, c, HAL_AT.clone().add(SPOTS[k === 'indigo' ? 'ig' : k]), yawTo(HAL_AT, TEAR)); }
+    this.nkBack(nk, TEAR);
     // (the dead out of the fight and down on the street where they were, crouched, the light coming)
     nk.dead.forEach((d, i) => {
       const m = d.member, p = (m?.pos ?? d.rig.root.position).clone().setY(0);
@@ -725,7 +724,7 @@ export const EntityChapter = {
     g.uFlash.value = 0.9;
     audio.explosion?.(0.6);
     audio.psychic?.(1.4);
-    audio.riser?.(1.5, 0.5);
+    audio.cosmicScream?.(4.2, 0.6, 0);
     tween(1.4, (k) => (g.uFlash.value = 0.9 * (1 - k)), ease.out).then(() => g.uFlashColor.value.copy(fc0)).catch(console.warn);
     for (const ch of et.chains) ch.span(V(), V(0, 1, 0), 0);
     if (n) this.etAim(n, null, 'L'); // (his hand down off the chains)
@@ -856,6 +855,24 @@ export const EntityChapter = {
     et.skyDark.position.copy(behind(GIANT.nek.at.clone().add(V(0, 1.6 * GIANT.nek.scale, 0)), 1500));
     et.skyDark.scale.setScalar(7000);
     et.skyDark.visible = !!n?.holder.visible;
+    // (and the two of them at it over the island: the Entity's scream every few seconds, cosmic (the user's), its light
+    // flaring round it and its wings thrown out; his dark swelling back at it, and the sky's rumble after)
+    et.skyFight ??= (() => {
+      let next = 2.5, flare = 0, dark = 0;
+      return onFrame((dt) => {
+        const on = et.giants && !et.entityGone && E?.entity.visible && this.current === nk.street && !this.vs?.inCosmos;
+        flare = Math.max(0, flare - dt * 0.7); dark = Math.max(0, dark - dt * 0.5);
+        if (et.skyHalo?.visible) { et.skyHalo.material.opacity = 0.5 + 0.35 * flare; et.skyHalo.scale.setScalar(5200 * (1 + 0.25 * flare)); }
+        if (et.skyDark?.visible) et.skyDark.scale.setScalar(7000 * (1 + 0.2 * dark));
+        if (E && on) { E.spread = 1.15 + 0.35 * flare; E.beatRate = 1.4 + 2.5 * flare; }
+        if (!on || this.busyScream) return;
+        if ((next -= dt) > 0) return;
+        next = 7 + Math.random() * 5;
+        flare = 1;
+        this.audio.cosmicScream?.(3.4, 0.5, 0.7);
+        wait(1.1).then(() => { dark = 1; this.audio.rumble?.(2.2, 0.35); }).catch(console.warn);
+      });
+    })();
   },
 
   // ---- 7. On into the vessel's (story/Vessel.js): played on, no card

@@ -451,6 +451,9 @@ export const WhiteChapter = {
       if (held) { player.camYaw += (Math.sin(t * 1.9) * 0.6 + Math.sin(t * 3.3 + 2) * 0.4) * HOLD.pull * dt; player.camPitch += Math.sin(t * 2.1 + 0.5) * 0.12 * dt; }
       k = clamp(k + (on ? dt / HOLD.fill : -dt * HOLD.leak), 0, 1);
       wt.banishK = k;
+      // (the light in him, the Entity's, screaming at him as it fills; him straining against it)
+      if (k > 0.45 && !wt.screamA) { wt.screamA = true; this.audio.cosmicScream?.(3.6, 0.45, 0.15); }
+      if (k > 0.85 && !wt.screamB) { wt.screamB = true; this.audio.cosmicScream?.(4.0, 0.55, 0); this.audio.strain?.(2.4, 0.4); }
       hud.towers([{ name: 'The white', integrity: k, wreckers: 0, down: false }]);
       const f = this.ring.getWorldPosition(_a);
       beam(wt.cBeams[0], held ? f : null, on ? pos : aimPt, 0.85);
@@ -489,9 +492,14 @@ export const WhiteChapter = {
     if (u?.uDissolveOn) { u.uDissolveOn.value = 1; u.uDissolveSign.value = 1; u.uEdgeColor.value.setRGB(1.4, 1.42, 1.55); u.uDissolve.value = -0.1; }
     director.cut(mid.clone().addScaledVector(across, 30).add(V(0, 4, 0)), np.clone().lerp(at, 0.5), 54);
     audio.strain?.(3, 0.5);
+    // (his scream as it takes him: his jaw thrown open, shaking, his head back, the sound falling away into the dark)
+    audio.nekronScream?.(3.8, 0.6);
+    this.mouths?.delete(n.rig);
+    n.anim.lookAt(() => at.clone().add(V(0, 30, 0)), 0.6);
     const p0 = n.holder.position.clone();
     for (const c of wt.six ?? []) this.etAim(c, () => n.rig.bonePosition('chest', V(0, 0, 0)));
     await tween(3.4, (k) => {
+      if (n.rig.u) n.rig.u.uJaw.value = Math.min(1, k * 6) * (0.78 + 0.22 * Math.sin(k * 90));
       n.holder.position.lerpVectors(p0, at, ease.in(k));
       n.holder.scale.setScalar(TITAN.scale * (1 - 0.85 * ease.in(k)));
       if (u?.uDissolveOn) u.uDissolve.value = -0.1 + 1.2 * k;
@@ -499,6 +507,7 @@ export const WhiteChapter = {
       if (Math.random() < 0.7) { const c = n.rig.bonePosition('chest', V(0, 0, 0)); vs.cDark.emit(3, (q, v) => { q[0] = c.x + (Math.random() - 0.5) * 4; q[1] = c.y + (Math.random() - 0.5) * 6; q[2] = c.z + (Math.random() - 0.5) * 4; v[0] = (at.x - c.x) * 0.6; v[1] = (at.y - c.y) * 0.6; v[2] = (at.z - c.z) * 0.6; }, { life: 1.2, size: [1.2, 0.2], color: [[0.04, 0.02, 0.08, 0.8], [0.01, 0.005, 0.02, 0]] }); }
     }, ease.linear);
     n.holder.visible = false;
+    if (n.rig.u) n.rig.u.uJaw.value = 0;
     if (nk.scythe) nk.scythe.visible = false;
     if (u?.uDissolveOn) { u.uDissolveOn.value = 0; u.uDissolve.value = 0; }
     // the dark shut, under a flash of white

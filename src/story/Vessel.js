@@ -256,6 +256,7 @@ export const VesselChapter = {
     };
     // (from the far side of the street, wide, ours small under the sky: from the yard, before the house there)
     director.cut(V(-12, 3.0, 21.8), V(4, 6, 4), 58);
+    audio.cosmicScream?.(4.0, 0.55, 0.45);
     const spots = [V(-18, 0, 24), V(14, 0, 2.5), V(-28, 0, -8), V(22, 0, 26), V(-8, 0, 3.5)];
     for (let i = 0; i < spots.length; i++) { strike(spots[i], 1).catch(console.warn); await wait(0.45 + Math.random() * 0.4); if (i === 2) director.cut(HAL_AT.clone().add(V(-6, 1.6, 6)), V(-12, 2, -4), 56); }
     await this.ringSay('ringVs2');
@@ -790,7 +791,11 @@ export const VesselChapter = {
     const kill = (at, r = 3, k = 2.5, life = 0.6) => { const s = field.add({ at: at.clone(), r, death: k, ragged: 0.6 }); wait(life).then(() => field.remove(s)).catch(console.warn); };
     const bolt = (i, from, to, k) => { const s = vs.cBolts[i]; if (!from) { s.visible = false; return; } s.visible = true; s.position.copy(from); s.lookAt(to); s.rotateX(-Math.PI / 2); s.scale.set(S * 0.6, from.distanceTo(to), S * 0.6); s.userData.uniforms.uOpacity.value = 0.9 * k; };
     const hurt = (amount, from, knock = 0) => { powers.damage(amount, from); if (knock) player.dash?.(player.position.clone().sub(from).setY(0.15).normalize(), knock, 0.35); this.input?.rumble?.(0.7, 0.5, 120); };
-    const reel = (dur = T.reel) => { b.state = 'reel'; b.t = dur; b.open = dur; n.anim.play(still(THROWN, 0), 0.12); audio.impact?.(1.0); vs.arc.visible = false; nk.scytheK = 0; };
+    // (thrown back: and the light in Hal, the Entity's, screaming at him as it does, now and then: the user's, cosmic)
+    const reel = (dur = T.reel) => {
+      b.state = 'reel'; b.t = dur; b.open = dur; n.anim.play(still(THROWN, 0), 0.12); audio.impact?.(1.0); vs.arc.visible = false; nk.scytheK = 0;
+      if (engine.time - (vs.screamAt ?? -99) > 8) { vs.screamAt = engine.time; audio.cosmicScream?.(2.8, 0.4, 0.15); }
+    };
     const choose = () => {
       const d = b.dist;
       const pool = d > 16 ? ['bolts', 'bolts', 'grasp'] : d > 8 ? ['reap', 'bolts', 'grasp', 'nova'] : ['nova', 'reap', 'reap'];

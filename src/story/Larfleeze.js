@@ -213,12 +213,14 @@ export const LarfleezeChapter = {
     lz.gan.root.position.copy(gp);
     lz.gan.root.rotation.y = yawTo(gp, MOUTH);
     if (lz.atro) { const p = at(SPOTS.atro); lz.atro.holder.visible = true; lz.atro.place(p, yawTo(p, MOUTH)); lz.atro.anim.play(still(POSES.stand, 0.3), 0); }
+    const company = [lz.walker, lz.sayd, lz.sin, lz.carol, lz.atro, lz.gan.root];
+    this.mpReady(...company); // (in out of her flash with him)
     // (low behind them, up past them at the heap's mouth)
     director.cut(at(V(-2.2, 0, 9)).add(V(0, 1.5, 0)), MOUTH.clone().add(V(0, 8, 0)), 48);
     director.move(at(V(-1.6, 0, 7.5)).add(V(0, 1.6, 0)), MOUTH.clone().add(V(0, 7, 0)), 6, ease.inOut, 46);
     ui.loadEnd?.();
     await ui.fade(0, 0.6);
-    this.mpBlink(lz, at(SPOTS.ig), true).catch(console.warn);
+    this.mpBlink(lz, at(SPOTS.ig), true, company).catch(console.warn);
     audio.whoosh?.(0.6, 0.3);
     await tween(0.6, (k) => (hal.u.uDissolve.value = -0.1 + 1.25 * k), ease.linear);
     hal.u.uDissolveOn.value = 0; hal.u.uDissolve.value = 0; hal.u.uEdgeColor.value.setRGB(0.5, 4, 1.4);
@@ -325,7 +327,7 @@ export const LarfleezeChapter = {
     const at = player.position.clone();
     director.cut(at.clone().add(V(6.5, 4.2, 9)), at.clone().add(V(0, 1.2, -4)), 48);
     await wait(0.6);
-    await this.mpBlink(lz, at.clone(), false);
+    await this.mpBlink(lz, at.clone(), false, [lz.walker, lz.sayd, lz.sin, lz.carol, lf, lz.atro, lz.gan.root, lz.battery, player.rig]);
     for (const f of [lz.walker, lz.sayd, lz.sin, lz.carol, lz.indigo, lf]) if (f) f.holder.visible = false;
     if (lz.atro) lz.atro.holder.visible = false;
     lz.gan.root.visible = false;

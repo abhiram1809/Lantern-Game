@@ -78,7 +78,7 @@ export async function fight({ hope = true, ...opts } = {}) {
     const o = st.orange;
     if (hope && o?.on && o.k >= 1 && o.lit <= 0 && dist < 16) { tap('KeyH'); pulses++; }
     // (a grab's rush at him: the guard raised as it comes, once, and held till it's over)
-    const rushing = foes.find((m) => m.action?.kind === 'grab' && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 12);
+    const rushing = foes.find((m) => m.action?.kind === 'grab' && (!m.action.foe || m.action.foe.isHal) && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 12);
     if (rushing && !guarding) { key('KeyF', true); guarding = true; parries++; } else if (!rushing && guarding) { key('KeyF', false); guarding = false; }
     // the fist at a stilled or opened one in reach; closing in on one that isn't
     const open = foes.find((m) => (m.stilled > 0 || m.exposed > 0) && m.pos.distanceTo(p.position) < 11);

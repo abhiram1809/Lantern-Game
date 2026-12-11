@@ -63,7 +63,7 @@ function fighter(s, { pick = null } = {}) {
     st.minH = Math.min(st.minH, s.powers.health);
     const dead = fc.members.filter((m) => m.alive && m.side === 'death' && m.state !== 'apart');
     const f = pick?.(dead) ?? dead.sort((a, b) => a.pos.distanceTo(p.position) - b.pos.distanceTo(p.position))[0];
-    const rushing = dead.find((m) => m.action?.kind === 'grab' && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 10);
+    const rushing = dead.find((m) => m.action?.kind === 'grab' && (!m.action.foe || m.action.foe.isHal) && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 10);
     if (rushing && !st.guarding) { key('KeyF', true); st.guarding = true; st.guards++; } else if (!rushing && st.guarding) { key('KeyF', false); st.guarding = false; }
     if (!f) { extra?.(); return; }
     const dist = aim(p, { x: f.pos.x, y: f.pos.y + f.hips, z: f.pos.z });

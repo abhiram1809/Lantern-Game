@@ -84,6 +84,12 @@ won't have him; it chooses you, and out among the galaxies you can barely mark N
 William Hand, his anchor; six White Lanterns rise to stand with you; and seven lights banish Nekron into the dark between the
 galaxies, and life comes back to everything. (After Geoff Johns's *Blackest Night*, 2009-10,
 without the rest of the DC universe.)
+In its fights the others fight their own way and pick their own targets, not yours: Kilowog close in with a hammer of light,
+Sinestro with his lance and a fan of shards, Indigo-1 flashing in beside the dead to strike with her staff, Carol holding
+one in a crystal, Saint Walker healing whoever's hurt worst, you included, Atrocitus streaming his blood and Larfleeze
+snatching the dead with his orange light. Most of the dead come for you, but not all of them: some go for the others, who
+guard, dodge, get hurt and fall back to recover. The leaders among the dead have their own ways and their own grudges: Abin
+Sur's black chain and his construct's slam, Arin after Sinestro, Amon after his father.
 
 ## Run
 

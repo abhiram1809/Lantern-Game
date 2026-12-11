@@ -9,7 +9,7 @@ import { Animator } from '../characters/Rig.js';
 import { rotateBoneWorld } from '../characters/IK.js';
 import { MocapClip } from '../characters/Mocap.js';
 import { POSES, still, asleep, makePose, blendInto } from '../characters/Poses.js';
-import { createHal, createAbinSur, createRing, fitRing, createLantern, JAW } from '../characters/Characters.js';
+import { createHal, createAbinSur, createRing, fitRing, createLantern, JAW, faceOf, shownIn } from '../characters/Characters.js';
 import { Bedroom, BED } from '../scenes/Bedroom.js';
 import { Dream } from '../scenes/Dream.js';
 import { Hyperspace } from '../scenes/Hyperspace.js';
@@ -27,7 +27,7 @@ import { breath } from '../engine/Slice.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ORB_SPOT = V(0.55, 1.5, -0.75);
 // how wide each character opens their mouth on a full syllable (uJaw; 1 is about 2 cm)
-const MOUTH_GAIN = { hal: 0.55, abin: 0.4, dad: 0.5, kilowog: 0.95, arkillo: 0.8, rookie: 0.45, rookief: 0.42, sinestro: 0.42, guardian: 0.34, ganthet: 0.34, carol: 0.5, sapphire: 0.5, zamaron: 0.3, warden: 0.45, warden2: 0.45, keeper: 0.42, keeper2: 0.42, hammond: 0.45, katma: 0.32, scar: 0.45, sayd: 0.45, korugar: 0.4, korugarf: 0.36, guard: 0.4, rosie: 0.45, cook: 0.45, clerk: 0.42, townm1: 0.45, townm2: 0.45, townm3: 0.45, townf1: 0.42, townf2: 0.42, townf3: 0.42, citykid: 0.45 };
+const MOUTH_GAIN = { atrocitus: 0.95, laira: 0.45, dlaira: 0.42, walker: 0.45, indigo: 0.42, nekron: 0.6, hand: 0.45, dhand: 0.45, arin: 0.42, dabin: 0.4, amon: 0.42, larfleeze: 0.55, warth: 0.5, hal: 0.55, abin: 0.4, dad: 0.5, kilowog: 0.95, arkillo: 0.8, rookie: 0.45, rookief: 0.42, sinestro: 0.42, guardian: 0.34, ganthet: 0.34, carol: 0.5, sapphire: 0.5, zamaron: 0.3, warden: 0.45, warden2: 0.45, keeper: 0.42, keeper2: 0.42, hammond: 0.45, katma: 0.32, scar: 0.45, sayd: 0.45, korugar: 0.4, korugarf: 0.36, guard: 0.4, rosie: 0.45, cook: 0.45, clerk: 0.42, townm1: 0.45, townm2: 0.45, townm3: 0.45, townf1: 0.42, townf2: 0.42, townf3: 0.42, citykid: 0.45 };
 const SEATED = makePose({ ...POSES.sitEdge, sx: 0.05, nx: -0.1, kx: -0.15, ky: 0.05 });
 export const STARTER_CONSTRUCTS = ['fist', 'shield', 'wall'];
 export const POWER_KEYS = '<b>4</b> constructs (time stops) &nbsp; <b>Click</b> use &nbsp; <b>Q</b> holster &nbsp; <b>Space</b> ×2 fly / drop &nbsp; <b>C</b> descend &nbsp; <b>L</b> lantern';
@@ -92,7 +92,10 @@ export class Story {
   // Lip sync: the speaker's jaw follows the voice's mouth curve (each character opening it by their
   // own amount); everyone else's mouth closes.
   updateMouths(dt) {
-    const v = this.voice, speaker = v.who ? this.mouthOf(v.who) : null;
+    const v = this.voice;
+    let speaker = v.who ? this.mouthOf(v.who) : null;
+    // (no body given, or one that isn't in the scene being drawn: the speaker's own figure in it, Characters.js `faceOf`)
+    if (v.who && !this.speakingRig && !(speaker && shownIn(speaker.root, this.current?.scene))) speaker = faceOf(v.who, this.current?.scene, this.engine.camera) ?? speaker;
     for (const rig of this.mouths ??= new Set()) if (rig !== speaker) rig.u.uJaw.value = Math.max(0, rig.u.uJaw.value - dt * 8);
     if (!speaker?.u?.uJawOn.value) return;
     this.mouths.add(speaker);

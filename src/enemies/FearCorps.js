@@ -5,6 +5,7 @@ import { Animator } from '../characters/Rig.js';
 import { flight } from '../characters/Poses.js';
 import { constructMesh, fearLight } from '../powers/Constructs.js';
 import { Particles } from '../fx/Particles.js';
+import { STYLES, styleFor, ENEMY, enemyStyleFor, thinkWill, tickWill, warnWill, hurtWill, guardWill, pickMove } from './Styles.js';
 
 // The siege of Oa's air battle (Part Eight, `siege`): the Sinestro Corps' rank and file, and the Green Lanterns
 // holding the battery's crown beside Hal.
@@ -57,21 +58,32 @@ import { Particles } from '../fx/Particles.js';
 //
 // Each of theirs is a dynamic capsule in the scene's dynamics (where the ring's impacts look for targets) steered by
 // a damped spring toward where its mind wants it (Sinestro's flight, enemies/Sinestro.js), so blows knock it about.
+//
+// Who fights whom (the user, 2026-12-11: "do not make it so that everyone follows Hal... not all of them should target
+// Hal Jordan"): each fighter has a foe of its own (`foe`), Hal (`C.hal`) or another of them, and a battle's members can be
+// given one (`target`: 'player', an id, a name, a kind, a member, or a function that gives one), or one to leave alone
+// (`avoid`). Otherwise theirs share themselves out: more than half on Hal (`share`), never all of them while ours are in
+// it, the rest each on one of ours, the one fewest are on; hit by one of ours, one may turn on it. Ours fight on their
+// own (enemies/Styles.js): each its own foe, its own way of fighting (`style`), its own guard and its own health (beaten,
+// it falls back and comes again: ours aren't killed). At most two of theirs attack Hal at once (`TOKENS`), one each of ours.
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const _a = V(0, 0, 0), _b = V(0, 0, 0), _c = V(0, 0, 0), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = V(1, 1, 1);
-const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _X = V(1, 0, 0), _Z = V(0, 0, 1), _Y = V(0, 1, 0);
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _X = V(1, 0, 0), _Z = V(0, 0, 1), _Y = V(0, 1, 0), _ZERO = V(0, 0, 0);
+// (how near a line from a to b passes a point)
+const _sd = V(0, 0, 0);
+function segDist(a, b, p) { _sd.subVectors(b, a); const l2 = _sd.lengthSq(); const t = l2 > 1e-9 ? clamp(_a.subVectors(p, a).dot(_sd) / l2, 0, 1) : 0; return _a.copy(a).addScaledVector(_sd, t).distanceTo(p); }
 
 export const HEALTH = { fighter: 110, wrecker: 90, red: 140, burner: 120, orange: 130, dead: 100 };
 const BOLT = { speed: 30, damage: 5, tell: 0.55, shots: 3, gap: 0.16, life: 3, back: 14 };
 const LANCE = { tell: 0.75, damage: 14, speed: 26, reach: 2.3, time: 1.1 };
 export const CHAIN = { drain: 1 / 70, link: 0.62 };
-const EXPOSE = 1.8, TOKENS = 2;
+const EXPOSE = 1.8, TOKENS = 2, SHARE = 0.66, RETARGET = [6, 10];
 export const SPEW = { tell: 0.85, time: 1.25, reach: 15, width: 1.2, dps: 20, turn: 0.85, drain: 1 / 32, through: 0.8, speed: 24 };
 const CLAW = { tell: 0.6, damage: 13, speed: 25, reach: 2.0, time: 1.0 };
 export const GRAB = { tell: 0.7, speed: 22, reach: 2.3, feed: 1.4, drain: 6, dps: 8 };
 const ALLY = { every: [1.6, 2.6], speed: 34, miss: 0.25, breaks: 0.45 };
-export const DEAD = { window: 3.5, apart: 4.2, apartMax: 7, scatter: 0.9, rebuild: 1.5, regrow: 0.75, heartDps: 12, feed: 1.6, speed: 16, tear: 1 / 130 };
+export const DEAD = { window: 3.5, apart: 4.2, apartMax: 7, scatter: 0.9, rebuild: 1.5, regrow: 0.75, heartDps: 12, feed: 1.6, speed: 16, tear: 1 / 130, hold: 14 };
 const FEAR = new THREE.Color(2.6, 1.7, 0.25), WILL = new THREE.Color(0.35, 2.8, 1.1), LOVE = new THREE.Color(2.0, 0.5, 2.8), DARK = new THREE.Color(0.018, 0.016, 0.026), INDIGO = new THREE.Color(0.85, 0.55, 3.2);
 // each light's bolts (an ally's `bolt` names its light: 'will', 'love', 'indigo' (Part Ten's Indigo-1, from her staff), ...;
 // 'death' the Black Lanterns' own, drawn dark)
@@ -87,8 +99,15 @@ class Member {
   // rig: a made figure (its ring on its right hand already); side 'fear' (theirs) or 'will' (ours)
   // (`anim`: an animator the story already runs, not updated here; `fly`: the flight pose's generator, `flight` by
   // default; `bolt`: whose light its bolts are, 'will' or 'love')
-  constructor(C, { rig, ring = null, side, kind, at, tower = null, damage = 5, name = null, anim = null, fly = flight, bolt = side }) {
+  constructor(C, { rig, ring = null, side, kind, at, tower = null, damage = 5, name = null, anim = null, fly = flight, bolt = side, id = null, style = null, target = null, avoid = null }) {
     Object.assign(this, { C, rig, ring, side, kind, tower, damage, name, bolt });
+    // (who it is, how it fights, who it's after: `target` the story's choice for it, `avoid` one it leaves alone)
+    this.id = id ?? name ?? `${side}:${kind}:${C.members.length}`;
+    this.targetArg = target;
+    this.avoid = avoid;
+    this.foe = null;
+    this.retargetT = 0;
+    this.setStyle(style);
     const hips = (this.hips = rig.hipsHeight * rig.root.scale.y);
     this.holder = new THREE.Group();
     this.pivot = new THREE.Group();
@@ -122,6 +141,7 @@ class Member {
     this.fed = 0;
     this.alive = true;
     this.mode = 'fight'; // (or 'hold': the story places it)
+    this.seed = Math.random() * 100;
     this.hand = V(0, 0, 0);
     this.aimPt = V(0, 0, 0);
     this.animAcc = 0;
@@ -139,6 +159,20 @@ class Member {
 
   // theirs (the Sinestro Corps or the Reds), not ours
   get enemy() { return this.side === 'fear' || this.side === 'rage' || this.side === 'avarice' || this.side === 'death'; }
+
+  // how it fights: ours a style of Styles.js (by name, its kind's, or a rookie's), with the health that goes with it; theirs a
+  // way of choosing its moves (the dead's kinds, and the leaders': Abin Sur, Arin, Amon, Laira)
+  setStyle(style) {
+    if (this.enemy) { this.style = style ?? enemyStyleFor(this); this.es = ENEMY[this.style] ?? null; return this; }
+    this.style = style ?? styleFor(this.kind);
+    this.st = STYLES[this.style] ?? STYLES.gunner;
+    this.maxHp = this.st.hp; this.hp ??= this.maxHp;
+    this.guardT = 0; this.reel = 0; this.cd = {};
+    return this;
+  }
+
+  // the chest of whoever its action's at (or its foe): where it aims
+  foeChest(out = (this._fc ??= V(0, 0, 0))) { return this.C.chestOf(this.action?.foe ?? this.foe ?? this.C.hal, out); }
 
   // set somewhere by the story (and its body with it)
   place(p, yaw = this.yaw) {
@@ -166,7 +200,7 @@ class Member {
     }
     C.keep(this.goal, this);
     const lv = this.rb ? this.rb.linvel() : this.vel;
-    const dash = this.action?.dash;
+    const dash = this.action?.dash || this.dashing; // (`dashing`: one of ours, Styles.js)
     _a.subVectors(this.goal, this.pos).multiplyScalar(dash ? 5 : 1.8);
     const maxV = dash ? (this.side === 'rage' ? CLAW.speed : this.side === 'avarice' || this.side === 'death' ? GRAB.speed : LANCE.speed) : this.side === 'rage' ? 18 : this.side === 'avarice' ? (this.stilled > 0 ? 3 : 15) : this.side === 'death' ? DEAD.speed : 14;
     if (_a.length() > maxV) _a.setLength(maxV);
@@ -206,6 +240,7 @@ class Member {
 
   hit(amount, point, dir, kind) {
     if (!this.alive) return 0;
+    this.lastBy = this.C.hal;
     // (the dead: whose light this is; two lights end it, one alone takes it apart, and apart it's only scattered further)
     if (this.side === 'death') {
       if (this.lightHit(kind === 'indigo' ? 'indigo' : this.C.halLight?.(kind) ?? 'will', point)) return amount;
@@ -213,6 +248,7 @@ class Member {
     }
     // (the orange light eats green light: only stilled by the blue ring, or opened by a parry, does a blow land)
     if (this.side === 'avarice' && this.stilled <= 0 && this.exposed <= 0) return this.eat(amount, point, kind);
+    this.C.turnOn(this, this.C.hal);
     let k = this.exposed > 0 ? 1.6 : 1;
     if (kind === 'gatling') k *= 0.4; // (the small stuff breaks on their own light)
     const dealt = amount * k;
@@ -227,8 +263,22 @@ class Member {
     return dealt;
   }
 
-  // ---- the dead: a blow of `light` on it. Another light within the window of the last ends it (its ring torn off: true)
-  lightHit(light, point) {
+  // ---- the dead: a blow of `light` on it. Another light within the window of the last ends it (its ring torn off: true).
+  // (`amount`: one of ours' light takes hold of it only once so much of it's on it in the window, `DEAD.hold`: a few bolts,
+  // or one heavy blow; Hal's at once. With ours fighting their own way, six lights at once ended the street's sixteen in
+  // nineteen seconds of its sixty)
+  takesHold(light, amount = Infinity) {
+    if (!(amount < Infinity)) return true;
+    const now = this.C.engine.time, h = (this.held ??= {});
+    const e = h[light] && now - h[light].t < DEAD.window ? h[light] : (h[light] = { sum: 0, t: now });
+    e.sum += amount;
+    e.t = now;
+    if (e.sum < (this.hold ?? this.C.holdFor())) return false; // (`hold`: a leader's own, lower: its pairs are many already)
+    e.sum = 0;
+    return true;
+  }
+  lightHit(light, point, amount = Infinity) {
+    if (!this.takesHold(light, amount)) return false;
     const now = this.C.engine.time, m = this.mark;
     if (m && m.light !== light && now - m.t < DEAD.window) { this.finish(point); return true; }
     this.mark = { light, t: now };
@@ -308,7 +358,7 @@ class Member {
     const u = this.rig.u;
     if (this.state === 'apart') { u.uDissolveSign.value = -1; u.uDissolve.value = -0.1; this.rebuilding = true; } // (what was apart falls back into a body, still)
     this.finished = true;
-    this.beaten(_a.subVectors(this.pos, C.player.position).setY(0).normalize());
+    this.beaten(_a.subVectors(this.pos, C.posOf(this.lastBy ?? C.hal)).setY(0).normalize());
     C.onFinished?.(this);
   }
 
@@ -333,8 +383,8 @@ class Member {
   }
 
   // thrown off him (a block, the shield)
-  shove(hal) {
-    const away = _b.subVectors(this.pos, hal).normalize(), m = this.rb?.mass() ?? 1;
+  shove(from) {
+    const away = _b.subVectors(this.pos, from).normalize(), m = this.rb?.mass() ?? 1;
     this.rb?.applyImpulse({ x: away.x * 10 * m, y: 2 * m, z: away.z * 10 * m }, true);
     this.stagger = 0.9;
   }
@@ -388,16 +438,22 @@ class Member {
     if (this.mode === 'hold') return this.animate(dt);
     if (this.state === 'down') return this.down(dt);
     if (this.state === 'apart') return this.updateApart(dt);
-    let look = _c.copy(hal);
-    look.y += 1.2;
-    if (this.side === 'will') look = (this.mind ? this.mind(dt) : this.thinkAlly(dt)) ?? look; // (`mind`: the story's own for one of ours)
-    else if (this.side === 'rage') look = this.thinkRage(dt, hal) ?? look;
-    else if (this.side === 'avarice') look = this.thinkAvarice(dt, hal) ?? look;
-    else if (this.side === 'death') look = this.thinkDeath(dt, hal) ?? look;
+    // (its foe: kept while an action's at it, chosen again now and then, or when it's gone)
+    if (!this.action && !this.act && !this.blink && (!C.fightable(this.foe) || (this.retargetT -= dt) <= 0)) {
+      this.foe = this.enemy ? C.foeFor(this) : C.foeForOurs(this);
+      this.retargetT = RETARGET[0] + Math.random() * (RETARGET[1] - RETARGET[0]);
+    }
+    const fp = C.posOf(this.foe ?? C.hal);
+    let look = this.foeChest(_c);
+    if (this.side === 'will') look = (this.mind ? this.mind(dt) : this.tower && !this.ownWay ? (tickWill(this, C, dt), this.thinkAlly(dt)) : thinkWill(this, C, dt)) ?? look; // (`mind`: the story's own for one of ours; posted at a tower, the post's)
+    else if (this.side === 'rage') look = this.thinkRage(dt, fp) ?? look;
+    else if (this.side === 'avarice') look = this.thinkAvarice(dt, fp) ?? look;
+    else if (this.side === 'death') look = this.thinkDeath(dt, fp) ?? look;
     else if (this.kind === 'wrecker' && this.state !== 'fight') look = this.thinkWrecker(dt) ?? look;
-    else this.thinkFighter(dt, hal);
+    else this.thinkFighter(dt, fp);
     this.fly(dt, look);
     if (this.tg) this.tg.position.set(this.pos.x, this.pos.y + this.hips + 0.2, this.pos.z);
+    this.onUpdate?.(this);
     this.animate(dt);
   }
 
@@ -427,7 +483,7 @@ class Member {
     this.cool -= dt;
     if (this.cool <= 0 && !hover && C.take(this)) {
       const d = this.pos.distanceTo(hal);
-      if (!C.sees(this, C.halChest())) { this.endAction(0.6); this.orbitDir *= -1; return; }
+      if (!C.sees(this, this.foeChest())) { this.endAction(0.6); this.orbitDir *= -1; return; }
       this.begin(d < 26 && Math.random() < 0.35 ? 'lance' : 'bolt');
     }
   }
@@ -463,45 +519,50 @@ class Member {
     this.orbit += this.orbitDir * dt * 0.38;
     if (Math.random() < dt * 0.12) this.orbitDir *= -1;
     if (Math.random() < dt * 0.1) this.alt = (Math.random() - 0.45) * 4;
-    const hover = this.exposed > 0 || this.stagger > 0.3, r = Math.min(this.range, 6.5 + (this.range - 11) * 0.6);
+    const hover = this.exposed > 0 || this.stagger > 0.3, es = this.es, r = es ? es.range[0] + (this.range - 11) / 6 * (es.range[1] - es.range[0]) : Math.min(this.range, 6.5 + (this.range - 11) * 0.6);
     if (!hover) this.goal.set(hal.x + Math.sin(this.orbit) * r, hal.y + 0.6 + this.alt, hal.z + Math.cos(this.orbit) * r);
     else this.goal.copy(this.pos);
     // (a trail of their black off them as they go)
     if (Math.random() < dt * 6) this.ashBurst(1, 0.6);
     this.cool -= dt;
     if (this.cool <= 0 && !hover && C.take(this)) {
-      if (!C.sees(this, C.halChest())) { this.endAction(0.6); this.orbitDir *= -1; return null; }
+      if (!C.sees(this, this.foeChest())) { this.endAction(0.6); this.orbitDir *= -1; return null; }
       const d = this.pos.distanceTo(hal);
-      this.begin(d > 9 && Math.random() < 0.6 ? 'bolt' : 'grab');
+      this.begin(this.es ? pickMove(this.es, d) : d > 9 && Math.random() < 0.6 ? 'bolt' : 'grab');
     }
     return null;
   }
 
   begin(kind, opts = {}) {
-    const a = (this.action = { kind, phase: 'tell', t: 0, shots: 0, ...opts });
+    const a = (this.action = { kind, phase: 'tell', t: 0, shots: 0, foe: this.foe ?? this.C.hal, ...opts });
+    const at = () => this.foeChest();
+    // (one of ours it's at sees it coming: its guard, a dodge, a flash away)
+    if (!a.post && a.foe && !a.foe.isHal) warnWill(a.foe, this, kind, this.C);
     if (kind === 'grab') {
-      a.look = () => this.C.halChest();
-      this.point(() => this.C.halChest());
+      a.look = at;
+      this.point(at);
       this.C.audio.growl?.(0.6, 1.9);
       return;
     }
     if (kind === 'spew') {
-      a.target = a.at ?? (() => this.C.halChest());
+      a.target = a.at ?? at;
       a.look = a.target;
       a.dir = _a.subVectors(a.target(), this.pos).normalize().clone();
       this.C.audio.growl?.(SPEW.tell + 0.2);
       return;
     }
-    if (kind === 'claw') {
-      a.look = () => this.C.halChest();
-      this.C.audio.growl?.(0.7, 1.4);
+    if (kind === 'claw' || kind === 'slam') {
+      a.look = at;
+      this.C.audio.growl?.(0.7, kind === 'slam' ? 0.9 : 1.4);
+      if (kind === 'slam') this.point(at);
       return;
     }
-    if (kind === 'bolt') { this.point(() => this.C.halChest()); this.C.audio.droneCharge?.(); }
+    if (kind === 'chain') { a.look = at; this.point(at); this.C.audio.constructForm?.(0.5); return; }
+    if (kind === 'bolt') { this.point(at); this.C.audio.droneCharge?.(); }
     if (kind === 'lance') {
       a.lance = this.C.lanceFor(this);
       a.lance.visible = true;
-      this.point(() => this.C.halChest());
+      this.point(at);
       this.C.audio.constructForm?.(0.6);
     }
   }
@@ -527,63 +588,93 @@ class Member {
       }
       return;
     }
+    const foe = a.foe ?? C.hal, onHal = foe.isHal;
     if (a.kind === 'grab') {
       if (a.phase === 'tell') {
         this.goal.copy(this.pos);
         C.gather(this.rig.bonePosition('hand_R', _c), a.t / GRAB.tell, 0.6, this.side === 'death' ? SPARK.death : SPARK.avarice);
         if (this.side === 'death' && Math.random() < dt * 20) C.ash.emit(1, (q, v) => { this.rig.bonePosition('hand_R', _b); q[0] = _b.x; q[1] = _b.y; q[2] = _b.z; v[0] = (Math.random() - 0.5) * 0.6; v[1] = 0.4; v[2] = (Math.random() - 0.5) * 0.6; }, { life: 0.5, size: [0.12, 0.3], color: ASH });
-        if (a.t >= GRAB.tell) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = C.halChest().clone(); a.dir = _a.subVectors(a.to, this.pos).normalize().clone(); C.audio.whoosh?.(0.6, 0.6); }
+        if (a.t >= GRAB.tell) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = this.foeChest().clone(); a.dir = _a.subVectors(a.to, this.pos).normalize().clone(); C.audio.whoosh?.(0.6, 0.6); }
       } else if (a.phase === 'dash') {
         this.goal.copy(a.to).addScaledVector(a.dir, 3).y -= this.hips;
-        const chest = C.halChest(), d = _b.copy(this.pos).setY(this.pos.y + this.hips).distanceTo(chest);
+        const chest = this.foeChest(), d = _b.copy(this.pos).setY(this.pos.y + this.hips).distanceTo(chest);
         if (d < GRAB.reach + 0.4) {
-          const guard = P.guardHit(this.pos, _c.copy(this.pos).setY(this.pos.y + this.hips));
-          if (guard === 'parry') { C.audio.clash?.(); this.expose(); C.onQuip?.('parried', this); return; }
-          if (guard === 'block') { C.audio.clash?.(); this.shove(hal); this.endAction(1.6); return; }
+          const guard = C.guard(foe, this.pos, _c.copy(this.pos).setY(this.pos.y + this.hips), this);
+          if (guard === 'parry') { C.audio.clash?.(); this.expose(); if (onHal) C.onQuip?.('parried', this); return; }
+          if (guard === 'block') { C.audio.clash?.(); this.shove(C.posOf(foe)); this.endAction(1.6); return; }
           a.phase = 'feed'; a.t = 0; a.dash = false;
-          C.onFeed?.(this);
+          if (onHal) C.onFeed?.(this);
         }
         if (a.t > 1.1) this.endAction(2.2);
       } else {
-        // hung on him, drinking the ring's light (the dead: its hand in his chest, for his heart)
-        this.goal.copy(C.halChest()).addScaledVector(a.dir, -1.0).y -= this.hips + 0.15;
+        // hung on its foe, drinking the ring's light (the dead: its hand in the chest, for the heart)
+        this.goal.copy(this.foeChest()).addScaledVector(a.dir, -1.0).y -= this.hips + 0.15;
         const dead = this.side === 'death';
-        if (!dead) P.charge = Math.max(0, P.charge - GRAB.drain * dt);
+        if (!dead && onHal) P.charge = Math.max(0, P.charge - GRAB.drain * dt);
         a.hurt = (a.hurt ?? 0) + dt;
-        if (a.hurt > 0.5) { a.hurt = 0; P.damage((dead ? DEAD.heartDps : GRAB.dps) * 0.5, this.pos); }
-        if (dead) { this.point(() => C.halChest()); C.heartFx(this); if (!a.told) { a.told = true; C.onHeart?.(this); } } else C.feedFx(this);
-        if (P.shield && !P.shield.ending) { C.audio.clash?.(); this.shove(hal); this.endAction(2); return; }
+        if (a.hurt > 0.5) { a.hurt = 0; C.hurt(foe, (dead ? DEAD.heartDps : GRAB.dps) * 0.5, this.pos, null, this); }
+        if (dead) { this.point(() => this.foeChest()); C.heartFx(this, foe); if (!a.told && onHal) { a.told = true; C.onHeart?.(this); } } else C.feedFx(this, foe);
+        if (C.shielded(foe)) { C.audio.clash?.(); this.shove(C.posOf(foe)); this.endAction(2); return; }
         if (a.t > (dead ? DEAD.feed : GRAB.feed)) this.endAction(2.6 + Math.random());
       }
       return;
     }
-    if (a.kind === 'claw') {
+    // (a claw, or Abin Sur's slam: a black construct fist at the end of the dash, harder, further)
+    if (a.kind === 'claw' || a.kind === 'slam') {
+      const slam = a.kind === 'slam', col = this.side === 'death' ? SPARK.death : undefined;
       if (a.phase === 'tell') {
         this.goal.copy(this.pos);
-        C.gather(this.rig.bonePosition('hand_R', _c), a.t / CLAW.tell, 0.5);
-        C.gather(this.rig.bonePosition('hand_L', _c), a.t / CLAW.tell, 0.5);
-        a.dir = _a.copy(C.halChest()).sub(this.pos).normalize().clone();
-        if (a.t >= CLAW.tell) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = C.halChest().clone().addScaledVector(C.player.vel ?? _b.set(0, 0, 0), 0.2); C.audio.whoosh?.(0.6, 0.55); }
+        C.gather(this.rig.bonePosition('hand_R', _c), a.t / CLAW.tell, slam ? 0.8 : 0.5, col);
+        if (!slam) C.gather(this.rig.bonePosition('hand_L', _c), a.t / CLAW.tell, 0.5, col);
+        a.dir = _a.copy(this.foeChest()).sub(this.pos).normalize().clone();
+        if (a.t >= CLAW.tell * (slam ? 1.2 : 1)) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = this.foeChest().clone().addScaledVector(C.velOf(foe), 0.2); C.audio.whoosh?.(0.6, 0.55); }
       } else {
         this.goal.copy(a.to).addScaledVector(a.dir, 4).y -= this.hips;
-        const chest = C.halChest(), d = _b.copy(this.pos).setY(this.pos.y + this.hips).distanceTo(chest);
-        if (!a.struck && d < CLAW.reach + 0.5) {
+        const chest = this.foeChest(), d = _b.copy(this.pos).setY(this.pos.y + this.hips).distanceTo(chest);
+        if (!a.struck && d < CLAW.reach + (slam ? 1.0 : 0.5)) {
           a.struck = true;
-          const guard = P.guardHit(this.pos, _c.copy(this.pos).setY(this.pos.y + this.hips));
-          if (guard === 'parry') { C.audio.clash?.(); this.expose(); C.onQuip?.('parried', this); return; }
+          if (slam) C.fistFx(this, chest);
+          const guard = C.guard(foe, this.pos, _c.copy(this.pos).setY(this.pos.y + this.hips), this);
+          if (guard === 'parry') { C.audio.clash?.(); this.expose(); if (onHal) C.onQuip?.('parried', this); return; }
           if (guard === 'block') {
             C.audio.clash?.();
-            const away = _b.subVectors(this.pos, hal).normalize(), m = this.rb.mass();
+            const away = _b.subVectors(this.pos, C.posOf(foe)).normalize(), m = this.rb.mass();
             this.rb.applyImpulse({ x: away.x * 10 * m, y: 2 * m, z: away.z * 10 * m }, true);
             this.stagger = 0.9;
             this.endAction(1.6);
             return;
           }
-          P.damage(CLAW.damage, this.pos);
-          C.player.dash?.(_b.subVectors(chest, this.pos).setY(0.2).normalize(), 10, 0.25);
-          C.onHurtHal?.(this);
+          C.hurt(foe, slam ? 16 : CLAW.damage, this.pos, null, this);
+          C.knock(foe, _b.subVectors(chest, this.pos).setY(0.2).normalize(), slam ? 15 : 10, slam ? 0.35 : 0.25);
+          if (slam) { C.audio.impact?.(0.8); C.director?.shake?.(onHal ? 0.25 : 0.08, 0.3); }
         }
         if (a.t > CLAW.time || (a.struck && a.t > 0.25)) this.endAction(2.2 + Math.random());
+      }
+      return;
+    }
+    // Abin Sur's chain: black links out of his ring onto his foe, and it pulled to him, into the slam that follows
+    if (a.kind === 'chain') {
+      this.goal.copy(this.pos);
+      const chest = this.foeChest();
+      if (a.phase === 'tell') {
+        C.charge(this, a.t / 0.55);
+        if (a.t >= 0.55) { a.phase = 'pull'; a.t = 0; this.anchor ??= V(0, 0, 0); this.chainK = 0.01; this.chainFoe = foe; C.audio.constructForm?.(0.7); }
+      } else {
+        this.anchor.copy(chest);
+        this.chainK = Math.min(1, this.chainK + dt * 4);
+        if (this.chainK >= 1 && !a.pulled) {
+          a.pulled = true;
+          const guard = C.guard(foe, this.pos, chest, this);
+          if (guard) { C.audio.clash?.(); this.chainK = 0; this.chainFoe = null; this.endAction(guard === 'parry' ? 0.8 : 1.6); if (guard === 'parry') this.expose(1.4); return; }
+          C.hurt(foe, 5, this.pos, null, this);
+          C.knock(foe, _b.subVectors(this.pos, chest).setY(0.15).normalize(), 12, 0.4);
+          C.audio.impact?.(0.5);
+        }
+        if (a.t > 0.75) {
+          this.chainK = 0; this.chainFoe = null;
+          this.endAction(0.3);
+          if (this.alive && C.take(this)) this.begin('slam');
+        }
       }
       return;
     }
@@ -599,31 +690,30 @@ class Member {
     } else if (a.kind === 'lance') {
       const L = a.lance;
       if (a.phase === 'tell') {
-        // the spear forming in the ring hand, along the line to him: the tell
+        // the spear forming in the ring hand, along the line to its foe: the tell
         this.goal.copy(this.pos);
         L.userData.set('uForm', Math.min(1, a.t / 0.35));
-        a.dir = _a.copy(C.halChest()).sub(this.hand).normalize().clone();
-        if (a.t >= LANCE.tell) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = C.halChest().clone().addScaledVector(C.player.vel ?? _b.set(0, 0, 0), 0.25); C.audio.whoosh?.(0.6, 0.5); }
+        a.dir = _a.copy(this.foeChest()).sub(this.hand).normalize().clone();
+        if (a.t >= LANCE.tell) { a.phase = 'dash'; a.t = 0; a.dash = true; a.to = this.foeChest().clone().addScaledVector(C.velOf(foe), 0.25); C.audio.whoosh?.(0.6, 0.5); }
       } else if (a.phase === 'dash') {
         _b.subVectors(a.to, this.pos).setY(a.to.y - this.pos.y - this.hips);
         this.goal.copy(a.to).addScaledVector(a.dir, 4).y -= this.hips;
         a.dir.lerp(_a.copy(_b).normalize(), Math.min(1, dt * 3)).normalize();
-        const chest = C.halChest(), d = this.hand.distanceTo(chest);
+        const chest = this.foeChest(), d = this.hand.distanceTo(chest);
         if (!a.struck && d < LANCE.reach + 0.6) {
           a.struck = true;
-          const guard = P.guardHit(this.pos, this.hand);
-          if (guard === 'parry') { C.audio.clash?.(); this.expose(); C.onQuip?.('parried', this); return; }
+          const guard = C.guard(foe, this.pos, this.hand, this);
+          if (guard === 'parry') { C.audio.clash?.(); this.expose(); if (onHal) C.onQuip?.('parried', this); return; }
           if (guard === 'block') {
             C.audio.clash?.();
-            const away = _b.subVectors(this.pos, hal).normalize(), m = this.rb.mass();
+            const away = _b.subVectors(this.pos, C.posOf(foe)).normalize(), m = this.rb.mass();
             this.rb.applyImpulse({ x: away.x * 9 * m, y: 2 * m, z: away.z * 9 * m }, true);
             this.stagger = 0.9;
             this.endAction(1.6);
             return;
           }
-          P.damage(LANCE.damage, this.pos);
-          C.player.dash?.(_b.subVectors(chest, this.pos).setY(0.2).normalize(), 9, 0.25);
-          C.onHurtHal?.(this);
+          C.hurt(foe, LANCE.damage, this.pos, null, this);
+          C.knock(foe, _b.subVectors(chest, this.pos).setY(0.2).normalize(), 9, 0.25);
         }
         if (a.t > LANCE.time || (a.struck && a.t > 0.25)) this.endAction();
       }
@@ -650,9 +740,9 @@ class Member {
     this.cool -= dt;
     if (this.cool <= 0 && !hover && C.take(this)) {
       const d = this.pos.distanceTo(hal);
-      if (!C.sees(this, C.halChest())) { this.endAction(0.6); this.orbitDir *= -1; return null; }
+      if (!C.sees(this, this.foeChest())) { this.endAction(0.6); this.orbitDir *= -1; return null; }
       // (one stream at him at a time: another already at it, this one comes in with its claws, or waits)
-      const streaming = C.members.some((m) => m !== this && m.alive && m.action?.kind === 'spew' && !m.action.post);
+      const streaming = C.members.some((m) => m !== this && m.alive && m.action?.kind === 'spew' && !m.action.post && m.action.foe === this.foe);
       const kind = d < 10 && Math.random() < 0.45 ? 'claw' : d < SPEW.reach - 2 ? 'spew' : 'claw';
       if (kind === 'spew' && streaming) { if (d < 12) this.begin('claw'); else this.endAction(0.6); return null; }
       this.begin(kind);
@@ -673,7 +763,7 @@ class Member {
     if (this.state === 'arrive' && this.pos.distanceTo(this.goal) < 2.5) { this.state = 'burn'; this.cool = 0.3; }
     if (this.state === 'burn') {
       tw.wreckers++;
-      if (this.action) this.runAction(dt, this.C.player.position);
+      if (this.action) this.runAction(dt, this.C.posOf(this.foe ?? this.C.hal));
       else if ((this.cool -= dt) <= 0) this.begin('spew', { post: tw, at: () => anchor });
     }
     return anchor;
@@ -717,10 +807,12 @@ class Member {
       if (C.wrecking && !tw.held && _a.subVectors(at, from).length() < reach + 2) { tw.integrity = Math.max(0, tw.integrity - SPEW.drain * (tw.drain ?? 1) * dt); tw.burn = 0.2; }
       return;
     }
-    const chest = C.halChest(), rel = _a.subVectors(chest, from), along = rel.dot(dir);
+    const foe = a.foe ?? C.hal, chest = this.foeChest(), rel = _a.subVectors(chest, from), along = rel.dot(dir);
     if (along < 0 || along > reach) return;
     const off = rel.addScaledVector(dir, -along).length();
     if (off > SPEW.width * (0.5 + 0.7 * (along / SPEW.reach))) return;
+    // (one of ours in it: it burns, and it gets out of it)
+    if (!foe.isHal) { C.hurt(foe, SPEW.dps * dt, from, 'fire', this); return; }
     // through the shield: it takes a little off and burns where the stream meets it
     let k = 1;
     if (P.shield && !P.shield.ending && P.shield.blocks(from)) {
@@ -793,7 +885,7 @@ class Member {
       this.cage.group.position.copy(this.pos).y += this.hips;
       if (burn > 0 && burn < 1) C.blood.emit(3, (q, v) => { q[0] = this.pos.x + (Math.random() - 0.5) * 1.4; q[1] = this.pos.y + this.hips + (Math.random() - 0.5) * 2; q[2] = this.pos.z + (Math.random() - 0.5) * 1.4; v[0] = (Math.random() - 0.5) * 3; v[1] = (Math.random() - 0.5) * 3; v[2] = (Math.random() - 0.5) * 3; }, { life: 0.5, size: [0.25, 0.5], color: BLOOD });
       if (burn > 0 && !this.burned) { this.burned = true; C.audio.spew?.(0.7, 0.6); }
-      if (burn >= 1 && !this.fled) { this.fled = true; this.cage.remove(); this.pivot.rotation.set(0, 0, 0); this.flee = _a.subVectors(this.pos, C.player.position).setY(0).normalize().clone().setY(0.25).normalize(); }
+      if (burn >= 1 && !this.fled) { this.fled = true; this.cage.remove(); this.pivot.rotation.set(0, 0, 0); this.flee = _a.subVectors(this.pos, C.posOf(this.lastBy ?? C.hal)).setY(0).normalize().clone().setY(0.25).normalize(); }
     }
     if (this.fled) {
       // off and away, fast, the way it was knocked
@@ -866,7 +958,7 @@ class Member {
     this.goal.set(tw.x + Math.sin(this.postA) * r, tw.top + 4 + Math.sin(this.t * 0.4 + this.orbit) * 2, tw.z + Math.cos(this.postA) * r);
     const tgt = this.target;
     this.cool -= dt;
-    if (tgt && this.cool <= 0 && !this.action) { this.action = { kind: 'ally', t: 0 }; this.point(() => tgt.tg?.position ?? tgt.pos); }
+    if (tgt && this.cool <= 0 && !this.action && !(this.reel > 0)) { this.action = { kind: 'ally', t: 0 }; this.point(() => tgt.tg?.position ?? tgt.pos); }
     if (this.action) {
       this.action.t += dt;
       if (this.action.t > 0.3) {
@@ -894,7 +986,6 @@ export class FearCorps {
   constructor({ scene, physics, powers, player, audio, director, engine, centre, radius = 220, floor = -40, away, solids = [], towers = [] }) {
     Object.assign(this, { scene, physics, powers, player, audio, director, engine, centre, radius, floor, away, solids, towers });
     this.members = [];
-    this.tokens = new Set();
     this.bolts = [];
     this.lances = [];
     this.sparks = new Particles(600, { additive: true, gravity: -6, drag: 0.6 });
@@ -918,9 +1009,106 @@ export class FearCorps {
     this.links.count = 0;
     this.links.frustumCulled = false;
     scene.add(this.links);
+    // (and the dead's chains, Abin Sur's: black, drawn over, not added)
+    this.darkLinks = new THREE.InstancedMesh(new THREE.TorusGeometry(0.3, 0.085, 6, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.026, 0.045), transparent: true, opacity: 0.95, depthWrite: false, fog: false }), 300);
+    this.darkLinks.count = 0;
+    this.darkLinks.frustumCulled = false;
+    scene.add(this.darkLinks);
     this.onBeaten = this.onHurtHal = this.onExposed = this.onQuip = this.onGone = null;
     this.paused = false;
     this.wrecking = true; // (off, a chain holds a tower without hurting it: while the story talks)
+    // Hal as one of the fight's: what theirs go for, what ours stand with
+    this.hal = { id: 'player', isHal: true, side: 'will', alive: true, hips: 1.0 };
+    this.share = SHARE;
+    this.tokens = new Map();
+  }
+
+  // ---- who's where, for whoever's fighting whom (Hal, or one of the members)
+  posOf(f) { return f?.isHal || !f ? this.player.position : f.pos; }
+  chestOf(f, out) {
+    if (!f || f.isHal) return out.copy(this.halChest());
+    return out.set(f.pos.x, f.pos.y + f.hips * 1.42, f.pos.z);
+  }
+  velOf(f) { return f?.isHal || !f ? (this.player.vel ?? _ZERO) : (f.vel ?? _ZERO); }
+  // (still in it: alive, not held by the story, not fallen back to get its breath)
+  fightable(f) { return !!f && (f.isHal || (f.alive && f.mode !== 'hold' && f.state !== 'down' && !(f.reel > 0))); }
+
+  // a member (or Hal) by what the story calls it: 'player', its id, its name, its kind; a member; a function giving one
+  target(spec) {
+    if (spec == null) return null;
+    if (typeof spec === 'function') return this.target(spec());
+    if (spec === 'player' || spec === 'hal' || spec === this.hal) return this.hal;
+    if (spec instanceof Member) return spec;
+    if (typeof spec === 'string') return this.members.find((o) => o.alive && (o.id === spec || o.name === spec || o.kind === spec)) ?? null;
+    return null;
+  }
+
+  // one of theirs choosing whom it's after: the story's choice; or Hal, until more than `share` of them are on him (and
+  // never all of them while ours are fighting); or the one of ours fewest of them are on, the nearer the better
+  foeFor(m) {
+    const fixed = this.target(m.targetArg);
+    if (this.fightable(fixed)) return fixed;
+    const ours = this.members.filter((o) => o.side === 'will' && this.fightable(o));
+    if (!ours.length) return this.hal;
+    let onHal = 0, n = 0;
+    for (const o of this.members) if (o !== m && o.enemy && o.alive && o.foe) { n++; if (o.foe === this.hal) onHal++; }
+    if (onHal === 0 || (onHal + 1) / (n + 1) <= this.share) return this.hal;
+    let best = this.hal, bs = Infinity;
+    for (const o of ours) {
+      let on = 0;
+      for (const e of this.members) if (e !== m && e.enemy && e.alive && e.foe === o) on++;
+      const sc = on * 14 + o.pos.distanceTo(m.pos);
+      if (sc < bs) { bs = sc; best = o; }
+    }
+    return best;
+  }
+
+  // one of ours choosing whom it fights (enemies/Styles.js says what it likes): its own choice, not Hal's
+  foeForOurs(m) {
+    const fixed = this.target(m.targetArg);
+    if (fixed?.enemy && this.fightable(fixed)) return fixed;
+    const no = m.avoid?.(), st = m.st ?? STYLES.gunner, now = this.engine.time;
+    // (in a small fight, a few of ours beside Hal, more ready to go for one another light's on: there are fewer to end them)
+    const few = this.holdFor() <= 6;
+    let best = null, bs = Infinity;
+    for (const o of this.members) {
+      if (!o.enemy || !o.alive || o === no || o.mode === 'hold' || o.state === 'down') continue;
+      let sc = o.pos.distanceTo(m.pos);
+      if (o.state === 'apart') sc += 30; // (apart: nothing there to hit)
+      if (o.foe === m) sc -= 14; // (at it: that one first)
+      if (st.guard && o.foe === this.hal) sc -= st.guard; // (Carol's: whatever's at him)
+      if (st.big && (o.name || (o.tg?.maxHealth ?? 0) > 140)) sc -= st.big; // (Sinestro's: the one worth his time)
+      // (the dead: one another light is on, its own ends; its own on it already, no use twice)
+      if (o.side === 'death' && o.mark && now - o.mark.t < DEAD.window - 0.5) sc += o.mark.light === m.bolt ? 10 : few ? -14 : -6;
+      let on = 0;
+      for (const w of this.members) if (w !== m && w.side === 'will' && w.foe === o) on++;
+      sc += on * 7; // (spread over them)
+      if (sc < bs) { bs = sc; best = o; }
+    }
+    return best;
+  }
+
+  // a blow from one of ours or from Hal: the one hit may turn on whoever hit it (not the last of them on Hal)
+  turnOn(m, by) {
+    if (!m.enemy || !m.alive || m.action || m.targetArg || m.foe === by || !this.fightable(by)) return;
+    if (m.foe === this.hal && !this.members.some((o) => o !== m && o.enemy && o.alive && o.foe === this.hal)) return;
+    // (more of them stay on Hal: one of ours' blow turns it less often, and not while too few are on him)
+    if (!by.isHal && this.members.filter((o) => o.enemy && o.alive && o.foe === this.hal).length <= Math.ceil(this.alive.length * this.share) - 1) return;
+    if (Math.random() < (by.isHal ? 0.4 : 0.2)) { m.foe = by; m.retargetT = 4 + Math.random() * 3; }
+  }
+
+  // ---- what an attack does to whoever it's at
+  // its guard: Hal's shield (block, or parry raised just in time); one of ours, its own (Styles.js)
+  guard(f, from, at, by) { return f?.isHal || !f ? this.powers.guardHit(from, at) : guardWill(f, by, this); }
+  shielded(f) { return f?.isHal || !f ? !!(this.powers.shield && !this.powers.shield.ending) : f.guardT > 0; }
+  hurt(f, amount, from, kind = null, by = null) {
+    if (f?.isHal || !f) { this.powers.damage(amount, from, kind ?? undefined); this.onHurtHal?.(by); return; }
+    hurtWill(f, amount, from, by, this);
+  }
+  knock(f, dir, speed, dur) {
+    if (f?.isHal || !f) { this.player.dash?.(dir, speed, dur); return; }
+    f.vel.addScaledVector(dir, speed * 0.7);
+    f.stagger = Math.max(f.stagger, dur + 0.3);
   }
 
   get alive() { return this.members.filter((m) => m.enemy && m.alive); }
@@ -932,13 +1120,18 @@ export class FearCorps {
     return m;
   }
 
+  // the right to attack: at most two of theirs at Hal at once, one at each of ours
   take(m) {
-    if (this.tokens.has(m)) return true;
-    if (this.tokens.size >= TOKENS) return false;
-    this.tokens.add(m);
+    const f = m.foe ?? this.hal;
+    if (m.token) { if (m.token === f) return true; this.release(m); }
+    let set = this.tokens.get(f);
+    if (!set) this.tokens.set(f, (set = new Set()));
+    if (set.size >= (f.isHal ? TOKENS : f.st?.hp > 250 ? 2 : 1)) return false; // (the big ones of ours, Atrocitus, Kilowog, Larfleeze: two at once)
+    set.add(m);
+    m.token = f;
     return true;
   }
-  release(m) { this.tokens.delete(m); }
+  release(m) { if (m.token) this.tokens.get(m.token)?.delete(m); m.token = null; }
 
   halChest() { const c = (this._chest ??= V(0, 0, 0)).copy(this.player.position); c.y += 1.25; return c; }
 
@@ -1020,14 +1213,14 @@ export class FearCorps {
   }
 
   // an Orange Lantern feeding on him: the ring's green light pulled out of his hand into its own
-  feedFx(m) {
-    const from = this.player.rig.bonePosition('hand_R', _a), to = m.rig.bonePosition('hand_R', _b);
+  feedFx(m, f = this.hal) {
+    const from = (f.isHal ? this.player.rig : f.rig).bonePosition('hand_R', _a), to = m.rig.bonePosition('hand_R', _b);
     this.sparks.emit(2, (q, v) => { const s = Math.random(); q[0] = from.x + (to.x - from.x) * s * 0.3; q[1] = from.y + (to.y - from.y) * s * 0.3; q[2] = from.z + (to.z - from.z) * s * 0.3; v[0] = (to.x - q[0]) * 4; v[1] = (to.y - q[1]) * 4; v[2] = (to.z - q[2]) * 4; }, { life: 0.25, size: [0.06, 0.02], color: FED });
   }
 
   // one of the dead with its hand in his chest: his light pulled out of him as dark motes into its hand
-  heartFx(m) {
-    const from = this.halChest(), to = m.rig.bonePosition('hand_R', _b);
+  heartFx(m, f = this.hal) {
+    const from = this.chestOf(f, _a).clone(), to = m.rig.bonePosition('hand_R', _b);
     this.ash.emit(1, (q, v) => { const s = Math.random() * 0.3; q[0] = from.x + (to.x - from.x) * s; q[1] = from.y + (to.y - from.y) * s; q[2] = from.z + (to.z - from.z) * s; v[0] = (to.x - q[0]) * 3; v[1] = (to.y - q[1]) * 3; v[2] = (to.z - q[2]) * 3; }, { life: 0.3, size: [0.1, 0.03], color: ASH });
     this.sparks.emit(1, (q, v) => { q[0] = from.x; q[1] = from.y; q[2] = from.z; v[0] = (to.x - from.x) * 3; v[1] = (to.y - from.y) * 3; v[2] = (to.z - from.z) * 3; }, { life: 0.25, size: [0.05, 0.01], color: FED });
   }
@@ -1049,27 +1242,32 @@ export class FearCorps {
   }
 
   fire(m, from) {
-    const p = this.player, at = this.halChest().clone(), lead = from.distanceTo(at) / BOLT.speed;
-    if (p.flying) at.addScaledVector(p.vel, lead * 0.8);
+    const f = m.action?.foe ?? m.foe ?? this.hal, p = this.player, at = this.chestOf(f, V(0, 0, 0)), lead = from.distanceTo(at) / BOLT.speed;
+    if (f.isHal ? p.flying : true) at.addScaledVector(this.velOf(f), lead * 0.8);
     at.x += (Math.random() - 0.5) * 0.9; at.y += (Math.random() - 0.5) * 0.6; at.z += (Math.random() - 0.5) * 0.9;
     const vel = at.sub(from).normalize().multiplyScalar(BOLT.speed);
     const dead = m.side === 'death';
-    this.bolts.push({ side: dead ? 'death' : 'fear', enemy: true, pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m });
+    this.bolts.push({ side: dead ? 'death' : 'fear', enemy: true, pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m, foe: f });
     this.flare.emit(5, (q, v) => { q[0] = from.x; q[1] = from.y; q[2] = from.z; v[0] = vel.x * 0.05 + (Math.random() - 0.5); v[1] = vel.y * 0.05 + (Math.random() - 0.5); v[2] = vel.z * 0.05 + (Math.random() - 0.5); }, { life: 0.16, size: [0.3, 0], color: dead ? SPARK.death : [[4, 2.6, 0.5, 1], [2, 0.7, 0.05, 0]] });
     this.audio.droneShot?.();
   }
 
-  allyBolt(m, target) {
+  // one of ours' bolt at one of theirs (`spread`: off its line by so much, and not homing: a fan's outer shards)
+  allyBolt(m, target, { spread = 0, damage = null, miss = ALLY.miss } = {}) {
     const from = m.ringAt(V(0, 0, 0)), at = (target.tg?.position ?? target.pos).clone();
-    const miss = Math.random() < ALLY.miss;
-    if (miss) at.add(_a.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).setLength(3 + Math.random() * 2));
-    const vel = at.sub(from).normalize().multiplyScalar(ALLY.speed);
-    this.bolts.push({ side: BOLT_COL[m.bolt] && m.bolt !== 'death' ? m.bolt : 'will', light: m.bolt ?? 'will', pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m, target: miss ? null : target });
+    const missed = !spread && Math.random() < miss;
+    if (missed) at.add(_a.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).setLength(3 + Math.random() * 2));
+    const vel = at.sub(from).normalize();
+    if (spread) vel.applyAxisAngle(_Y, spread).normalize();
+    vel.multiplyScalar(ALLY.speed);
+    this.bolts.push({ side: BOLT_COL[m.bolt] && m.bolt !== 'death' ? m.bolt : 'will', light: m.bolt ?? 'will', pos: from.clone(), prev: from.clone(), vel, t: 0, owner: m, target: missed || spread ? null : target, damage, loose: !!spread });
   }
 
   lanceFor(m) {
     if (!m.lanceMesh) {
       m.lanceMesh = fearLight(constructMesh(new THREE.OctahedronGeometry(1, 0).scale(0.14, 0.14, 1.5), { uPattern: 0, outline: 0.02 }));
+      // (the dead's, Amon's: his father's yellow gone black)
+      if (m.side === 'death') for (const u of [m.lanceMesh.userData.u, m.lanceMesh.userData.ou]) { u.uColor.value.setRGB(0.02, 0.018, 0.03); u.uRim.value.setRGB(0.55, 0.5, 0.8); }
       this.scene.add(m.lanceMesh);
     }
     m.lanceMesh.userData.set('uForm', 0);
@@ -1102,8 +1300,22 @@ export class FearCorps {
       if (!b.enemy) {
         const tg = b.target;
         if (tg?.alive && b.pos.distanceTo(tg.tg?.position ?? tg.pos) < 1.1) {
-          this.allyHit(tg, b.owner, b.pos);
+          this.allyHit(tg, b.owner, b.pos, b.damage);
           done = true;
+        } else if (b.loose) {
+          // (a fan's shard: whichever of theirs it meets)
+          for (const o of this.members) if (o.enemy && o.alive && o.tg && b.pos.distanceTo(o.tg.position) < 1.0) { this.allyHit(o, b.owner, b.pos, b.damage); done = true; break; }
+        }
+      } else if (b.foe && !b.foe.isHal && !b.back) {
+        // (at one of ours: its guard, or it's hit; and anything solid in the way stops it)
+        if (b.foe.alive && segDist(b.prev, b.pos, this.chestOf(b.foe, _c)) < 0.85) {
+          const g = guardWill(b.foe, b.owner, this);
+          if (g) { this.impact(b.pos, b.foe.bolt ?? 'will'); this.audio.shieldHit?.(0.25); } else hurtWill(b.foe, BOLT.damage, b.prev, b.owner, this);
+          done = true;
+        } else {
+          _a.subVectors(b.pos, b.prev);
+          const len = _a.length();
+          if (len > 1e-5 && world.castRay(new RAPIER.Ray(b.prev, _a.divideScalar(len)), len, true, undefined, undefined, b.owner.col ?? undefined, undefined, (c) => !this.isMember(c) && !P.bounds?.has(c.handle) && c.handle !== player.collider?.handle)) { this.impact(b.pos, b.side); done = true; }
         }
       } else if (b.back) {
         if (b.owner.alive && b.pos.distanceTo(b.owner.tg.position) < 1.0) {
@@ -1146,18 +1358,21 @@ export class FearCorps {
     }
   }
 
-  // one of ours hits one of theirs: it stings, and may break a chain
-  allyHit(m, by, at) {
+  // one of ours hits one of theirs: it stings, and may break a chain (`dmg`: a blow's, not its bolt's)
+  allyHit(m, by, at, dmg = null) {
     if (!m.tg) { this.impact(at, 'will'); return; } // (at something that isn't one of theirs: Parallax)
     if (!m.alive) return;
+    m.lastBy = by;
+    this.turnOn(m, by);
+    const damage = dmg ?? by.damage;
     // (green light is the orange's food, as Hal's constructs are: violet it can't take)
-    if (m.side === 'avarice' && m.stilled <= 0 && m.exposed <= 0 && by.bolt !== 'love') { m.eat(by.damage, at, 'bolt'); return; }
+    if (m.side === 'avarice' && m.stilled <= 0 && m.exposed <= 0 && by.bolt !== 'love') { m.eat(damage, at, 'bolt'); return; }
     // (the dead: the bolt's light marks it, or with another's ends it; apart, it only scatters it)
     if (m.side === 'death') {
-      if (m.lightHit(by.bolt ?? 'will', at)) { this.impact(at, BOLT_COL[by.bolt] ? by.bolt : 'will'); return; }
+      if (m.lightHit(by.bolt ?? 'will', at, damage)) { this.impact(at, BOLT_COL[by.bolt] ? by.bolt : 'will'); return; }
       if (m.state === 'apart') { m.scatter(at); return; }
     }
-    m.tg.health -= by.damage;
+    m.tg.health -= damage * (m.exposed > 0 ? 1.6 : 1);
     m.flash = 0.12;
     if (m.state === 'chain' && Math.random() < ALLY.breaks) { m.breakChain(); m.state = 'arrive'; m.stagger = 0.5; }
     if (m.state === 'tear' && Math.random() < ALLY.breaks) m.breakChain();
@@ -1172,10 +1387,23 @@ export class FearCorps {
   // the chains, from each chained wrecker's ring to its anchor on the column: links along a sagging line, each turned
   // a quarter about the line from the one before, as many as the chain has reached
   updateChains(t) {
-    let n = 0;
-    const mesh = this.links;
+    let n = 0, nd = 0;
+    const mesh = this.links, dark = this.darkLinks;
     for (const m of this.members) {
       if (!m.alive || m.chainK <= 0 || !m.anchor) continue;
+      if (m.side === 'death') {
+        // (Abin Sur's: taut, shivering, straight to what it's on)
+        const from = m.ringAt(_b), to = m.anchor, len = from.distanceTo(to), count = Math.min(60, Math.ceil(len / CHAIN.link)), dir = _c.subVectors(to, from).normalize().clone();
+        const shown = Math.floor(count * m.chainK);
+        for (let i = 0; i < shown && nd < 300; i++) {
+          const s = (i + 0.5) / count;
+          _a.lerpVectors(from, to, s).addScaledVector(_X, Math.sin(t * 40 + i) * 0.015);
+          _q.setFromUnitVectors(_Y, dir).multiply(_qa.setFromAxisAngle(_Y, (i % 2) * Math.PI / 2)).multiply(_qb.setFromAxisAngle(_X, Math.PI / 2));
+          _m.compose(_a, _q, _s);
+          dark.setMatrixAt(nd++, _m);
+        }
+        continue;
+      }
       const from = m.ringAt(_b), to = m.anchor, len = from.distanceTo(to), count = Math.min(80, Math.ceil(len / CHAIN.link));
       _c.subVectors(to, from).normalize();
       const shown = Math.floor(count * m.chainK);
@@ -1190,6 +1418,19 @@ export class FearCorps {
     }
     mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
+    dark.count = nd;
+    dark.instanceMatrix.needsUpdate = true;
+  }
+
+  // a black construct fist where a slam lands (Abin Sur's): out of nothing and gone again
+  fistFx(m, at) {
+    const f = (this._fist ??= (() => { const g = constructMesh(new THREE.BoxGeometry(0.55, 0.5, 0.7), { uPattern: 0, outline: 0.03 }); for (const u of [g.userData.u, g.userData.ou]) { u.uColor.value.setRGB(0.02, 0.018, 0.03); u.uRim.value.setRGB(0.55, 0.5, 0.8); } g.visible = false; this.scene.add(g); return g; })());
+    f.visible = true;
+    f.position.copy(at).lerp(m.pos.clone().setY(m.pos.y + m.hips), 0.35);
+    f.lookAt(at);
+    f.userData.t0 = this.engine.time;
+    f.userData.set('uForm', 1);
+    this.ash.emit(18, (q, v) => { q[0] = at.x; q[1] = at.y; q[2] = at.z; v[0] = (Math.random() - 0.5) * 5; v[1] = Math.random() * 3; v[2] = (Math.random() - 0.5) * 5; }, { life: 0.7, size: [0.2, 0.5], color: ASH });
   }
 
   update(dt, t) {
@@ -1201,6 +1442,7 @@ export class FearCorps {
     this.members = this.members.filter((m) => !m.gone);
     this.updateBolts(dt);
     this.updateChains(t);
+    if (this._fist?.visible) { const k = (this.engine.time - this._fist.userData.t0) / 0.35; this._fist.userData.set('uOpacity', Math.max(0, 1 - k)); this._fist.userData.set('uTime', this.engine.time); if (k >= 1) this._fist.visible = false; }
     const cam = this.engine.camera, r = this.engine.renderer;
     this.sparks.update(dt, t, cam, r);
     this.flare.update(dt, t, cam, r);
@@ -1226,6 +1468,17 @@ export class FearCorps {
     this.members = [];
     this.bolts = [];
     this.tokens.clear();
+  }
+
+  // (the names it gives what it adds; and a member to Styles.js's moves, which reach into the battle)
+  byId(id) { return this.target(id); }
+
+  // how much of one of ours' light takes hold of one of the dead: a bolt's with up to three of ours beside Hal (Zamaron's
+  // fight ran out its time when it took three, Korugar's took 106 s at two), more the more of ours there are (the street's
+  // six ended it in a third of its time with one; the lake's ten in 14 s with two)
+  holdFor() {
+    if (this._holdT !== this.engine.time) { const n = this.members.filter((o) => o.side === 'will' && o.alive && o.mode !== 'hold').length; this._holdT = this.engine.time; this._hold = n <= 3 ? 6 : Math.min(24, 2 * n + 1); }
+    return this._hold;
   }
 }
 

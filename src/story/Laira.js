@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { wait, waitFor, tween, ease, onFrame, clamp } from '../engine/Time.js';
 import { assetUrl } from '../engine/Assets.js';
 import { createSinestro, yellowLantern, createRing, createSapphire, createIndigo, createLaira, createKilowog, createCorpsman, createRedLantern, createBlackLantern } from '../characters/Characters.js';
-import { makePose, still, POSES, rageFlight, flight } from '../characters/Poses.js';
+import { makePose, still, copyPose, POSES, rageFlight, flight } from '../characters/Poses.js';
 import { sapFlight } from '../enemies/StarSapphire.js';
 import { FearCorps, DEAD } from '../enemies/FearCorps.js';
 import { Particles } from '../fx/Particles.js';
@@ -25,6 +25,7 @@ import { seize, between, fall, landFx, riseFrom, ARCH } from './Rising.js';
 // kpBeam, kpTargets) and the park's (story/Remembrance.js: mpBlink, mpMarks, mpStaff) on its own state.
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const onGround = (p) => p.clone().setY(bloodGround(p.x, p.z));
 // (the spit out into the blood from the east shore to Sinestro's empty post: north is -z, the battery's dais north)
 const ALONG = V(SINESTRO_POST.x - SPIT_ROOT.x, 0, SINESTRO_POST.z - SPIT_ROOT.z).normalize(); // (out along it, shore to post)
@@ -265,6 +266,7 @@ export const LairaChapter = {
     const side = V(-Math.cos(yawTo(ARRIVE, BODY_AT)), 0, Math.sin(yawTo(ARRIVE, BODY_AT))); // (his left, facing the spit)
     const spots = [[ly.sin, ARRIVE.clone().addScaledVector(side, 2.2)], [ly.carol, ARRIVE.clone().addScaledVector(side, -2.0)], [ly.indigo, ARRIVE.clone().addScaledVector(side, -3.6).add(V(1.2, 0, 1.0))]];
     for (const [c, at] of spots) if (c) { const p = onGround(at); c.holder.visible = true; c.place(p, yawTo(p, BODY_AT)); c.anim.play(c.loco, 0); }
+    this.mpReady(ly.sin, ly.carol); // (in out of her flash with him)
     // her on the spit under the dome, the squad over her, the Reds round it
     ly.lie?.();
     ly.laira && (ly.laira.holder.visible = true);
@@ -301,7 +303,7 @@ export const LairaChapter = {
     director.move(ARRIVE.clone().addScaledVector(side, -1.0).add(V(0, 1.35, 2.4)), BODY_AT.clone().add(V(0, 2.8, 0)), 7, ease.inOut, 44);
     ui.loadEnd?.();
     await ui.fade(0, 0.6);
-    this.mpBlink(ly, spots[2][1], true).catch(console.warn);
+    this.mpBlink(ly, spots[2][1], true, [ly.sin, ly.carol]).catch(console.warn);
     audio.whoosh?.(0.6, 0.3);
     await tween(0.6, (k) => (hal.u.uDissolve.value = -0.1 + 1.25 * k), ease.linear);
     hal.u.uDissolveOn.value = 0; hal.u.uDissolve.value = 0; hal.u.uEdgeColor.value.setRGB(0.5, 4, 1.4);
@@ -494,9 +496,8 @@ export const LairaChapter = {
       const p = m.pos.clone(), rig = m.rig;
       fc.drop(m);
       rig.root.visible = true;
-      const c = { rig, ring: rig.ring, holder: null };
+      // (each its own way now: Styles.js 'red', its stream and its claws, at a foe of its own)
       const n = fc.add({ rig, ring: rig.ring, side: 'will', kind: 'red', bolt: 'rage', damage: 6, at: p, fly: rageFlight });
-      n.mind = (dt) => this.kpMind(ly, c, n, dt, { skip: () => null, blink: false, target: null });
       ly.redAllies.push(n);
     }
     ly.redM = [];
@@ -507,12 +508,15 @@ export const LairaChapter = {
     if (l) {
       const at = l.holder.position.clone().sub(V(0, l.hips, 0));
       l.rig.root.removeFromParent();
-      const m = (ly.lairaM = fc.add({ rig: l.rig, ring: l.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 8, anim: l.anim, name: 'Laira' }));
+      // (her own way, a Red's claws (Styles.js 'laira'), after Hal more than anyone, and Kilowog, who brought her in)
+      const m = (ly.lairaM = fc.add({ rig: l.rig, ring: l.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 8, anim: l.anim, name: 'Laira', target: () => (Math.random() < 0.65 ? 'player' : 'kilowog') }));
       m.place(at.add(V(0, 0.3, 0)), l.yaw);
       l.holder.visible = true;
       if (m.tg) { m.tg.maxHealth *= 2; m.tg.health = m.tg.maxHealth; }
       const end = m.lightHit.bind(m);
-      m.lightHit = (light, p) => {
+      m.hold = 10; // (ten of ours on the lake: at one bolt her pairs came in seconds)
+      m.lightHit = (light, p, amount) => {
+        if (!m.takesHold(light, amount)) return false; // (one of ours' light only once enough of it's on her)
         const now = engine.time, mk = m.mark, pair = mk && mk.light !== light && now - mk.t < DEAD.window;
         if (!pair) return end(light, p);
         ly.pairs++;
@@ -534,27 +538,9 @@ export const LairaChapter = {
     this.kpLoose(ly, ly.sin, { kind: 'sinestro', bolt: 'fear' });
     for (const c of ly.squad) if (c && !c.kilowog) this.kpLoose(ly, c, { kind: 'fighter', bolt: 'will' });
     if (ly.kw) this.kpLoose(ly, ly.kw, { kind: 'kilowog', bolt: 'will' });
-    // Atrocitus over it, out of the battle: his stream into the dead now and then (the story's)
+    // Atrocitus in it, his own way (Styles.js: his stream through whatever's before him, his claws)
     const a = ly.atro;
-    if (a) {
-      a.anim.play(still(POSES.hover, 0.4), 0.4);
-      const p = ATRO_AT.clone().add(V(0, 4.5, 0));
-      tween(1.2, (k) => a.holder.position.lerpVectors(ATRO_AT, p, ease.inOut(k)), ease.linear).catch(console.warn);
-    }
-    let spewT = 4;
-    const atroSpew = onFrame((dt) => {
-      if (!a || ly.held) return;
-      spewT -= dt;
-      const live = fc.members.filter((m) => m.side === 'death' && m.alive && m !== ly.lairaM && m.state !== 'apart');
-      const near = live.filter((m) => m.mark?.light === 'will' && engine.time - m.mark.t < 2).sort((x, y) => x.pos.distanceTo(a.holder.position) - y.pos.distanceTo(a.holder.position))[0];
-      a.yaw = near ? yawTo(a.holder.position, near.pos) : a.yaw;
-      a.holder.rotation.set(0, a.yaw, 0);
-      if (spewT <= 0 && near) {
-        spewT = 2.6 + Math.random() * 1.6;
-        const from = a.rig.bonePosition('head', V(0, 0, 0)).add(V(Math.sin(a.yaw) * 0.25, -0.12, Math.cos(a.yaw) * 0.25));
-        tween(0.5, (k) => ly.red.set(from, near.tg?.position ?? near.pos, 0.9 * Math.sin(k * Math.PI)), ease.linear).then(() => { ly.red.set(null); if (near.alive) near.lightHit('rage', near.pos.clone()); }).catch(console.warn);
-      }
-    });
+    if (a) this.kpLooseAtro(ly, a);
     powers.setCharge(100);
     powers.health = powers.maxHealth ?? 100;
     powers.regen = 1.2;
@@ -573,7 +559,7 @@ export const LairaChapter = {
     const ranks = () => ly.dead.every((d) => !d.member?.alive);
     await waitFor(() => (ranks() && ly.pairs >= FIGHT.pairs) || engine.time - t0 > FIGHT.maxT);
     for (const d of ly.dead) if (d.member?.alive) { d.member.lightHit('love', d.member.pos.clone()); d.member.lightHit('will', d.member.pos.clone()); }
-    atroSpew(); floor();
+    floor();
     this.takeControl();
     hud.show(false); hud.tutorial(null);
   },
@@ -594,6 +580,7 @@ export const LairaChapter = {
     l.rig.root.visible = true;
     l.holder.visible = true;
     for (const c of [ly.sin, ly.carol, ly.indigo, ...ly.squad]) if (c?.member) this.kpBack(ly, c, null);
+    this.kpBackAtro(ly, a);
     for (const n of ly.redAllies) if (n.alive) { n.mind = null; n.mode = 'hold'; }
     await ui.fade(1, 0.4);
     const at = spit(6.2, 0.4), her = spit(11.0, -0.2).add(V(0, 2.1, 0));
@@ -682,19 +669,109 @@ export const LairaChapter = {
     director.cut(l.holder.position.clone().addScaledVector(ACROSS, 2.0).addScaledVector(ALONG, -1.6).add(V(0, 0.2, 0)), l.head().clone(), 36);
     l.anim.play(still(makePose({ sx: 0.15, cx: 0.2, nx: 0.3, aL: [0.2, -1.1, 0.2], aR: [-0.2, -1.1, 0.2], kL: 0.3, kR: 0.25 }), 0.2), 0.3);
     await this.say('lairaLy6');
-    // (down, limp; Kilowog under her, on the spit, his arms out)
+    // (down, limp, into Kilowog's arms on the spit)
     ly.lit = false;
-    const hp = l.holder.position, dAlong = (hp.x - SPIT_ROOT.x) * ALONG.x + (hp.z - SPIT_ROOT.z) * ALONG.z, dAcross = (hp.x - SPIT_ROOT.x) * ACROSS.x + (hp.z - SPIT_ROOT.z) * ACROSS.z;
-    const kw = ly.kw, catchAt = spit(dAlong - 0.5, clamp(dAcross, -1.4, 1.4));
-    if (kw) { kw.place(catchAt, yawTo(catchAt, at)); kw.anim.play(still(makePose({ sx: 0.1, aL: [0.35, -0.25, 0.95], eL: 0.6, aR: [-0.35, -0.25, 0.95], eR: 0.6 }), 0.3), 0.25); }
-    const caught = catchAt.clone().add(V(0, 1.35, 0)).addScaledVector(V(Math.sin(yawTo(catchAt, at)), 0, Math.cos(yawTo(catchAt, at))), 0.45);
-    const p0 = l.holder.position.clone();
-    l.anim.play(still(makePose({ sx: -0.1, cx: -0.15, nx: -0.4, aL: [0.4, -0.5, -0.2], eL: 0.4, aR: [-0.4, -0.5, -0.2], eR: 0.4, lLx: -0.9, kL: 1.2, lRx: -0.85, kR: 1.1 }), 0.1), 0.25);
-    director.cut(catchAt.clone().addScaledVector(ACROSS, 3.4).add(V(0, 1.4, 0)), catchAt.clone().add(V(0, 1.4, 0)), 42);
-    const y1 = yawTo(catchAt, at) + Math.PI / 2;
-    await tween(0.9, (kk) => { l.holder.position.lerpVectors(p0, caught, ease.in(kk)); l.holder.rotation.set(-1.45 * ease.inOut(kk), y1, 0, 'YXZ'); }, ease.linear);
-    audio.impact?.(0.4);
+    await this.lyCatch(ly, at);
     void input; void ui;
+  },
+
+  // Kilowog catches her (the user, 2026-12-11: the catch "looks very odd": she was a board tweened to a point before him,
+  // turning as it went, his arms out in a pose that never touched her). Down out of the air, limp, tipping back as she
+  // falls; he steps in under her and his arms come up under her by IK, his right under her back, his left under her knees;
+  // he gives at the knees with her weight, her head and her free arm swinging; then he holds her there, her head back over
+  // his arm (`ly.carry`: placed off his chest each frame, until the chapter's end puts her down)
+  async lyCatch(ly, halAt) {
+    const { director, audio } = this, l = ly.laira, kw = ly.kw;
+    const p0 = l.holder.position.clone();
+    const dAlong = (p0.x - SPIT_ROOT.x) * ALONG.x + (p0.z - SPIT_ROOT.z) * ALONG.z, dAcross = (p0.x - SPIT_ROOT.x) * ACROSS.x + (p0.z - SPIT_ROOT.z) * ACROSS.z;
+    const at = spit(dAlong - 0.6, clamp(dAcross, -1.3, 1.3)), yaw = yawTo(at, halAt);
+    const f = V(Math.sin(yaw), 0, Math.cos(yaw)), left = V(f.z, 0, -f.x);
+    const herYaw = Math.atan2(left.x, left.z), TILT = 0.95; // (her front up and to his left, her head on his right)
+    // (and turned a little about her spine toward his front, where the camera is: lying flat across him, her face was to the sky)
+    const TWIST = 0.45, q0 = l.holder.quaternion.clone(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion();
+    const lieQ = (pitch) => _qa.setFromAxisAngle(V(0, 1, 0), herYaw).multiply(_qb.setFromAxisAngle(V(1, 0, 0), pitch)).multiply(_qc.setFromAxisAngle(V(0, 1, 0), TWIST));
+    // (her body across his arms: hips a little to his left of the middle, her back on his right forearm, her knees over his left)
+    // (lying back, her body's forward is up: her near arm down along her side and over her belly, the free one hanging down
+    // behind her, her head back a little over his arm)
+    const CRADLE = makePose({ sx: 0.12, cx: 0.06, nx: -0.3, kx: -0.12, aL: [0.3, -0.6, -0.78], eL: 0.18, aR: [0.22, -0.9, 0.3], eR: 0.95, lLx: -0.78, lRx: -0.72, kL: 1.5, kR: 1.4, lLz: 0.03, lRz: -0.05, fL: 0.45, fR: 0.4 });
+    // (falling: her arms trailing up from her, her knees loose)
+    const FALL = makePose({ sx: -0.06, cx: -0.08, nx: -0.2, aL: [0.5, 0.3, -0.25], eL: 0.5, aR: [-0.5, 0.3, -0.25], eR: 0.5, lLx: -0.35, kL: 0.6, lRx: -0.25, kR: 0.5, fL: 0.5, fR: 0.5 });
+    let swing = 0, swingT = 0;
+    l.anim.lookAt(null);
+    l.anim.play((out, t) => {
+      // her free (left) arm and her head swinging after the catch, and settling
+      copyPose(out, l.cradled ? CRADLE : FALL);
+      if (l.cradled) {
+        const sw = swing * Math.exp(-swingT * 2.6) * Math.sin(swingT * 7.5);
+        out.aL[2] += 0.32 * sw; out.aL[1] += 0.1 * sw; out.nx += 0.12 * sw; out.kx += 0.06 * sw;
+        out.cx += 0.012 * Math.sin(t * 1.3); // (breathing, barely)
+      }
+      return out;
+    }, 0.25);
+    // where his arms hold her, off his chest
+    const C = V(0, 0, 0), H = V(0, 0, 0);
+    // (her hips at the height of his forearms, held up before his chest: at his belt she read as dropped)
+    const holdAt = (out) => kw.rig.bonePosition('chest', out).addScaledVector(f, 0.52).add(V(0, -0.2, 0)).addScaledVector(left, 0.1);
+    // ---- him: a step back from under her, then in as she comes, his arms up
+    const k0 = at.clone().addScaledVector(f, -0.7);
+    kw.mode = 'script';
+    kw.place(k0, yaw);
+    kw.body?.stance?.(null);
+    kw.body?.hold?.('L', true); kw.body?.hold?.('R', true);
+    kw.anim.play(still(makePose({ sx: 0.06, cx: 0.04, nx: 0.25, kL: 0.12, kR: 0.12, aL: [0.3, -0.6, 0.6], eL: 0.9, aR: [-0.3, -0.6, 0.6], eR: 0.9 }), 0.4), 0.3);
+    kw.anim.lookAt(() => l.head(), 0.7);
+    let dip = 0, dipV = 0;
+    const knees = (k) => kw.anim.play(still(makePose({ hy: -0.16 * k, sx: 0.1 + 0.06 * k, cx: 0.04, nx: 0.35, kL: 0.12 + 0.42 * k, kR: 0.12 + 0.42 * k, lLx: -0.2 * k, lRx: -0.2 * k, aL: [0.3, -0.6, 0.6], eL: 0.9, aR: [-0.3, -0.6, 0.6], eR: 0.9 }), 0.4), 0.12);
+    // his hands on her: the right under her back below her shoulder blades, the left under her knees
+    const backAt = V(0, 0, 0), kneeAt = V(0, 0, 0), _k = V(0, 0, 0);
+    const handR = () => l.rig.bonePosition('chest', backAt).add(V(0, -0.15, 0)).addScaledVector(f, -0.04);
+    const handL = () => l.rig.bonePosition('shin_L', kneeAt).add(l.rig.bonePosition('shin_R', _k)).multiplyScalar(0.5).add(V(0, -0.09, 0));
+    // ---- the shots: low from before him and to his left as she comes down (from across the spit his back hid her), then
+    // closer on the two of them
+    const w = ly.z.physics.world, mid0 = at.clone().add(V(0, 1.7, 0)).lerp(p0, 0.3), body = at.clone().add(V(0, 1.5, 0));
+    const from = (d, s, y) => at.clone().addScaledVector(f, d).addScaledVector(left, s).add(V(0, y, 0));
+    director.cut(this.blShot([from(3.6, -2.6, 0.9), from(4.4, -1.4, 1.1), from(3.6, 2.6, 0.9), from(4.4, 1.4, 1.1), from(3.0, -0.8, 0.8)], [mid0, body], w), mid0, 42);
+    await wait(0.15);
+    // ---- the fall: under gravity from where she hung, tipping back as she goes; his step in under her
+    const T = clamp(Math.sqrt(Math.max(0.4, p0.y - at.y - 1.2) * 2 / 9.8), 0.55, 0.95);
+    tween(T * 0.8, (k) => kw.place(k0.clone().lerp(at, ease.inOut(k)), yaw), ease.linear).catch(console.warn);
+    wait(T * 0.45).then(() => {
+      kw.anim.reach('R', handR, { pole: V(-0.8, -0.7, -0.2), rate: 7 });
+      kw.anim.reach('L', handL, { pole: V(0.8, -0.7, -0.2), rate: 7 });
+    }).catch(console.warn);
+    await tween(T, (k) => {
+      holdAt(C);
+      // (across: eased; down: falling, faster as it goes)
+      H.lerpVectors(p0, C, ease.inOut(k)).setY(p0.y + (C.y - p0.y) * k * k);
+      l.holder.position.copy(H);
+      l.holder.quaternion.copy(q0).slerp(lieQ(-TILT), ease.inOut(Math.min(1, k * 1.15)));
+    }, ease.linear);
+    // ---- in his arms: his knees give with her weight, her head and arm swing on
+    l.cradled = true;
+    swing = 1; swingT = 0;
+    dipV = -1.6;
+    audio.impact?.(0.45);
+    knees(1);
+    wait(0.35).then(() => knees(0.25)).catch(console.warn);
+    let tt = 0;
+    ly.carry?.();
+    ly.carry = onFrame((dt) => {
+      tt += dt;
+      swingT += dt;
+      // (a spring for the dip: down with her weight, and back)
+      dipV += (-dip * 60 - dipV * 9) * dt;
+      dip += dipV * dt;
+      holdAt(C).add(V(0, Math.min(0, dip) * 0.12, 0));
+      l.holder.position.copy(C);
+      l.holder.quaternion.copy(lieQ(-TILT + 0.04 * Math.sin(tt * 1.1)));
+    });
+    await wait(0.9);
+    kw.anim.lookAt(() => l.head(), 0.95);
+    // ---- closer: her face in his arms, his head bowed over her
+    const face = l.head().clone(), mid = face.clone().lerp(kw.head(), 0.4);
+    const near = (d, s, y) => mid.clone().addScaledVector(f, d).addScaledVector(left, s).add(V(0, y, 0));
+    director.cut(this.blShot([near(2.0, 0.6, -0.2), near(2.0, -0.6, -0.2), near(1.6, 0.9, 0)], [face, mid], w), mid, 34);
+    await wait(1.4);
   },
 
   // ---- 7. Kilowog with her; Atrocitus's word, and Sinestro's; Indigo-1 showing them where next
@@ -740,12 +817,14 @@ export const LairaChapter = {
     const halAt = player.position.clone();
     director.cut(halAt.clone().addScaledVector(ACROSS, 6).addScaledVector(ALONG, -3).add(V(0, 2.2, 0)), halAt.clone().add(V(0, 1.1, 0)), 46);
     await wait(0.5);
-    await this.mpBlink(ly, halAt.clone(), false);
+    await this.mpBlink(ly, halAt.clone(), false, [s, ly.carol, player.rig]);
     for (const f of [s, ly.carol, ig]) if (f) f.holder.visible = false;
     player.object.visible = false;
     await wait(0.8);
     await ui.fade(1, 1.6);
     player.object.visible = true;
+    ly.carry?.(); ly.carry = null;
+    if (kw) { kw.anim.reach('L', null); kw.anim.reach('R', null); kw.body?.hold?.('L', false); kw.body?.hold?.('R', false); }
     ly.marks?.();
     this.lyActive = false;
     this.ambience();

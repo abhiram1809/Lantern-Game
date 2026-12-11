@@ -85,7 +85,7 @@ async function brawl(fc, until, { hope = true, maxT = 240, ...opts } = {}) {
     const dist = aimAt(p, { x: f.pos.x, y: f.pos.y + f.hips, z: f.pos.z });
     const o = st.orange;
     if (hope && o?.on && o.k >= 1 && o.lit <= 0 && dist < 11) { tap('KeyH'); pulses++; }
-    const rushing = foes.find((m) => m.action?.kind === 'grab' && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 12);
+    const rushing = foes.find((m) => m.action?.kind === 'grab' && (!m.action.foe || m.action.foe.isHal) && (m.action.phase === 'dash' || m.action.phase === 'feed') && m.pos.distanceTo(p.position) < 12);
     if (rushing && !guarding) { key('KeyF', true); guarding = true; raises++; } else if (!rushing && guarding) { key('KeyF', false); guarding = false; }
     const open = foes.find((m) => (m.stilled > 0 || m.exposed > 0) && m.pos.distanceTo(p.position) < 11);
     if (open && !guarding) { aimAt(p, { x: open.pos.x, y: open.pos.y + open.hips, z: open.pos.z }); if (n % 24 === 0) { mouse('mousedown'); mouse('mouseup'); swings++; } }

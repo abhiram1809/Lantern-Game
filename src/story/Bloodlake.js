@@ -191,8 +191,8 @@ export const BloodlakeChapter = {
 
   // The first of `tries` (camera places) that sees each of `at` (points) with nothing fixed between: the dais is ringed by
   // the Reds' posts with dead trees among them, and a camera set by an offset alone stood behind a post or a trunk
-  blShot(tries, at) {
-    const w = this.bl.lake.physics.world, d = V(0, 0, 0), rot = { x: 0, y: 0, z: 0, w: 1 };
+  blShot(tries, at, world = null) {
+    const w = world ?? this.bl.lake.physics.world, d = V(0, 0, 0), rot = { x: 0, y: 0, z: 0, w: 1 };
     const solid = (c) => c.parent()?.isFixed?.() && !c.isSensor() && c.shapeType() !== RAPIER.ShapeType.HeightField;
     // (a fat line, a ball 0.3 m round, to each point, short of it: what it stands on or hangs from isn't in the way; and
     // nothing within a metre of the camera, where a post filled half the frame though none was between)

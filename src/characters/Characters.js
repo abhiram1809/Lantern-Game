@@ -96,6 +96,39 @@ export const JAW = {
   arin_sur_dead: { seam: 1.507, chin: 1.405, front: 0.075, width: 0.026, hinge: [1.55, -0.01], soft: 0.003 },
 };
 
+// Whose face a line moves when it's said without a body (Story.mouthOf: Atrocitus's lines in Part Ten were said by
+// `say`, and his jaw never moved): each unique scan's figure is listed under its speaker's `who` (lines.js) by its mouth;
+// a figure derived from another's scan names its own (Sinestro, Amon, Scar) or none (the Corps' rank and file, Korugar's
+// people, the light figures). The dead speak as themselves (`dlaira` is Laira's face).
+const JAW_WHO = new Map([[JAW.carol, 'carol'], [JAW.sapphire, 'carol'], [JAW.kilowog, 'kilowog'], [JAW.atrocitus, 'atrocitus'], [JAW.hammond, 'hammond'], [JAW.katma, 'katma'], [JAW.agapo, 'agapo'], [JAW.hand, 'hand'], [JAW.indigo_1, 'indigo'], [JAW.arkillo, 'arkillo'], [JAW.laira, 'laira'], [JAW.nekron, 'nekron'], [JAW.saint_walker, 'walker'], [JAW.sayd, 'sayd'], [JAW.larfleeze, 'larfleeze'], [JAW.arin_sur_dead, 'arin']]);
+const SAME_FACE = { dlaira: 'laira', dhand: 'hand', dabin: 'dabin', sapphire: 'carol' };
+const FACES = new Set(), _fw = new THREE.Vector3();
+export function speaker(rig, who) {
+  if (rig.faceRef) FACES.delete(rig.faceRef);
+  rig.who = who ?? null;
+  rig.faceRef = who ? new WeakRef(rig) : null;
+  if (rig.faceRef) FACES.add(rig.faceRef);
+  return rig;
+}
+// the face of `who` in `scene` (shown all the way up to it), the nearest the camera if there are several
+export function faceOf(who, scene, camera) {
+  if (!who || !scene) return null;
+  who = SAME_FACE[who] ?? who;
+  let best = null, bd = Infinity;
+  for (const ref of FACES) {
+    const rig = ref.deref();
+    if (!rig) { FACES.delete(ref); continue; }
+    if (rig.who !== who || !shownIn(rig.root, scene)) continue;
+    const d = rig.root.getWorldPosition(_fw).distanceToSquared(camera.position);
+    if (d < bd) { bd = d; best = rig; }
+  }
+  return best;
+}
+export function shownIn(o, scene) {
+  for (; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; }
+  return false;
+}
+
 // Adds suit glow, a sweep dissolve for the transformation, a tint, an optional hidden bone, and the
 // jaw (`uJaw` 0 shut .. 1 open, set by the speech). Pass `u` to share one set of uniforms across all
 // of a character's meshes.
@@ -142,9 +175,10 @@ const JAW_FRAGMENT = /* glsl */ `
     // dark too: the gap's ends and the lips' insides showed pale. The faces tuned before keep their band as it was: widened,
     // it laid a black bar from Laira's mouth across her cheek)
     float jSharp = 1.0 - smoothstep(0.002, 0.004, uJawSoft);
-    float jx = clamp(abs(vDPos.x) / (uMouth.w * mix(1.0, 1.45, jSharp)), 0.0, 1.0), jt = 0.0034 * (1.0 - jx * jx) * smoothstep(0.0, 0.5, uJaw) * (1.0 + 0.9 * uJaw * jSharp) + 0.0004;
+    // (a sharp seam's band stops short of the corners: out to 1.45 of the mouth it laid a dark tab past Scar's right corner)
+    float jx = clamp(abs(vDPos.x) / (uMouth.w * mix(1.0, 1.06, jSharp)), 0.0, 1.0), jt = 0.0034 * (1.0 - jx * jx) * smoothstep(0.0, 0.5, uJaw) * (1.0 + 0.9 * uJaw * jSharp) + 0.0004;
     float jb = (1.0 - smoothstep(jt * 0.5, jt, abs(vDPos.y - (uMouth.x - 0.3 * uJawSoft))))
-             * (1.0 - smoothstep(0.85, 1.0, jx))
+             * (1.0 - smoothstep(mix(0.85, 0.7, jSharp), 1.0, jx))
              * smoothstep(uMouth.z - mix(0.035, 0.05, jSharp), uMouth.z - mix(0.012, 0.022, jSharp), vDPos.z);
     // (and what's inside it, behind the lips' front as it curves back to the corners, from just under the seam to under the
     // nose: a scan's rough sculpted teeth, bared as the lower jaw drops, hung pale from the upper lip)
@@ -156,9 +190,11 @@ const JAW_FRAGMENT = /* glsl */ `
     // (a sharp seam's bridges: on a coarse mesh the triangles across the lips are long, stretched pale as the jaw drops, and
     // their middles lie outside any band about the seam's height)
     float jbr = smoothstep(0.03, 0.2, vJw) * (1.0 - smoothstep(0.8, 0.97, vJw)) * (1.0 - smoothstep(0.012, 0.02, abs(vDPos.y - uMouth.x)))
-              * (1.0 - smoothstep(1.0, 1.25, abs(vDPos.x) / uMouth.w)) * jSharp;
+              * (1.0 - smoothstep(0.78, 1.04, abs(vDPos.x) / uMouth.w)) * jSharp;
     jb = max(jb, jbr);
-    jDark = 0.88 * jb * smoothstep(0.02, 0.35, uJaw);
+    // (a sharp seam's gap dark from the first opening: speech opens it a fifth to a half, and at 0.35 to be dark the gap was
+    // half lit there, mottled, the scan's rough teeth showing through it pale)
+    jDark = mix(0.88, 0.93, jSharp) * jb * smoothstep(0.02, mix(0.35, 0.11, jSharp), uJaw);
     jLit = jDark * jSharp;
     diffuseColor.rgb *= 1.0 - jDark;
   }
@@ -231,6 +267,7 @@ export function createCharacter(gltf, { glow = 0, roughMin = 0, jaw = null } = {
   });
   const rig = new Rig(root);
   rig.u = u;
+  if (JAW_WHO.has(jaw)) speaker(rig, JAW_WHO.get(jaw));
   return rig;
 }
 
@@ -340,7 +377,7 @@ function plainHead(rig) {
 
 // Abin Sur, from his own scan: the suit's green panels glow faintly until he dies.
 // (his ring is sculpted on his hand: `scanRing`, so attachRing leaves ours inside it)
-export const createAbinSur = (gltf) => Object.assign(createCharacter(gltf, { glow: 0.32, jaw: JAW.abin }), { scanRing: true });
+export const createAbinSur = (gltf) => speaker(Object.assign(createCharacter(gltf, { glow: 0.32, jaw: JAW.abin }), { scanRing: true }), 'abin');
 
 // Kilowog, the Corps' drill sergeant, from his own scan.
 export const createKilowog = (gltf) => createCharacter(gltf, { glow: 0.6, roughMin: 0.45, jaw: JAW.kilowog });
@@ -616,6 +653,7 @@ const SS_SUIT = /* glsl */ `
 `;
 export function createStarSapphire(gltf, { seed = 1 } = {}) {
   const rig = createSapphire(gltf);
+  speaker(rig, null);
   let s = seed * 7919 + 1301;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   // skins from worlds the ring has seen and hasn't: lilac, gold, teal, rose-grey, deep blue, pale green, white
@@ -939,6 +977,7 @@ export function createHammond(gltf) {
 export const LIGHTS = { green: { body: [0.05, 0.72, 0.2], rim: [0.16, 1.45, 0.42], edge: [0.6, 4.5, 1.6], lum: [0.3, 0.9] }, orange: { body: [0.78, 0.3, 0.03], rim: [1.6, 0.66, 0.1], edge: [4.5, 2.0, 0.3], lum: [0.62, 0.7] } };
 export function createLightFigure(gltf, { jaw = null, light = 'green' } = {}) {
   const rig = createCharacter(gltf, { jaw });
+  speaker(rig, null);
   const u = rig.u, L = LIGHTS[light] ?? LIGHTS.green;
   u.uEdgeColor.value.set(...L.edge);
   const lf = (rig.lf = { uLfBody: { value: new THREE.Color(...L.body) }, uLfRim: { value: new THREE.Color(...L.rim) }, uLfK: { value: 1 }, uLfLum: { value: new THREE.Vector2(...L.lum) } });
@@ -1150,6 +1189,7 @@ function ringlessGeometry(src, map, hi, inverse, kind, snap = true) {
 
 export function createSinestro(abinGltf) {
   const rig = createCharacter(abinGltf, { glow: 0.45, jaw: JAW.abin, roughMin: 0.58 }); // (roughness floor: the scan's suit is metal, mirror-smooth, and the environment map's bright patch in it bloomed into a green ball in close shots)
+  speaker(rig, 'sinestro');
   withoutScanRing(rig);
   const su = (rig.su = {
     uSkin: { value: new THREE.Color(0.86, 0.13, 0.065) }, uSkinLum: { value: 0.3 }, uSkinGamma: { value: 0.75 },
@@ -1299,6 +1339,7 @@ const KOR_GARB = /* glsl */ `
 `;
 export function createKorugarian(abinGltf, { seed = 1, guard = false } = {}) {
   const rig = createSinestro(abinGltf);
+  speaker(rig, null);
   let s = seed * 9301 + 49297;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   const su = rig.su;
@@ -1344,6 +1385,7 @@ export function createKorugarian(abinGltf, { seed = 1, guard = false } = {}) {
 const CORPS_SKINS = [[0.2, 0.34, 0.72], [0.16, 0.5, 0.32], [0.4, 0.43, 0.5], [0.8, 0.48, 0.16], [0.44, 0.22, 0.62], [0.5, 0.34, 0.5], [0.08, 0.44, 0.5], [0.7, 0.3, 0.2], [0.5, 0.58, 0.18]];
 export function createCorpsman(abinGltf, { seed = 1 } = {}) {
   const rig = createSinestro(abinGltf);
+  speaker(rig, null);
   let s = seed * 7717 + 3011;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   const su = rig.su, c = CORPS_SKINS[seed % CORPS_SKINS.length];
@@ -1429,6 +1471,7 @@ export function createRedLantern(abinGltf, { seed = 1 } = {}) {
 
 export function createCorpswoman(katmaGltf, { skin = [0.4, 0.75, 1.5], hair = [0.8, 0.8, 0.85], scale = 1 } = {}) {
   const rig = createKatma(katmaGltf, { uniform: true });
+  speaker(rig, null);
   const kt = rig.kt;
   kt.uCitizen.value = 1;
   kt.uSuitK.value.setScalar(1 / 1.4); // (the citizen's recolour multiplies the suit by 1.4: none)
@@ -1457,6 +1500,7 @@ const AMON_GARB = /* glsl */ `
 `;
 export function createAmonSur(abinGltf) {
   const rig = createSinestro(abinGltf);
+  speaker(rig, 'amon');
   const su = rig.su;
   rig.u.uGlow.value = 0;
   su.uSkin.value.setRGB(0.6, 0.2, 0.36);
@@ -1498,6 +1542,7 @@ export function createAmonSur(abinGltf) {
 // uniform, and the black of the dead over it all: the uniform black and charcoal, the skin a corpse's, the eyes white
 export function createBlackAbin(abinGltf) {
   const rig = createSinestro(abinGltf);
+  speaker(rig, 'dabin');
   const su = rig.su;
   rig.u.uGlow.value = 0.25;
   su.uSuit.value.setRGB(0.92, 0.96, 0.94);
@@ -1532,6 +1577,7 @@ export function amonYellowEyes(rig, k) {
 // one of Korugar's women from her: the regime's grey, another skin and hair.
 export function createKatma(gltf, { uniform = false, citizen = false, seed = 1 } = {}) {
   const rig = createCharacter(gltf, { glow: uniform ? 0.6 : 0, roughMin: 0.5, jaw: JAW.katma });
+  if (citizen) speaker(rig, null);
   withoutScanRing(rig, KATMA_RING, false); // (the lump on her middle finger that was her ring, pressed into it: ours goes there, attachRing)
   let s = seed * 7919 + 104729;
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
@@ -1672,6 +1718,7 @@ export function createLaira(gltf, { red = 0, grey = 0 } = {}) {
 // holds the scar's place in the bind pose (`uScarA`, `uScarB`, x y z) and its width.
 export function createScar(gltf) {
   const rig = createCharacter(gltf, { glow: 0, roughMin: 0.45, jaw: JAW.sayd });
+  speaker(rig, 'scar');
   const sc = (rig.sc = { uScarA: { value: new THREE.Vector3(0.028, 1.17, 0.05) }, uScarB: { value: new THREE.Vector3(0.05, 1.035, 0.05) }, uScarW: { value: 0.005 }, uRobeTop: { value: 0.985 } });
   for (const m of rig.meshes) {
     const mat = m.material, base = mat.onBeforeCompile;

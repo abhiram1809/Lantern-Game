@@ -43,7 +43,7 @@ const SPOTS = { sin: V(-2.6, 0, 1.4), carol: V(3.6, 0, 0.8), ig: V(5.4, 0, 2.2),
 const NEK_FROM = V(36, 0, STREET_Z), NEK_AT = V(7.5, 0, STREET_Z - 0.4); // up the street out of the east, to before them
 const YARDS = [V(-16, 0, -2), V(-12, 0, 2.5), V(14, 0, -1), V(18, 0, 3), V(-20, 0, STREET_Z + 7), V(-6, 0, STREET_Z + 8), V(10, 0, STREET_Z + 7.5), V(24, 0, STREET_Z + 6.5)];
 const PEOPLE = ['male-adult-04', 'female-adult-05', 'male-adult-06', 'female-adult-03', 'business-male-01', 'female-adult-12', 'construction-male-01', 'male-adult-09'];
-const FIGHT = { floor: 22, time: 72, from: 0.62, near: 7.5 };
+const FIGHT = { floor: 22, time: 60, from: 0.62, near: 7.5 };
 const NEK_EYES = { y: 2.455, z: 0.15 }; // (his sockets in the bind pose, off the built model's profile)
 // the scythe (the sheet's piece: 2.5 m, its shaft off its origin at x -0.39, the head over the top): held 1.45 m up its shaft, the
 // fist from his shoulder out, down and before it (88% of his arm's reach: straight, it shook)
@@ -114,13 +114,24 @@ export const NekronChapter = {
     if (ch.nekron) {
       const r = createCharacter(ch.nekron, { glow: 0, roughMin: 0.5, jaw: JAW.nekron });
       // (his eyes: two cold points of light in the skull's sockets, on the head bone where the bind pose has them: put there
-      // each frame off his feet, they rode up over his skull when his walk lowered him)
+      // each frame off his feet, they rode up over his skull when his walk lowered him. The place is off his feet in the bind
+      // pose's metres, the root's frame: through the mesh's own matrix (scaled 0.49 in his file, which skinning cancels) they
+      // sat at half his height, in his crotch)
       const eye = new THREE.SpriteMaterial({ map: glowTexture('rgba(255,255,255,1)', 'rgba(170,170,255,0.3)'), color: new THREE.Color(1.3, 1.3, 1.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9 });
       r.root.updateMatrixWorld(true);
-      const head = r.bones.head, mesh = r.meshes[0];
-      if (head && mesh) {
+      const head = r.bones.head;
+      if (head) {
         const hs = head.getWorldScale(V(0, 0, 0)).x || 1;
-        for (const x of [-0.043, 0.043]) { const sp = new THREE.Sprite(eye); sp.position.copy(head.worldToLocal(mesh.localToWorld(V(x, NEK_EYES.y, NEK_EYES.z)))); sp.scale.setScalar(0.07 / hs); head.add(sp); }
+        // (and a little in front of the socket's surface, found on the face: the skull's sockets are shallow, and at the depth
+        // measured off the profile both were 2 cm behind it, hidden)
+        const ray = new THREE.Raycaster();
+        for (const x of [-0.043, 0.043]) {
+          const from = r.root.localToWorld(V(x, NEK_EYES.y, 1));
+          ray.set(from, r.root.localToWorld(V(x, NEK_EYES.y, 0)).sub(from).normalize());
+          const hit = ray.intersectObjects(r.meshes, false)[0];
+          const z = hit ? r.root.worldToLocal(hit.point.clone()).z + 0.012 : NEK_EYES.z;
+          const sp = new THREE.Sprite(eye); sp.position.copy(head.worldToLocal(r.root.localToWorld(V(x, NEK_EYES.y, z)))); sp.scale.setScalar(0.07 / hs); head.add(sp);
+        }
       }
       // (his right hand closed round the scythe's shaft: the gym's finger joints, its own skin first)
       ownSkin(r);
@@ -184,7 +195,9 @@ export const NekronChapter = {
       street.updaters.push((dt) => { if (rig.root.visible) person.update(dt); });
       nk.dead.push(d);
     });
-    nk.corps = [601, 607, 613, 619].map((seed) => {
+    // (the Corps' dead: four in with the street's, and a second four down out of the sky when the street's thinning: with
+    // ours fighting their own way the street was empty well before the battery's charge was up)
+    nk.corps = [601, 607, 613, 619, 625, 631, 637, 643].map((seed, i) => {
       const r = createBlackLantern(ch.abin, { seed });
       shade(r);
       const ring = blackRing(createRing());
@@ -192,7 +205,7 @@ export const NekronChapter = {
       r.root.visible = false;
       r.root.position.set(0, -300, 0);
       street.scene.add(r.root);
-      return { rig: r, ring, member: null };
+      return { rig: r, ring, member: null, wave: i < 4 ? 1 : 2 };
     });
     progress(0.8);
     // ---- the black battery, its light, its collider when it's down
@@ -470,12 +483,14 @@ export const NekronChapter = {
     const gp = at(SPOTS.gan);
     nk.gan.root.visible = true; nk.gan.root.position.copy(gp); nk.gan.root.rotation.y = yawTo(gp, HOUSE);
     if (nk.atro) { const p = at(SPOTS.atro); nk.atro.holder.visible = true; nk.atro.place(p, yawTo(p, HOUSE)); nk.atro.anim.play(still(POSES.hover, 0.4), 0); }
+    const company = [nk.sin, nk.carol, nk.walker, nk.sayd, nk.larf, nk.atro, nk.gan.root];
+    this.mpReady(...company); // (in out of her flash with him)
     // (across the street from the house, low, past them at it: its windows dark, the one lamp down the street)
     director.cut(HAL_AT.clone().add(V(-3.2, 1.5, 6.2)), HOUSE.clone().add(V(0, 4.5, 6)), 46);
     director.move(HAL_AT.clone().add(V(-2.6, 1.55, 5.2)), HOUSE.clone().add(V(0, 4.5, 6)), 6, ease.inOut, 44);
     ui.loadEnd?.();
     await ui.fade(0, 0.6);
-    this.mpBlink(nk, at(SPOTS.ig), true).catch(console.warn);
+    this.mpBlink(nk, at(SPOTS.ig), true, company).catch(console.warn);
     audio.whoosh?.(0.6, 0.3);
     await tween(0.6, (k) => (hal.u.uDissolve.value = -0.1 + 1.25 * k), ease.linear);
     hal.u.uDissolveOn.value = 0; hal.u.uDissolve.value = 0; hal.u.uEdgeColor.value.setRGB(0.5, 4, 1.4);
@@ -487,6 +502,22 @@ export const NekronChapter = {
   },
 
   // (Larfleeze's arms round his battery, or not)
+  // ours into the street's battle, each its own way; and back to their places before Hal, facing `to`
+  nkLoose(nk) {
+    this.kpLoose(nk, nk.carol, { kind: 'carol', bolt: 'love', fly: sapFlight });
+    this.kpLoose(nk, nk.indigo, { kind: 'indigo', bolt: 'indigo' });
+    this.kpLoose(nk, nk.sin, { kind: 'sinestro', bolt: 'fear' });
+    this.kpLoose(nk, nk.walker, { kind: 'walker', bolt: 'hope' });
+    const lf = nk.larf && this.kpLoose(nk, nk.larf, { kind: 'larfleeze', bolt: 'avarice', damage: 7 });
+    if (lf) lf.batteryAt = (out) => out.copy(nk.orange.position).add(V(0, 0.45, 0));
+    this.kpLooseAtro(nk, nk.atro);
+  },
+  nkBack(nk, to) {
+    for (const k of ['sin', 'carol', 'indigo', 'walker', 'larf']) { const c = nk[k]; if (c?.member) this.kpBack(nk, c, HAL_AT.clone().add(SPOTS[k === 'indigo' ? 'ig' : k]), yawTo(HAL_AT, to)); }
+    if (nk.larf && nk.orange?.visible) this.nkHug(nk, true);
+    if (nk.atro?.member) { const p = HAL_AT.clone().add(SPOTS.atro); this.kpBackAtro(nk, nk.atro, p, yawTo(p, to)); nk.atro.anim.play(still(POSES.hover, 0.4), 0.3); }
+  },
+
   nkHug(nk, on) {
     const lf = nk.larf, b = nk.orange;
     if (!lf || !b) return;
@@ -588,32 +619,17 @@ export const NekronChapter = {
       wait(0.2 + i * 0.25).then(() => tween(1.1, (k) => d.member.place(p.clone().add(V(0, -1.8 + 2.4 * ease.out(k), 0)), yawTo(p, HAL_AT)), ease.linear)).then(() => { d.member.mode = 'fight'; d.member.state = 'fight'; }).catch(console.warn);
       nk.ash.emit(24, (q, v) => { q[0] = p.x; q[1] = 0.1; q[2] = p.z; v[0] = (Math.random() - 0.5) * 3; v[1] = Math.random() * 2; v[2] = (Math.random() - 0.5) * 3; }, { life: 1.4, size: [0.3, 1.0], color: [[0.22, 0.2, 0.18, 0.8], [0.1, 0.09, 0.08, 0]] });
     });
-    nk.corps.forEach((d, i) => {
-      const rig = d.rig, at = V(-24 + i * 16, 22 + (i % 2) * 5, -20 - (i % 2) * 8);
+    const down = (d, i) => {
+      const rig = d.rig, at = V(-24 + (i % 4) * 16, 22 + (i % 2) * 5, -20 - (i % 2) * 8);
       rig.root.visible = true;
       d.member = fc.add({ rig, ring: d.ring, side: 'death', kind: 'dead', at: at.clone(), damage: 6 });
       d.member.place(at, yawTo(at, player.position));
-    });
-    // ours into it; Atrocitus's stream on what Hal's marked; Larfleeze keeps by Sayd
-    this.kpLoose(nk, nk.carol, { kind: 'carol', bolt: 'love', fly: sapFlight });
-    this.kpLoose(nk, nk.indigo, { kind: 'indigo', bolt: 'indigo', blink: true });
-    this.kpLoose(nk, nk.sin, { kind: 'sinestro', bolt: 'fear' });
-    this.kpLoose(nk, nk.walker, { kind: 'walker', bolt: 'hope' });
-    const a = nk.atro;
-    if (a) { const p0 = a.holder.position.clone(), p1 = V(-13, 7.5, STREET_Z - 3); tween(1.6, (k) => a.holder.position.lerpVectors(p0, p1, ease.inOut(k)), ease.linear).catch(console.warn); }
-    let spewT = 4;
-    const atroSpew = onFrame((dt) => {
-      if (!a || nk.held) return;
-      spewT -= dt;
-      const live = fc.members.filter((m) => m.side === 'death' && m.alive && m.state !== 'apart');
-      const near = live.filter((m) => m.mark?.light === 'will' && engine.time - m.mark.t < 2).sort((x, y) => x.pos.distanceTo(a.holder.position) - y.pos.distanceTo(a.holder.position))[0];
-      if (near) { a.yaw = yawTo(a.holder.position, near.pos); a.holder.rotation.set(0, a.yaw, 0); }
-      if (spewT <= 0 && near) {
-        spewT = 2.6 + Math.random() * 1.6;
-        const from = a.rig.bonePosition('head', V(0, 0, 0)).add(V(Math.sin(a.yaw) * 0.25, -0.12, Math.cos(a.yaw) * 0.25));
-        tween(0.5, (k) => nk.red.set(from, near.tg?.position ?? near.pos, 0.9 * Math.sin(k * Math.PI)), ease.linear).then(() => { nk.red.set(null); if (near.alive) near.lightHit('rage', near.pos.clone()); }).catch(console.warn);
-      }
-    });
+      if (d.wave === 2) this.powers.addTarget(d.member.tg);
+    };
+    nk.corps.forEach((d, i) => d.wave === 1 && down(d, i));
+    // ours into it, each its own way (Styles.js); Atrocitus and Larfleeze too (his orange snatching at the dead, his battery
+    // in his arms); Sayd keeps back by Ganthet
+    this.nkLoose(nk);
     powers.setCharge(100);
     powers.health = powers.maxHealth ?? 100;
     powers.regen = 1.2;
@@ -634,6 +650,9 @@ export const NekronChapter = {
     nk.charge = FIGHT.from;
     const run = onFrame(() => {
       const t = engine.time - t0;
+      // (the second four down out of the sky, two at a time, while the street's thinning and there's time for them)
+      const up = fc.members.filter((m) => m.side === 'death' && m.alive).length;
+      if (up < 7 && t < FIGHT.time - 12) { const next = nk.corps.filter((d) => d.wave === 2 && !d.member); next.slice(0, 2).forEach((d) => down(d, nk.corps.indexOf(d))); }
       nk.charge = Math.min(1, FIGHT.from + (1 - FIGHT.from) * t / FIGHT.time);
       hud.towers([{ name: 'The black battery', integrity: nk.charge, wreckers: 1, down: false }]);
       nk.batLight.intensity = 3.2 + 2.5 * (nk.charge - FIGHT.from) / (1 - FIGHT.from);
@@ -654,7 +673,7 @@ export const NekronChapter = {
       }
     });
     await waitFor(() => nk.charge >= 1);
-    run(); atroSpew(); floor();
+    run(); floor();
     this.takeControl();
     hud.towers(null);
     hud.show(false); hud.tutorial(null);
@@ -667,7 +686,7 @@ export const NekronChapter = {
     nk.held = true;
     for (const m of fc.members) if (m.alive) { m.endAction?.(0.4); m.mode = 'hold'; m.point?.(null); m.vel?.set(0, 0, 0); }
     await ui.fade(1, 0.35);
-    for (const k of ['sin', 'carol', 'indigo', 'walker']) { const c = nk[k]; if (c?.member) this.kpBack(nk, c, HAL_AT.clone().add(SPOTS[k === 'indigo' ? 'ig' : k]), yawTo(HAL_AT, NEK_AT)); }
+    this.nkBack(nk, NEK_AT);
     // (the dead still up drop back down where they are, as if their strings were cut: they'll be called up again)
     for (const d of [...nk.dead, ...nk.corps]) if (d.member?.alive) { d.member.lightHit('love', d.member.pos.clone()); d.member.lightHit('will', d.member.pos.clone()); }
     await this.touchDownAt(HAL_AT, yawTo(HAL_AT, NEK_AT), null);

@@ -550,6 +550,107 @@ export class AudioBank {
     this.burst({ buffer: this.brownBuf, from: 220, to: 900, attack: 0.1, peak: 0.55, dur: 0.6, wet: 0.3 });
     this.tone({ freq: 60, to: 110, attack: 0.1, peak: 0.35, dur: 0.55, wet: 0.2 });
   }
+  // A space bigger than any room (Part Ten's screams): a long, slowly dying reverb of its own, beside the shared one
+  vastOut(level, wet) {
+    if (!this.vast) {
+      this.vast = this.ctx.createConvolver();
+      this.vast.buffer = this.impulse(7.5, 1.5);
+      this.vast.connect(this.gain(0.55, this.master));
+    }
+    const g = this.gain(level, this.master);
+    if (wet > 0) g.connect(this.gain(wet, this.vast));
+    return g;
+  }
+  // a voice: detuned saws through a mouth's three formants, its pitch and its vowel moved along given curves
+  // (`pitch`: [time, hz] pairs; `vowel`: [time, [f1, f2, f3]]), a vibrato that grows, into `dest`
+  voiceInto(dest, { t, dur, pitch, vowel, saws = 5, spread = 14, vib = [5.5, 0.012], shape = null, q = 7 }) {
+    const ctx = this.ctx, mouth = this.gain(1, dest);
+    const fs = [0, 1, 2].map((i) => { const f = this.filter('bandpass', vowel[0][1][i], q); f.connect(this.gain([1, 0.6, 0.32][i], mouth)); return f; });
+    for (const [at, v] of vowel) fs.forEach((f, i) => f.frequency.linearRampToValueAtTime(v[i], t + at * dur));
+    const bus = this.gain(1 / Math.sqrt(saws));
+    if (shape) { const w = ctx.createWaveShaper(); w.curve = shape; w.oversample = '2x'; bus.connect(w); for (const f of fs) w.connect(f); } else for (const f of fs) bus.connect(f);
+    const lfo = ctx.createOscillator(), depth = this.gain(0);
+    lfo.frequency.value = vib[0];
+    lfo.connect(depth);
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.linearRampToValueAtTime(pitch[0][1] * vib[1], t + dur * 0.6);
+    lfo.start(t); lfo.stop(t + dur + 0.1);
+    for (let i = 0; i < saws; i++) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.detune.value = (i - (saws - 1) / 2) * spread + (Math.random() - 0.5) * 6;
+      o.frequency.setValueAtTime(pitch[0][1], t);
+      for (const [at, hz] of pitch.slice(1)) o.frequency.exponentialRampToValueAtTime(hz, t + at * dur);
+      depth.connect(o.frequency);
+      o.connect(bus);
+      o.start(t); o.stop(t + dur + 0.1);
+    }
+    return mouth;
+  }
+  // The Life Entity's scream (Part Ten, the user's: "it should sound cosmic"): no throat's, a choir's in a space with no
+  // walls. A vowel opening from "ah" to "ee" in many detuned voices, a fifth over them and an octave under; high partials
+  // shimmering round it like stars; a swell under everything you feel more than hear; air rushing up through it; all of
+  // it in the vast reverb. `far` (0..1) takes the top off it and pushes it back (the giants over the island).
+  cosmicScream(dur = 3.6, peak = 0.5, far = 0) {
+    if (!this.ctx) return;
+    // (its level: rendered offline, at 1 it stood 13 dB over an explosion and pumped the whole mix down under it)
+    const t = this.t, out = this.vastOut(0, 0.9 + far * 0.6), lp = this.filter('lowpass', 12000 - far * 9000, 0.5, out), lv = peak * 0.36 * (1 - far * 0.5);
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(lv, t + dur * 0.18);
+    out.gain.setTargetAtTime(lv * 0.75, t + dur * 0.3, dur * 0.25);
+    out.gain.setTargetAtTime(0.0001, t + dur * 0.72, dur * 0.12);
+    const vowel = [[0, [720, 1150, 2550]], [0.35, [650, 1600, 2700]], [0.75, [320, 2250, 3050]], [1, [290, 2350, 3150]]];
+    const base = 196 + Math.random() * 24;
+    const curve = (k) => [[0, base * 0.82 * k], [0.12, base * 1.08 * k], [0.55, base * 1.18 * k], [1, base * 0.7 * k]];
+    this.voiceInto(lp, { t, dur, pitch: curve(1), vowel, saws: 6, spread: 16 });
+    this.voiceInto(this.gain(0.55, lp), { t, dur, pitch: curve(1.5), vowel, saws: 4, spread: 22, vib: [6.2, 0.01] });
+    this.voiceInto(this.gain(0.7, lp), { t, dur, pitch: curve(0.5), vowel: vowel.map(([a, v]) => [a, v.map((x) => x * 0.8)]), saws: 4, spread: 10, vib: [4.6, 0.008] });
+    // (the stars round it: high sines drifting apart, trembling)
+    for (const h of [5, 7, 9, 12, 15]) {
+      const o = this.ctx.createOscillator(), g = this.gain(0, lp), trem = this.ctx.createOscillator(), td = this.gain(0.4);
+      o.frequency.setValueAtTime(base * h, t);
+      o.frequency.linearRampToValueAtTime(base * h * (1.02 + Math.random() * 0.03), t + dur);
+      trem.frequency.value = 7 + Math.random() * 5; trem.connect(td); td.connect(g.gain);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.05 / Math.sqrt(h), t + dur * 0.3);
+      g.gain.linearRampToValueAtTime(0, t + dur);
+      o.connect(g);
+      o.start(t); o.stop(t + dur + 0.1); trem.start(t); trem.stop(t + dur + 0.1);
+    }
+    // (the swell under it, and the rush of air)
+    const sub = this.ctx.createOscillator(), sg = this.gain(0, out);
+    sub.frequency.setValueAtTime(34, t); sub.frequency.exponentialRampToValueAtTime(27, t + dur);
+    sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0.55, t + dur * 0.25); sg.gain.linearRampToValueAtTime(0, t + dur); // (inside `out`: under its level)
+    sub.connect(sg); sub.start(t); sub.stop(t + dur + 0.1);
+    this.burst({ type: 'bandpass', from: 300, to: 5200, q: 0.9, attack: dur * 0.4, peak: peak * 0.1 * (1 - far * 0.5), dur: dur * 0.9, wet: 0.8 });
+    this.riser(dur * 0.25, peak * 0.06);
+  }
+  // Nekron's, as the white drags him into the dark: a throat full of grave-dirt, distorted, rattling, falling as it goes,
+  // the top closing off it as he's pulled away into the dark and the vast reverb taking what's left
+  nekronScream(dur = 3.6, peak = 0.55) {
+    if (!this.ctx) return;
+    const t = this.t, out = this.vastOut(0, 0.6), lp = this.filter('lowpass', 4200, 0.6, out);
+    lp.frequency.setValueAtTime(4200, t + dur * 0.35);
+    lp.frequency.exponentialRampToValueAtTime(260, t + dur);
+    const lv = peak * 0.5;
+    out.gain.setValueAtTime(0, t);
+    out.gain.linearRampToValueAtTime(lv, t + 0.12);
+    out.gain.setTargetAtTime(lv * 0.8, t + 0.4, 0.6);
+    out.gain.setTargetAtTime(0.0001, t + dur * 0.8, dur * 0.1);
+    const shape = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; shape[i] = Math.tanh(x * 6) * 0.9 + 0.1 * Math.sign(x) * x * x; }
+    // (the rattle: the throat's sound cut in and out thirty times a second)
+    const rat = this.gain(1, lp), am = this.ctx.createOscillator(), amd = this.gain(0.45);
+    am.frequency.setValueAtTime(34, t); am.frequency.linearRampToValueAtTime(22, t + dur);
+    am.connect(amd); amd.connect(rat.gain);
+    am.start(t); am.stop(t + dur + 0.1);
+    const pitch = [[0, 96], [0.08, 118], [0.4, 92], [1, 38]];
+    this.voiceInto(rat, { t, dur, pitch, vowel: [[0, [520, 880, 2400]], [0.5, [600, 980, 2500]], [1, [380, 700, 2200]]], saws: 5, spread: 30, vib: [7.5, 0.03], shape, q: 4 });
+    this.voiceInto(this.gain(0.6, rat), { t, dur, pitch: pitch.map(([a, h]) => [a, h * 0.5]), vowel: [[0, [300, 620, 2000]], [1, [240, 520, 1800]]], saws: 3, spread: 18, vib: [5, 0.02], shape, q: 3 });
+    // (the rasp of it, and under it the grave's own rumble)
+    this.burst({ type: 'bandpass', from: 1400, to: 380, q: 1.6, attack: 0.08, peak: peak * 0.22, dur, wet: 0.5 });
+    this.burst({ buffer: this.brownBuf, type: 'lowpass', from: 160, to: 45, attack: 0.3, peak: peak * 0.4, dur: dur * 1.1, wet: 0.6 });
+  }
   // A Red Lantern's growl as its blood rises (Part Nine): a rasp in the throat over a low saw climbing
   growl(dur = 0.8, pitch = 1) {
     this.tone({ type: 'sawtooth', freq: 62 * pitch, to: 96 * pitch, attack: 0.08, peak: 0.14, dur, wet: 0.25 });
