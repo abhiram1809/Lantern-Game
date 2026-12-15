@@ -147,7 +147,7 @@ function fill(ctx, F, s, o, t) {
 function roomFor(F, uc, vbase, roomW, roomH, depth, kind, lit) {
   const c = V(uc, vbase, 0).applyMatrix4(F);
   const N = V(0, 0, 1).transformDirection(F), T = new THREE.Vector3().crossVectors(_up, N).normalize();
-  return { cell: [c.dot(T) - roomW / 2, c.y, roomW, roomH], room: [depth, Math.random() * 100, kind, lit] };
+  return { cell: [c.dot(T) - roomW / 2, c.y, roomW, roomH], room: [depth, 100 * (0.5 + 0.5 * Math.sin(c.x * 12.93 + c.z * 37.71 + c.y * 7.17)), kind, lit] };
 }
 
 function window_(ctx, F, s, o, t) {
@@ -181,6 +181,23 @@ function window_(ctx, F, s, o, t) {
     ac.rotation.setFromRotationMatrix(F);
     ac.rotation.y += Math.PI; // its front (the grille) out of the wall
     ctx.objects.push({ o: ac, kind: 'ac' });
+  } else if (!ctx.props && o.v > 2.9 && o.w >= 0.95 && !o.bars) {
+    // Streamed apartments use the existing near batches. No additional props,
+    // colliders or draws per window. Leave the pavement and doorways clear.
+    const x = o.u + o.w / 2, y = o.v, seed = room.room[1] / 100;
+    if (o.ac && seed > 0.25) {
+      batch.add('metal', box(x - 0.38, y + 0.05, z, x + 0.38, y + 0.46, 0.42), F, seed > 0.7 ? 0xa59e8e : 0xd4d2c8);
+      batch.add('metal', box(x - 0.33, y + 0.1, 0.418, x + 0.33, y + 0.4, 0.43), F, 0x383d3d);
+      for (const dy of [0.18, 0.27, 0.36]) batch.add('metal', box(x - 0.34, y + dy, 0.425, x + 0.34, y + dy + 0.025, 0.46), F, 0x969990);
+    } else if (seed < 0.14 && !o.pic && o.sill !== false) {
+      const half = Math.min(0.7, o.w * 0.48);
+      batch.add('paint', box(x - half, y - 0.2, 0, x + half, y + 0.035, 0.31), F, seed < 0.07 ? 0x944f36 : 0x43564f);
+      batch.add('paint', box(x - half - 0.02, y + 0.015, 0, x + half + 0.02, y + 0.07, 0.335), F, 0xb0805e);
+      for (const i of [-1, 0, 1]) {
+        const g = new THREE.IcosahedronGeometry(0.2, 0).scale(half * 1.95, 0.65 + 0.3 * Math.sin(seed * 80 + i), 0.85);
+        batch.add('paint', g.translate(x + i * half * 0.6, y + 0.11, 0.18), F, i === 0 ? 0x617c38 : 0x385432);
+      }
+    }
   }
 }
 
@@ -454,6 +471,21 @@ export function building(ctx, s) {
   const bl = s.w - 2 * t, hw = s.w / 2;
   const Bprof = ridgeZ ? [V(bl, gableUnder(hw, t), 0), V(hw - t, gableUnder(hw, hw), 0), V(0, gableUnder(hw, s.w - t), 0)] : undefined;
   wall(ctx, FB, { ...common, len: bl, top, profile: Bprof, openings: back.filter((o) => o.u > 0.2 && o.u + o.w < s.w - 2 * t - 0.2) });
+  // Streamed shops previously presented a completely blank rear wall.
+  // Place a recessed-looking service bay and utility stacks in that frame.
+  if (s.back === false && !s.lot && !s.home && bl > 6 && gh > 3.2) {
+    const phase = Math.sin(s.at.x * 4.19 + s.at.z * 1.31);
+    const x = bl * (0.5 + phase * 0.18), u = phase < 0 ? bl - 0.5 : 0.5;
+    const width = bl > 11 && phase > 0 ? 1.55 : 0.61;
+    const part = (x0,y0,z0,x1,y1,z1,c) => ctx.batch.add('metal', box(x0,y0,z0,x1,y1,z1), FB, c);
+    part(x-width-0.1,0,0,x+width+0.1,2.83,0.08,0x312e2b);
+    part(x-width,0.04,0.07,x+width,2.72,0.1,phase > 0 ? 0x6a777a : 0x706255);
+    part(x-width-0.24,2.85,0,x+width+0.24,2.97,0.64,0x41464a);
+    if (width > 1) for (let i = 1; i < 7; i++) part(x-width,i*0.38,0.095,x+width,i*0.38+0.04,0.13,0x42494a);
+    else part(x+0.34,0.94,0.1,x+0.51,1.02,0.18,0xbab9ac);
+    ctx.batch.add('metal', cyl(0.085, H - 0.18, u, 0.12, 0.12, 7), FB, 0x686964);
+    part(u-0.22,1.1,0,u+0.22,1.75,0.25,0x545953);
+  }
   // ---- the roof (`roofMat`, `roofColor`, `eave`: a house's covering, its colour and its overhang: Stream.js's lots)
   const cover = { mat: s.roofMat, color: s.roofColor, o: s.eave, seg: s.lot ? 3 : undefined };
   if (hip) hipRoof(ctx, M, s.w, s.d, H, pitch, cover);

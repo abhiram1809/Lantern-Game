@@ -253,7 +253,9 @@ export class CityStream {
           float side = 1.0 - step(0.6, abs(n.y)), kind = mod(vInfo.z, 10.0), gh = vInfo.x, fh = max(vInfo.y, 2.5), base = floor(vInfo.z / 10.0);
           float u = abs(n.x) > abs(n.z) ? vFw.z : vFw.x, y = vFw.y - base;
           float tower = step(1.5, kind) * (1.0 - step(2.5, kind));
-          float cw = mix(3.2, 1.6, tower);
+          float address = floor(vInfo.w);
+          float style = fH(vec3(address, 4.0, 8.0));
+          float cw = mix(2.75 + 0.95 * style, 1.6, tower);
           float fu = fract(u / cw), row = y < gh ? -1.0 : floor((y - gh) / fh), fv = y < gh ? y / gh : fract((y - gh) / fh);
           float win;
           if (tower > 0.5) win = step(0.24, fv) * step(fv, 0.88) * step(0.04, fu) * step(fu, 0.96);
@@ -268,8 +270,16 @@ export class CityStream {
           vec3 glass = mix(vec3(0.17, 0.2, 0.24), uSkyHor * 0.55, 0.35 + 0.25 * tower);
           if (tower > 0.5) glass = mix(diffuseColor.rgb * 0.45, uSkyHor * 0.6, 0.3 + 0.2 * cell);
           vec3 wall = tower > 0.5 ? diffuseColor.rgb * 0.55 : diffuseColor.rgb * 0.74 * (0.88 + 0.12 * fH(vec3(floor(vFw.xz / 9.0), 1.0))); // (a plain colour reads paler than the textured walls it stands in for)
+          // A shadow below each slab, and deeper setbacks at alternate piers.
+          // Average out the fine details before they shimmer during flight.
+          float detail = 1.0 - smoothstep(0.10, 0.36, px);
+          float reveal = smoothstep(0.65, 0.95, fv) * (1.0 - smoothstep(0.95, 1.0, fv));
+          float pier = 1.0 - smoothstep(0.025, 0.085, abs(fract(u / (cw * 3.0) + 0.5) - 0.5));
+          wall *= 1.0 - detail * (0.23 * reveal + 0.16 * pier * step(0.48, style));
+          glass *= mix(1.0, 0.65 + 0.5 * cell, detail);
           diffuseColor.rgb = mix(wall, glass, win);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.29, 0.28), 1.0 - side); // the roofs
+          vec3 gravel = mix(vec3(0.16, 0.17, 0.18), vec3(0.44, 0.41, 0.36), style);
+          diffuseColor.rgb = mix(diffuseColor.rgb, gravel, 1.0 - side);
           diffuseColor.rgb *= mix(1.0, mix(0.6, 1.0, smoothstep(0.1, 4.0, y)), side); // (the ground's shade up the foot, as the near walls' have it: Kit.js weather)
           diffuseColor.rgb *= mix(1.0, 0.72, side * (1.0 - step(0.0, y))); // (a plinth below the floor: darker stone)
           // lit windows at night: whole floors together (about 23% of them), each warm amber, tungsten or an office's
@@ -384,8 +394,14 @@ export class CityStream {
       const add = (x, y, z, sx, sy, sz, col) => list.push({ x, y, z, sx, sy, sz, col, fi: b.fi });
       const at = (k) => [cx + (rnd() - 0.5) * (w - k), cz + (rnd() - 0.5) * (d - k)];
       if (s.kind === 'tower') {
-        add(cx, H, cz, w * 0.42, 5.2, d * 0.42, 0x85837e);
-        if (H > 70 && rnd() < 0.55) add(cx + w * 0.1, H + 5.2, cz - d * 0.08, 0.6, 8 + rnd() * 14, 0.6, 0xb4b8bc);
+        if (s.crown === 'stepped') {
+          add(cx, H, cz, w * 0.7, 6, d * 0.7, s.stone ?? 0xd9d2c4);
+          add(cx, H + 6, cz, w * 0.46, 4.5, d * 0.46, s.stone ?? 0xd9d2c4);
+        } else {
+          add(cx, H, cz, w * 0.42, 5.2, d * 0.42, 0x85837e);
+          if (s.crown === 'mast') add(cx, H + 5.2, cz, 0.7, 38, 0.7, 0xb4b8bc);
+          else if (H > 70) add(cx + w * 0.1, H + 5.2, cz - d * 0.08, 0.5, 9, 0.5, 0xb4b8bc);
+        }
         continue;
       }
       if (w < 6 || d < 6) continue;

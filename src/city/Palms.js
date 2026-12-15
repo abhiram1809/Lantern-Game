@@ -86,8 +86,13 @@ export class PalmField {
   // a tree of kind 0 or 1 standing at world matrix `M` (its trunk's foot at the origin); returns its id
   add(kind, M) {
     const K = this.kinds[kind], id = this.next++;
+    // Vary proportions in the trunk frame, including the distant and shadow
+    // copies. The foot stays planted and no caller-owned transform is changed.
+    const a = M.elements[12] * 12.9898 + M.elements[14] * 78.233;
+    const width = 1 + 0.13 * Math.sin(a), height = 1 + 0.085 * Math.cos(a * 2.31);
+    M = M.clone().scale(new THREE.Vector3(width, height, width));
     const p = new THREE.Vector3(0, K.mid, 0).applyMatrix4(M);
-    this.trees.set(id, { kind, M: M.clone(), p, near: false });
+    this.trees.set(id, { kind, M, p, near: false });
     if (++K.n > K.cap) this.grow(K, Math.max(K.cap * 2, K.n));
     this.dirty = true;
     return id;

@@ -30,6 +30,11 @@ export function tower(ctx, s) {
   const M = mul(tr(s.at.x, s.at.y ?? 0, s.at.z), ry(s.yaw));
   const fh = s.fh ?? 3.8, lobby = s.lobby ?? 6.5, floors = s.floors, H = lobby + (floors - 1) * fh;
   const glassTint = new THREE.Color(s.glass ?? 0x6f8a96), mull = s.mullion ?? 0xc9ccd0, stone = s.stone ?? 0xd9d2c4;
+  // Keep the same structural grid and room count. Each address has its own
+  // façade section, repeated around corners and carried through every setback.
+  const address = Math.imul(Math.round(s.at.x * 10), 73856093) ^ Math.imul(Math.round(s.at.z * 10), 19349663);
+  const style = ((address ^ (address >>> 13)) >>> 0) % 5;
+  const bronze = style === 3 ? 0xb38b62 : mull;
   const spandrel = new THREE.Color(s.glass ?? 0x6f8a96).multiplyScalar(0.55);
   const q = new THREE.Quaternion().setFromRotationMatrix(M);
   const solid = (x0, y0, z0, x1, y1, z1) => ctx.solids.push({ c: V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).applyMatrix4(M), half: V(Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2), q, stuff: 'stone' });
@@ -75,6 +80,12 @@ export function tower(ctx, s) {
       for (let f = fA; f < fB; f++) {
         const yb = yOf(f), yt = yb + fh;
         batch.add('metal', box(-0.02, yb - 0.5, -0.02, L + 0.02, yb + 0.38, 0.06), F, spandrel);
+        // Continuous sunshades and alternating shadow lines on slab buildings.
+        if (style === 1 || (style === 4 && f % 3 === 0)) {
+          const out = style === 1 ? 0.48 : 0.78;
+          batch.add('concrete', box(-out, yb + 0.12, 0.045, L + out, yb + 0.29, out), F, stone);
+          batch.add('metal', box(0, yb - 0.16, 0.055, L, yb + 0.02, 0.105), F, 0x32373d);
+        }
         for (let k = 0; k < n; k++) {
           const a = k * bw + 0.04, b = (k + 1) * bw - 0.04;
           batch.add('glass', quad(a, yb + 0.38, b, yt - 0.5, -0.04), F, glassTint, room(F, (a + b) / 2, yb, bw, fh, 7, 4, 0.2, rnd));
@@ -83,8 +94,13 @@ export function tower(ctx, s) {
       // the mullions up the bays (the corners heavier), from the lobby's band or the setback to the top
       const ym = Math.max(y0, lobby + 0.25), yTop = y1 + (t.f1 >= floors ? 1.3 : 0.9);
       for (let k = 0; k <= n; k++) {
-        const edge = k === 0 || k === n, hw = edge ? 0.16 : 0.045;
-        batch.add('metal', box(k * bw - hw, ym, -0.03, k * bw + hw, yTop, edge ? 0.16 : 0.12), F, mull);
+        const edge = k === 0 || k === n;
+        const pier = style === 2 && (edge || k % 3 === 0);
+        const fin = style === 3 && !edge && k % 2 === 0;
+        const hw = pier ? 0.28 : edge ? 0.16 : fin ? 0.085 : 0.045;
+        const depth = pier ? 0.54 : fin ? 0.66 : edge ? 0.16 : 0.12;
+        batch.add(pier ? 'concrete' : 'metal', box(k * bw - hw, ym, -0.03, k * bw + hw, yTop, depth), F, pier ? stone : bronze);
+        if (pier && !edge) batch.add('metal', box(k * bw - 0.09, ym, depth - 0.01, k * bw + 0.09, yTop, depth + 0.035), F, 0x595453);
       }
       // the parapet round the tier's roof
       batch.add('metal', box(-0.05, y1 - 0.5, -0.03, L + 0.05, yTop, 0.08), F, spandrel);

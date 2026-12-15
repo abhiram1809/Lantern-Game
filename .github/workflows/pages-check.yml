@@ -32,18 +32,6 @@ jobs:
           grep -q 'href="/lantern/assets/' dist/index.html
           python3 - <<'PY'
           from pathlib import Path
-          import json, hashlib, collections
-          sizes = collections.Counter()
-          seen = {}
-          for p in sorted(Path('dist').rglob('*')):
-              if not p.is_file(): continue
-              b = p.read_bytes()
-              sizes[p.suffix] += len(b)
-              h = hashlib.sha256(b).hexdigest()
-              if h in seen and len(b)>10000: print('duplicate',p,seen[h],len(b))
-              seen[h] = p
-              if p.suffix=='.json' and len(b)>10000: print('json',p,len(b),len(json.dumps(json.loads(b),separators=(',',':'),ensure_ascii=False)))
-          print(sizes)
           files = [p for p in Path('dist').rglob('*') if p.is_file()]
           total = sum(p.stat().st_size for p in files)
           print(f'Game total {total:,} bytes in {len(files)} files')
@@ -65,12 +53,13 @@ jobs:
           assert total < 989_000_000
           PY
       - name: Check production WebGL rendering in Chrome
-        if: always()
+        if: success()
         run: |
           mkdir -p "$RUNNER_TEMP/web"
           ln -s "$PWD/dist" "$RUNNER_TEMP/web/lantern"
           python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/web" > /tmp/server.log 2>&1 &
           npm install --prefix "$RUNNER_TEMP/test" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+          npm run dev -- --host 127.0.0.1 > /tmp/vite.log 2>&1 &
           export CHROME="$(which google-chrome)"
           cd "$RUNNER_TEMP/test"
           node --input-type=module <<'JS'
@@ -95,5 +84,10 @@ jobs:
             });
             console.log('Render check', stats);
             if (errors.length || stats.lost || stats.error || !stats.programs) throw Error(JSON.stringify(errors).slice(0,800));
+            await page.route('http://127.0.0.1:5173/test-city.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>City test</title>' }));
+            await page.goto('http://127.0.0.1:5173/test-city.html');
+            const city = await page.evaluate(async () => (await import('/tools/city-smoke.js')).checkCity());
+            console.log('City render', city);
+            if (errors.length || !city.triangles) throw Error(JSON.stringify(errors).slice(0,1200));
           } finally { await browser.close(); }
           JS
