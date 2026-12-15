@@ -1,0 +1,39 @@
+name: Pages build check
+on:
+  push:
+    branches: [codex/pages-visuals-7677478]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/assets/
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+        env:
+          npm_config_onnxruntime_node_install_cuda: skip
+      - run: |
+          npm run build -- --base=/lantern/
+          cp LICENSE dist/LICENSE.txt
+          cp CREDITS.md dist/CREDITS.md
+          grep -q 'src="/lantern/assets/' dist/index.html
+          test -s dist/sw.js
+          du -ab dist | sort -rn | head -60 || true
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path('dist').rglob('*') if p.is_file()]
+          total = sum(p.stat().st_size for p in files)
+          print(f'Game total {total:,} bytes in {len(files)} files')
+          assert total < 989_000_000
+          assert all(p.stat().st_size < 100 * 1024**2 for p in files)
+          PY
