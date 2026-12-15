@@ -1,3 +1,4 @@
+import { react, locked } from './Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { Animator } from './Rig.js';
@@ -34,6 +35,7 @@ export class Player {
     this.boostScale = 1; // a story moment can ask more of the ring (the chase after the falling jet)
     this.flyScale = 1; // (the ring's flight stat, story/Life.js)
     this.topScale = 1; // (the flight's top speed: raised in open space, Part Seven's wake)
+    this.recoil = new THREE.Vector3();
     this.dashV = new THREE.Vector3(); // a lunge (the sword), on the ground or in the air
     this.dashT = 0;
     this.strafe = false; // a held construct is up: face where the camera looks, move where the keys say
@@ -139,6 +141,7 @@ export class Player {
   }
 
   place(position, yaw = this.yaw) {
+    this.clearReaction();
     if (this.rb) {
       this.rb.setTranslation({ x: position.x, y: position.y + CENTER + SKIN, z: position.z }, true);
       this.rb.setNextKinematicTranslation({ x: position.x, y: position.y + CENTER + SKIN, z: position.z });
@@ -176,7 +179,36 @@ export class Player {
   // Head tracking: a world point to look at (null to look ahead).
   lookAt(target, weight = 1) { this.animator.lookAt(target, weight); }
 
-  get acting() { return this.control && !this.inputBlocked; }
+  get offBalance() { return locked(this.animator); }
+  get acting() { return this.control && !this.inputBlocked && !this.offBalance; }
+
+  clearReaction() {
+    this.recoil.set(0,0,0);
+    this.fallForce = 0;
+    if (this.animator) this.animator.impact = null;
+  }
+
+  receiveImpact(direction, speed) {
+    if (!this.control || !direction || !(speed > 0)) return;
+    const dir = new THREE.Vector3().copy(direction).normalize();
+    if (dir.lengthSq() < .01) dir.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
+    this.dashT = 0;
+    react(this.animator,dir,speed,this.grounded && !this.flying);
+    if (this.flying) {
+      this.vel.multiplyScalar(speed >= 12 ? .35 : .8).addScaledVector(dir,speed).clampLength(0,48);
+      if (dir.y < -.3 && speed >= 12) this.fallForce = .7;
+    } else {
+      if (speed >= 12) this.speed *= .18;
+      if (dir.y > .25 && speed >= 12) {
+        this.vy = Math.min(6, speed * dir.y);
+        this.grounded = false;
+        this.fallForce = 1.5;
+      }
+      dir.y = 0;
+      if (dir.lengthSq() < .01) dir.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
+      this.recoil.addScaledVector(dir.normalize(),speed * .85).clampLength(0,20);
+    }
+  }
 
   // Collision filter: skip held constructs, and the shore's invisible walls while airborne.
   // Movement and camera only. Ring rays should still hit the shell.
@@ -195,6 +227,7 @@ export class Player {
   takeOff() {
     if (this.flying || !this.rb) return;
     this.flying = true;
+    this.recoil.set(0,0,0);
     this.vel.set(Math.sin(this.yaw) * this.speed, 6.5, Math.cos(this.yaw) * this.speed);
     this.kcc.disableSnapToGround();
     this.kcc.disableAutostep();
@@ -220,6 +253,8 @@ export class Player {
 
   update(dt) {
     const input = this.input;
+    if (!this.control && (this.animator?.impact || this.recoil.lengthSq() || this.fallForce)) this.clearReaction();
+    this.fallForce = Math.max(0,(this.fallForce || 0)-dt);
     if (this.acting && this.canFly && input.doubleTap('Space')) {
       if (this.flying) this.stopFlying(); else this.takeOff();
     }
@@ -282,8 +317,10 @@ export class Player {
 
     let actual = this.speed;
     const dashing = (this.dashT -= dt) > 0;
-    if (this.rb && (this.control || this.script || this.speed > 0.01 || !this.grounded || dashing)) {
-      const vx = Math.sin(this.heading) * this.speed + (dashing ? this.dashV.x : 0), vz = Math.cos(this.heading) * this.speed + (dashing ? this.dashV.z : 0);
+    this.recoil.multiplyScalar(Math.exp(-4.3 * dt));
+    if (this.recoil.lengthSq() < .0025) this.recoil.set(0,0,0);
+    if (this.rb && (this.control || this.script || this.speed > 0.01 || !this.grounded || dashing || this.recoil.lengthSq())) {
+      const vx = this.recoil.x + Math.sin(this.heading) * this.speed + (dashing ? this.dashV.x : 0), vz = this.recoil.z + Math.cos(this.heading) * this.speed + (dashing ? this.dashV.z : 0);
       const wasAirborne = !this.grounded;
       this.vy = this.grounded ? -1 : this.vy - 9.81 * dt;
       this.airT = this.grounded ? 0 : this.airT + dt;
@@ -311,6 +348,7 @@ export class Player {
       actual = Math.hypot(m.x, m.z) / Math.max(dt, 1e-4);
       if (actual < this.speed - 0.3 && this.grounded) this.speed = damp(this.speed, actual, 6, dt); // walked into something
       if (wasAirborne && this.grounded) {
+        if (this.fallForce > 0) { react(this.animator,this.recoil,14,true); this.fallForce = 0; }
         // (how hard he meets the ground: the speed he touches down at; the fastest on the way down was the
         // ring's descent from high up, which it had slowed to a step's pace by the ground)
         const impact = Math.min(this.fall, Math.max(0, -this.vy)), fell = this.airT;
@@ -407,6 +445,7 @@ export class Player {
       _want.y += climb * (this.boosting ? FLY.boostClimb : FLY.climb);
       this.steerCamera(-1.15, 1.25);
     }
+    if (this.fallForce > 0) v.y -= 9.81*dt;
     const accel = _want.lengthSq() > 0.01 ? (this.boosting ? FLY.boostAccel : FLY.accel) : FLY.brake;
     _dv.subVectors(_want, v);
     const dvl = _dv.length();
@@ -419,7 +458,7 @@ export class Player {
     if (air) {
       const floor = air.floor(p.x, p.z);
       const gap = p.y - floor;
-      if (gap < 0.6 && v.y < 0) v.y *= clamp(gap / 0.6, 0, 1); // cushion near the floor
+      if (!this.fallForce && gap < 0.6 && v.y < 0) v.y *= clamp(gap / 0.6, 0, 1); // cushion near the floor
       const r = Math.hypot(p.x - air.center.x, p.z - air.center.z);
       if (r > air.radius) { _dv.set(p.x - air.center.x, 0, p.z - air.center.z).normalize(); const out = v.dot(_dv); if (out > 0) v.addScaledVector(_dv, -out * Math.min(1, (r - air.radius) * 0.2 + 0.05)); }
       if (p.y > air.ceiling && v.y > 0) v.y *= 0.9;
@@ -447,7 +486,14 @@ export class Player {
       }
       // touch down on landable ground when coming down gently
       const grounded = this.kcc.computedGrounded() || (air && p.y - air.floor(p.x, p.z) < 0.04);
-      if (grounded && climb <= 0 && v.y < 0.5 && Math.hypot(v.x, v.z) < 6 && (!air || air.canLand(p.x, p.z))) {
+      if (grounded && this.fallForce > 0 && (!air || air.canLand(p.x,p.z))) {
+        this.fallForce = 0;
+        this.stopFlying(true);
+        this.grounded = true;
+        this.vy = -1;
+        this.receiveImpact(new THREE.Vector3(this.vel.x,0,this.vel.z),14);
+        this.onLand?.(14,true);
+      } else if (grounded && climb <= 0 && v.y < 0.5 && Math.hypot(v.x, v.z) < 6 && (!air || air.canLand(p.x, p.z))) {
         const impact = -Math.min(0, v.y);
         this.stopFlying(true);
         this.grounded = true;

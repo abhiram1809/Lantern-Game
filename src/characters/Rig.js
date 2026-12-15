@@ -1,3 +1,4 @@
+import { impactPose } from './Impact.js';
 import * as THREE from 'three';
 import { makePose } from './Poses.js';
 import { ease, damp, clamp } from '../engine/Time.js';
@@ -470,6 +471,7 @@ export class Animator {
     if (this.freeze) return; // (held as it is: sealed in crystal)
     this.t += dt;
     if (!this.gen) return;
+    if (this.impact && (this.impact.t += dt) >= this.impact.duration) this.impact = null;
     let param = null;
     if (typeof this.gen === 'function') {
       param = this.gen(this.param, this.t, dt);
@@ -518,6 +520,21 @@ export class Animator {
       rotateBoneWorld(b.chest, _q.setFromAxisAngle(up, -this.twist * 0.45));
       root.updateMatrixWorld(true);
     }
+    // Transfer the load through the knees and waist before solving the arm.
+    const punch = this.punch;
+    if (punch && !this.impact) {
+      const up = _axis.copy(Y).applyQuaternion(_q3);
+      rotateBoneWorld(b.hips, _q.setFromAxisAngle(up,punch.turn));
+      b.hips.position.y -= punch.dip;
+      b.spine.quaternion.multiply(_q.setFromAxisAngle(X,punch.pitch));
+      b.chest.quaternion.multiply(_q.setFromAxisAngle(Z,punch.roll));
+      for (const side of ['L','R']) {
+        const bend = punch.dip * (side === punch.side ? 3.4 : 2.4);
+        b['thigh_'+side].quaternion.multiply(_q.setFromAxisAngle(X,-bend));
+        b['shin_'+side].quaternion.multiply(_q.setFromAxisAngle(X,2*bend));
+      }
+      root.updateMatrixWorld(true);
+    }
     // arms set out from a bulky body, about the character's forward axis
     if (this.armSpread) {
       for (const [side, sgn] of [['L', 1], ['R', -1]]) rotateBoneWorld(b[`upperArm_${side}`], _q.setFromAxisAngle(_v.copy(Z).applyQuaternion(_q3), sgn * this.armSpread));
@@ -551,6 +568,7 @@ export class Animator {
     }
     this.applyFeet(rig, dt, primary);
     this.post?.(rig, dt);
+    if (this.impact) impactPose(rig, this.impact);
   }
 
   applyLook(rig, dt, primary) {

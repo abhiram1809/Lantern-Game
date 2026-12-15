@@ -1,3 +1,4 @@
+import { knockActor } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { clamp, damp } from '../engine/Time.js';
@@ -248,7 +249,11 @@ export class Thunderers {
       u.state = 'idle';
       u.stagger = kind === 'gatling' ? 0.15 : 0.45;
       u.cool = Math.max(u.cool, 0.6);
-      if (dir) u.vel.addScaledVector(_a.copy(dir).setY(0).normalize(), kind === 'hammer' ? 9 : kind === 'hook' ? 6 : 2.5);
+      if (dir && u.tg.health > 0) {
+        const heavy = kind === 'hammer' || (kind === 'hook' && dir.y > .6);
+        knockActor(u,dir,heavy ? 13 : kind === 'hook' ? 7 : 2.5,u.kind !== 'winged');
+        if (heavy) u.stagger = .82;
+      }
     }
     if (u.tg.health <= 0) this.die(u);
     return dealt;
@@ -380,7 +385,7 @@ export class Thunderers {
             const g = this.powers.guardHit(at.clone().setY(me.y + 1.2), at);
             if (g === 'parry') { u.exposed = 1.5; u.stagger = 0.9; u.vel.addScaledVector(_a.set(me.x - hal.x, 0, me.z - hal.z).normalize(), 4); }
             else if (g === 'block') u.stagger = 0.35;
-            else { this.powers.damage(K.damage, at); this.player.dash?.(_a.set(hal.x - me.x, 0, hal.z - me.z).normalize(), 5, 0.22); this.onHurtHal?.(u); }
+            else { this.powers.damage(K.damage, at, 'hit', 13, hal.clone().sub(me)); this.onHurtHal?.(u); }
           }
         }
         if (u.t > 0.6) { u.struck = false; this.release(u); u.state = 'idle'; u.cool = 1.6 + Math.random() * 1.2; }

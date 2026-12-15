@@ -1,3 +1,4 @@
+import { react, knockActor } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
@@ -156,6 +157,7 @@ export class Atrocitus {
         this.roar(0.5);
         this.onQuip?.('distract');
       }
+      if (dir) react(this.anim,dir,5,true);
       return this.hurt(amount * 0.35);
     }
     if (kind === 'explosion') return this.hurt(amount * 0.5); // (a car going up beside him: no guard for that)
@@ -173,6 +175,15 @@ export class Atrocitus {
       if (how === 'reeling' && this.crashed > 0) amount *= 1.25; // reeling from a charge stopped dead: wide open
       if (kind === 'gatling') amount *= 0.4; // (his hide takes most of it)
       if (how === 'exposed' && blow) hud.callout('Counter', 'counter');
+    }
+    if (blow && dir && how !== 'turned') {
+      const heavy = kind === 'hammer' || dir.y > .62;
+      const fall = heavy && !this.action?.armour && (!this.committed() || how === 'exposed');
+      knockActor(this,dir,fall ? 13 : heavy ? 8 : 5,true);
+      if (fall) {
+        if (this.action) this.endAction(.85);
+        this.stun = Math.max(this.stun,.84);
+      }
     }
     this.hurt(amount);
     // inside an attack, enough of it rocks him out (a beam held up comes down on him)
@@ -459,15 +470,15 @@ export class Atrocitus {
         if (blocked || (sh && sh.blocks?.(from) && P.position.distanceTo(me) < CHARGE.reach + 0.4)) {
           const at = from.clone().addScaledVector(dir, hit ? hit.timeOfImpact : 0.8);
           let what = sh && (hit?.collider === sh.col || !hit) ? 'shield' : this.powers.walls?.some((w) => w.col === hit?.collider || w.collider === hit?.collider) ? 'wall' : 'solid';
-          if (what === 'shield') what = this.powers.guardHit(from, at) ?? 'block'; // (raised just as he hits: a parry)
+          if (what === 'shield') what = this.powers.guardHit(from,at,18,dir) ?? 'block'; // (raised just as he hits: a parry)
           this.crash(what, at, dir);
           return;
         }
         // through Hal
         if (!a.struck && P.position.distanceTo(me) < CHARGE.reach && P.position.y - me.y < 1.6) {
           a.struck = true;
-          const dealt = this.powers.damage(CHARGE.damage * (a.armour ? 1.3 : 1), _c.set(me.x, me.y + 1.2, me.z));
-          if (dealt > 0) { P.dash(_d.copy(dir).addScaledVector(_up, 0.15).normalize(), 10, 0.28); this.onHurtHal?.('charge'); this.director.shake(0.5, 0.4); this.audio.impact(1.4); }
+          const dealt = this.powers.damage(CHARGE.damage * (a.armour ? 1.3 : 1), _c.set(me.x, me.y + 1.2, me.z), 'hit', 17, dir);
+          if (dealt > 0) { this.onHurtHal?.('charge'); this.director.shake(0.5, 0.4); this.audio.impact(1.4); }
         }
         if (a.t > CHARGE.time) { a.phase = 'skid'; a.t = 0; }
       } else if (a.phase === 'skid') {
@@ -549,7 +560,7 @@ export class Atrocitus {
     if (what === 'parry') { this.expose(); this.onQuip?.('stunned'); return; }
     if (what === 'block') {
       this.stun = 0.7;
-      this.player.dash(_d.copy(dir).setY(0).normalize(), 7, 0.22);
+
       this.anim.gesture('shake', 0.8, 0.4);
       return;
     }
@@ -802,7 +813,7 @@ export class Atrocitus {
         w.hit = true;
         if (up < 1.4) {
           const dealt = this.powers.damage(SLAM.damage * (1 - (d / SLAM.reach) * 0.4), null);
-          if (dealt > 0) { this.onHurtHal?.('slam'); P.dash(_a.set(P.position.x - w.at.x, 0, P.position.z - w.at.z).normalize(), 6, 0.2); }
+          if (dealt > 0) { this.onHurtHal?.('slam'); P.receiveImpact(P.position.clone().sub(w.at).setY(.08),14); }
         }
       }
     }

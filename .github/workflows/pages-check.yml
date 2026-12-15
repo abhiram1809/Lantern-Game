@@ -88,6 +88,7 @@ jobs:
             await page.route('http://127.0.0.1:5173/test-city.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>City test</title>' }));
             await page.goto('http://127.0.0.1:5173/test-city.html');
             console.log('Bubble check', await page.evaluate(async () => (await import('/tools/bubble-smoke.js')).checkBubble()));
+            console.log('Combat check', await page.evaluate(async () => (await import('/tools/combat-smoke.js')).checkCombat()));
             console.log('Inventory check', await page.evaluate(async () => (await import('/tools/inventory-smoke.js')).checkInventory()));
             const city = await page.evaluate(async () => (await import('/tools/city-smoke.js')).checkCity());
             console.log('City render', city.triangles, city.samples);

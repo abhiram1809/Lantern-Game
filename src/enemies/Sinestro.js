@@ -1,3 +1,4 @@
+import { react } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp, tween, wait } from '../engine/Time.js';
@@ -262,6 +263,11 @@ export class Sinestro {
       if (kind === 'gatling') amount *= 0.5; // (his aura takes the edge off the gun)
       if (how === 'exposed' && blow) hud.callout('Counter', 'counter');
     }
+    if (blow && dir) {
+      const force = how === 'turned' ? 3 : kind === 'hammer' || dir.y > .62 ? 15 : 8;
+      react(this.anim,dir,force);
+      if (how !== 'turned') this.stagger = Math.max(this.stagger,.22);
+    }
     this.tg.health = Math.max(0, this.tg.health - amount);
     // inside an attack: enough of it breaks him out (the reward for reading his tells)
     if (how === 'open' && this.committed() && (this.poise += amount) >= POISE && this.clock > (this.steady ?? 0)) {
@@ -332,7 +338,11 @@ export class Sinestro {
       const r = Math.hypot(me.x - hal.x, me.z - hal.z);
       if (data.target !== this.tg && Math.abs(r - data.radius) > 2.5) return; // (not at him)
     } else if (data.target !== this.tg && data.at.distanceTo(me) > 5) return;
-    const chance = id === 'hammer' ? 0.75 : Math.min(0.85, 0.3 + 0.2 * (this.reads.hooks.length - 1));
+    // Repeating the opener is easier to read than switching levels.
+    const repeat = id === 'fist' && this.reads.lastSide === data.side && this.clock - this.reads.lastHook < 3;
+    if (id === 'fist') { this.reads.lastSide = data.side; this.reads.lastHook = this.clock; }
+    if (this.exposed > 0) return;
+    const chance = id === 'hammer' ? .75 : data.uppercut ? .16 : repeat ? .76 : .29;
     if (Math.random() < chance) { this.begin('dodge', { from: id }); this.onQuip?.('dodge'); }
   }
 
@@ -475,6 +485,7 @@ export class Sinestro {
       _c.subVectors(this.object.position, hal).setY(0).normalize();
       if (_b.dot(_c) > 0.45) { if (phase2 || this.reads.shield > 2.5) this.begin('slam'); else this.cool = 0.25; return; }
     }
+    if (P.guardUntil > P.engine.time && d < LUNGE.range) { this.begin('lunge'); return; }
     if (this.extra && this.clock - (this.lastExtra ?? -99) > (phase2 ? 6 : 9) && r < (phase2 ? 0.4 : 0.25)) this.begin(Math.random() < 0.5 ? 'vice' : 'rain');
     else if (this.jet && (phase2 ? r < 0.3 : r < 0.12) && this.clock - (this.lastJet ?? -99) > 9) this.begin('fearJet');
     else if (phase2 && r < 0.25) this.begin('slam');
@@ -568,7 +579,7 @@ export class Sinestro {
             // Hal's sword mid-cut parries; his shield blocks (raised just in time, parries); else
             // the blade lands (an answer harder)
             if (P.sword?.cutting) { this.clash(); return; }
-            const from = this.blade.tip.clone(), guard = P.guardHit(me, from);
+            const from = this.blade.tip.clone(), guard = P.guardHit(me,from,13);
             if (guard === 'parry') { this.audio.clash(); this.expose(from); this.onQuip?.('parried'); return; }
             if (guard === 'block') {
               // the blade glances off; he's carried past, a beat to recover
@@ -580,7 +591,7 @@ export class Sinestro {
               this.rb.applyImpulse({ x: away.x * 3 * m, y: 0.5 * m, z: away.z * 3 * m }, true);
               return;
             }
-            P.damage(this.harm * LUNGE.damage * (a.armour ? 1.3 : 1), me); this.audio.swordHit(1); this.onHurtHal?.();
+            P.damage(this.harm * LUNGE.damage * (a.armour ? 1.3 : 1), me,'hit',13); this.audio.swordHit(1); this.onHurtHal?.();
           }
         }
         if (a.t > 0.3) { a.phase = 'recover'; a.t = 0; }
@@ -653,10 +664,10 @@ export class Sinestro {
         const along = clamp(_c.dot(a.dir), 0, s1 - s0), miss = _c.addScaledVector(a.dir, -along).length();
         if (!a.struck && miss < 3.2 && s1 > a.len - 6) {
           a.struck = true;
-          const guard = P.guardHit(jet.position, jet.position.clone());
+          const guard = P.guardHit(a.from,jet.position.clone(),24,a.dir);
           if (guard === 'parry') { this.audio.explosion(0.5); P.dustFx(jet.position.clone(), 30, 3); this.expose(jet.position.clone()); this.onQuip?.('parried'); return; }
-          if (guard === 'block') { P.damage(this.harm * 6, jet.position); this.audio.explosion(0.45); this.director.shake(0.5, 0.4); }
-          else { P.damage(this.harm * 30, jet.position); this.player.dash?.(a.dir.clone().setY(0).normalize(), 6, 0.3); this.onHurtHal?.(); this.director.shake(0.9, 0.6); }
+          if (guard === 'block') { P.damage(this.harm * 6, null); this.audio.explosion(0.45); this.director.shake(0.5, 0.4); }
+          else { P.damage(this.harm * 30, null, 'hit', 24, a.dir); this.onHurtHal?.(); this.director.shake(0.9, 0.6); }
         }
         if (s1 >= a.len + 4 || jet.position.y < 0.3) {
           a.phase = 'recover'; a.t = 0;
@@ -695,7 +706,13 @@ export class Sinestro {
           P.dustFx(a.at, 40, 4);
           this.physics.burst(a.at, 6, 5, 3, 1);
           const dh = Math.hypot(hal.x - a.at.x, hal.z - a.at.z);
-          if (dh < 3.1 && Math.abs(hal.y - a.at.y) < 2.5) { P.damage(this.harm * 22, a.at.clone().setY(a.at.y + 3)); this.onHurtHal?.(); }
+          if (dh < 3.1 && Math.abs(hal.y - a.at.y) < 2.5) {
+            const source = a.at.clone().setY(a.at.y + 4);
+            const down = hal.clone().sub(source).normalize();
+            const result = P.guardHit(source,this.fist.position,20,down);
+            if (result === 'parry') { this.expose(source); return; }
+            if (!result) { P.damage(this.harm*22,null,'hit',20,down); this.onHurtHal?.(); }
+           }
         }
       } else if (a.phase === 'recover') {
         this.mark.material.opacity = Math.max(0, 0.9 - a.t * 3);
@@ -751,7 +768,7 @@ export class Sinestro {
           const fa = A.position.clone().setY(hal.y + 1.1), fb = B.position.clone().setY(hal.y + 1.1);
           const guard = P.guardHit(fa) ?? P.guardHit(fb);
           if (guard === 'parry') { for (const w of this.walls) P.dustFx?.(w.position.clone().setY(hal.y + 1), 24, 2.5); this.expose(hal.clone()); this.onQuip?.('parried'); return; }
-          if (guard === 'block') P.damage(this.harm * VICE.block, fa);
+          if (guard === 'block') P.damage(this.harm * VICE.block, null);
           else { P.damage(this.harm * VICE.damage, fa); this.onHurtHal?.(); this.director.shake(0.9, 0.5); }
         }
       }
@@ -793,7 +810,7 @@ export class Sinestro {
         b.struck = true;
         P.dustFx?.(b.at.clone(), 18, 2);
         this.audio.impact?.(0.5);
-        if (Math.hypot(hal.x - b.at.x, hal.z - b.at.z) < RAIN.reach && hal.y - b.at.y > -1.2 && hal.y - b.at.y < 2.6) { P.damage(this.harm * RAIN.damage, b.at.clone().setY(hal.y + 1.2)); this.onHurtHal?.(); }
+        if (Math.hypot(hal.x - b.at.x, hal.z - b.at.z) < RAIN.reach && hal.y - b.at.y > -1.2 && hal.y - b.at.y < 2.6) { if (P.damage(this.harm * RAIN.damage,b.at.clone().setY(hal.y+3),'hit',13,_down)) this.onHurtHal?.(); }
       }
       if (b.t > RAIN.hang + RAIN.drop + 0.7) { b.falling = false; b.mesh.visible = false; b.mark.material.opacity = 0; }
     }

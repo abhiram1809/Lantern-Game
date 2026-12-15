@@ -1,3 +1,4 @@
+import { react, knockActor } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
@@ -252,6 +253,7 @@ class Member {
     let k = this.exposed > 0 ? 1.6 : 1;
     if (kind === 'gatling') k *= 0.4; // (the small stuff breaks on their own light)
     const dealt = amount * k;
+    if (dir && dealt > 0 && kind !== 'gatling') react(this.anim,dir,kind === 'hammer' || dir.y > .6 ? 15 : kind === 'hook' ? 9 : 5);
     this.tg.health -= dealt;
     this.flash = 0.15;
     this.stagger = Math.max(this.stagger, kind === 'gatling' ? 0.06 : 0.6);
@@ -645,7 +647,7 @@ class Member {
             return;
           }
           C.hurt(foe, slam ? 16 : CLAW.damage, this.pos, null, this);
-          C.knock(foe, _b.subVectors(chest, this.pos).setY(0.2).normalize(), slam ? 15 : 10, slam ? 0.35 : 0.25);
+          C.knock(foe, _b.subVectors(chest, this.pos).setY(slam ? -2 : .2).normalize(), slam ? 15 : 10, slam ? 0.35 : 0.25);
           if (slam) { C.audio.impact?.(0.8); C.director?.shake?.(onHal ? 0.25 : 0.08, 0.3); }
         }
         if (a.t > CLAW.time || (a.struck && a.t > 0.25)) this.endAction(2.2 + Math.random());
@@ -658,7 +660,7 @@ class Member {
       const chest = this.foeChest();
       if (a.phase === 'tell') {
         C.charge(this, a.t / 0.55);
-        if (a.t >= 0.55) { a.phase = 'pull'; a.t = 0; this.anchor ??= V(0, 0, 0); this.chainK = 0.01; this.chainFoe = foe; C.audio.constructForm?.(0.7); }
+        if (a.t >= 0.55) { a.phase = 'chain'; a.t = 0; this.anchor ??= V(0, 0, 0); this.chainK = 0.01; this.chainFoe = foe; C.audio.constructForm?.(0.7); }
       } else {
         this.anchor.copy(chest);
         this.chainK = Math.min(1, this.chainK + dt * 4);
@@ -1099,15 +1101,22 @@ export class FearCorps {
 
   // ---- what an attack does to whoever it's at
   // its guard: Hal's shield (block, or parry raised just in time); one of ours, its own (Styles.js)
-  guard(f, from, at, by) { return f?.isHal || !f ? this.powers.guardHit(from, at) : guardWill(f, by, this); }
+  guard(f, from, at, by) {
+    const force = by?.action?.kind === 'slam' ? 18 : 10;
+    if (f?.isHal || !f) return this.powers.guardHit(from,at,force);
+    const outcome = guardWill(f,by,this);
+    if (outcome === 'block') knockActor(f,f.pos.clone().sub(from),force*.4);
+    if (outcome === 'parry' && by) knockActor(by,by.pos.clone().sub(f.pos),9);
+    return outcome;
+  }
   shielded(f) { return f?.isHal || !f ? !!(this.powers.shield && !this.powers.shield.ending) : f.guardT > 0; }
   hurt(f, amount, from, kind = null, by = null) {
-    if (f?.isHal || !f) { this.powers.damage(amount, from, kind ?? undefined); this.onHurtHal?.(by); return; }
+    if (f?.isHal || !f) { this.powers.damage(amount,from,kind ?? undefined, ['claw','slam','lance','chain'].includes(by?.action?.kind) ? 0 : undefined); this.onHurtHal?.(by); return; }
     hurtWill(f, amount, from, by, this);
   }
   knock(f, dir, speed, dur) {
-    if (f?.isHal || !f) { this.player.dash?.(dir, speed, dur); return; }
-    f.vel.addScaledVector(dir, speed * 0.7);
+    if (f?.isHal || !f) { this.player.receiveImpact(dir,speed); return; }
+    knockActor(f,dir,speed);
     f.stagger = Math.max(f.stagger, dur + 0.3);
   }
 
@@ -1372,6 +1381,7 @@ export class FearCorps {
       if (m.lightHit(by.bolt ?? 'will', at, damage)) { this.impact(at, BOLT_COL[by.bolt] ? by.bolt : 'will'); return; }
       if (m.state === 'apart') { m.scatter(at); return; }
     }
+    if (by.pos && damage >= 3) react(m.anim,m.pos.clone().sub(by.pos),Math.min(9,damage*.65));
     m.tg.health -= damage * (m.exposed > 0 ? 1.6 : 1);
     m.flash = 0.12;
     if (m.state === 'chain' && Math.random() < ALLY.breaks) { m.breakChain(); m.state = 'arrive'; m.stagger = 0.5; }
