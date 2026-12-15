@@ -1,3 +1,4 @@
+import { knockActor } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { clamp, damp } from '../engine/Time.js';
@@ -136,7 +137,11 @@ export class Hunter {
         this.state = 'reel';
         this.t = 0;
         this.stagger = kind === 'hammer' ? 0.8 : 0.5;
-        if (dir) this.vel.addScaledVector(_a.copy(dir).setY(0).normalize(), kind === 'hammer' ? 7 : kind === 'hook' ? 5 : 2);
+        if (dir) {
+          const heavy = kind === 'hammer' || (kind === 'hook' && dir.y > .5);
+          knockActor(this,dir,heavy ? 13 : kind === 'hook' ? 6 : 2,true);
+          if (heavy) this.stagger = .85;
+        }
       }
     }
     if (this.tg.health <= this.tg.maxHealth * this.yieldAt) this.yieldFight();
@@ -259,7 +264,7 @@ export class Hunter {
           const g = this.powers.guardHit(at.clone(), at);
           if (g === 'parry') this.expose(1.6);
           else if (g) { this.audio.impact?.(0.4); this.beginStep(true); }
-          else { this.powers.damage(STEP.damage, at); this.player.dash?.(_a.set(hal.x - me.x, 0, hal.z - me.z).normalize(), 4, 0.2); this.onHurtHal?.(); }
+          else { this.powers.damage(STEP.damage, at, 'hit', 10); this.onHurtHal?.(); }
         } else this.audio.whoosh?.(0.4, 0.7);
       }
       if (this.state === 'strike' && this.t > 0.6) { this.release(); this.state = 'stalk'; this.cool = STEP.cool + Math.random(); }

@@ -9,7 +9,8 @@ const q = new THREE.Quaternion(), basis = new THREE.Quaternion(), foot = new THR
 // that advance several frames at once still recover at the same rate.
 export function react(anim, direction, speed, grounded = false) {
   if (!anim || !direction || speed < 2) return;
-  if (anim.impact && anim.impact.t < anim.impact.lock && speed < anim.impact.speed) return;
+  const landing = grounded && speed >= 12 && !anim.impact?.down;
+  if (!landing && anim.impact && anim.impact.t < anim.impact.lock && speed < anim.impact.speed) return;
   const dir = new THREE.Vector3().copy(direction).normalize();
   const hard = speed >= 12;
   const down = hard && grounded;

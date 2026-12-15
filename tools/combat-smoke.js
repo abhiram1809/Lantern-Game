@@ -63,10 +63,33 @@ export async function checkCombat() {
   ok(hips.position.y < .55 && Math.abs(hips.quaternion.x) > .5,'body stayed upright');
   p.clearConstructs();
   player.clearReaction();
+  p.engine.time += 2;
+  p.raiseShield(true);
+  for (let i=0;i<190 && !p.shield.ending;i++) p.shield.update(1/60,i/60);
+  ok(p.shield.ending && p.guardSpent,'passive guard');
+  p.clearConstructs();
+  player.clearReaction();
+  physics.fixedBox(v(0,-.5,0),v(50,.5,50));
+  player.place(v(0,3,0));
   player.flying = true;
+  player.grounded = false;
+  player.kcc.disableSnapToGround();
+  player.kcc.disableAutostep();
+  player.autoAnim = false;
+  Object.assign(player.animator,{ feet:{}, update:noop, twist:0, lean:{ pitch:0, roll:0 } });
+  player.input = { moveAxis:()=>({ x:0,z:0 }), down:()=>false };
+  player.air = { floor:()=>0, canLand:()=>true, center:v(), radius:200, ceiling:80 };
+  physics.step(1/60);
   player.vel.set(0,7,0);
   player.receiveImpact(v(0,-1,-.25),22);
   ok(player.vel.y < -16 && player.offBalance && !player.animator.impact.down,'airborne slam');
+  const facing = player.yaw;
+  for (let i=0;i<32 && player.flying;i++) {
+    player.updateFlight(1/60);
+    physics.step(1/60);
+  }
+  ok(!player.flying && player.grounded && player.animator.impact?.down && player.position.y>=-.04,'slam landing');
+  ok(Math.abs(player.yaw-facing)<.01,'turned into the knockback');
   const ally = { vel:v(), anim:{}, stagger:0 };
   FearCorps.prototype.knock.call({},ally,v(0,-1,0),15,.35);
   ok(ally.vel.y === -15 && ally.stagger > 0 && ally.anim.impact,'AI against ally');

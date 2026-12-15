@@ -1,3 +1,4 @@
+import { react } from '../characters/Impact.js';
 // The city's emergencies (the open world the user agreed: "emergencies to answer (robberies, thugs,
 // crashes, fires...)"): every few hours of the clock something happens on Hal's block, the ring hears
 // it (its alert, a marker on the HUD), and Green Lantern answers it or he doesn't. Three so far:
@@ -120,7 +121,17 @@ export class Emergencies {
       this.f.physics.dynamics.push(p.dyn); // (the ring's impacts only find bodies listed there)
       this.story.powers.addTarget(tg);
       p.onDown = onDown;
-      const stop = onFrame(() => { if (!p.tg) { stop(); return; } tg.position.set(p.pos.x, p.pos.y + 1.0, p.pos.z); });
+      const stop = onFrame(dt => {
+        if (!p.tg) { stop(); return; }
+        if (p.recoil && !p.trapped) {
+          // Integrate the remaining displacement independently of frame rate.
+          const decay = Math.exp(-9 * dt);
+          p.pos.addScaledVector(p.recoil, 1 - decay);
+          p.recoil.multiplyScalar(decay);
+          if (p.recoil.lengthSq() < .0001) p.recoil = null;
+        } else p.recoil = null;
+        tg.position.set(p.pos.x, p.pos.y + 1.0, p.pos.z);
+      });
     }
     this.active.actors.push(p);
     return p;
@@ -150,8 +161,13 @@ export class Emergencies {
     const dealt = Math.min(tg.health, amount);
     tg.health -= dealt;
     p.tell = 0;
-    p.stagger = 0.6;
-    if (dir) p.pos.addScaledVector(_a.copy(dir).setY(0).normalize(), kind === 'hammer' ? 1.6 : 0.7);
+    const heavy = kind === 'hammer' || (kind === 'hook' && dir?.y > .5);
+    p.stagger = heavy ? .9 : .6;
+    if (dir) {
+      p.recoil = new THREE.Vector3().copy(dir).setY(0).normalize().multiplyScalar(heavy ? 1.6 : .7);
+      // A defeated actor transitions to the arrest pose.
+      react(p.anim,dir,heavy && tg.health > 0 ? 14 : 7,true);
+    }
     this.story.audio.punch?.();
     if (tg.health <= 0) this.down(p);
     return dealt;
@@ -399,7 +415,7 @@ export class Emergencies {
             if (d < 2.4) { // (the lunge closes the last of it)
               t1.pos.addScaledVector(_a.set(hp.x - t1.pos.x, 0, hp.z - t1.pos.z).normalize(), Math.max(0, d - 1.0) * 0.6);
               const g = story.powers.guardHit?.(t1.pos, hp);
-              if (g === 'parry') { t1.stagger = 1.2; story.audio.parry?.(); }
+              if (g === 'parry') { react(t1.anim,t1.pos.clone().sub(story.player.position),8,true); t1.stagger = 1.2; story.audio.parry?.(); }
               else if (!g) { story.powers.damage(9, t1.pos, 'punch'); story.audio.punch?.(); }
             }
           }
@@ -585,4 +601,3 @@ export class Emergencies {
     if (t) t.extra = t.extra.filter((o) => o !== c);
   }
 }
-

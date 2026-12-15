@@ -1125,7 +1125,7 @@ class HookStrike {
   sweep(a0, a1) {
     const P = this.P, H = this.H, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
     H.along((a0 + a1) * .5, this.push);
-    if (H.upper) this.push.lerp(H.dir,.23).normalize();
+    if (H.upper) this.push.copy(H.dir).multiplyScalar(.55).addScaledVector(UP,.84).normalize();
     if (H.upper) {
       H.pos(a0,this.upStart ??= new THREE.Vector3());
       H.pos(a1,this.upEnd ??= new THREE.Vector3());
@@ -1218,7 +1218,10 @@ class HookStrike {
     this.mesh.removeFromParent();
     this.beam.removeFromParent();
     const H = this.P.hooks;
-    if (H[this.side] === this) { p.animator.reach(this.side, null, { rate: 8 }); H[this.side] = null; }
+    if (H[this.side] === this) {
+      if (this.side !== 'R' || !this.P.shield) p.animator.reach(this.side, null, { rate: 8 });
+      H[this.side] = null;
+    }
     if (H.last === this) { p.animator.lean.yaw = 0; p.animator.punch = null; H.last = null; }
   }
 }

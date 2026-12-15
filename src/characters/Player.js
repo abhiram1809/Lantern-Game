@@ -244,7 +244,7 @@ export class Player {
     this.flying = false;
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     if (this.speed > 0.3) this.heading = Math.atan2(this.vel.x, this.vel.z);
-    if (this.speed > 0.3 && !this.strafe) this.yaw = this.heading;
+    if (this.speed > 0.3 && !this.strafe && !this.offBalance) this.yaw = this.heading;
     this.vy = this.vel.y;
     this.fall = 0;
     this.airT = 0.25; // (out of flight he's in the air already: the walk ran a beat at the flight's speed before the fall took over)
@@ -381,7 +381,7 @@ export class Player {
       const touching = this.softLand > 0 && (this.speed < 2 || this.softLand > 0.3);
       const gen = this.landing > 0 ? this.landGen : inAir ? this.fallGen : touching ? this.touchGen : this.loco;
       if (this.animator.gen !== gen) this.animator.play(gen, gen === this.landGen ? 0.12 : gen === this.fallGen ? 0.35 : gen === this.touchGen ? 0.15 : 0.3);
-      this.loco.speed = damp(this.loco.speed, actual, 14, dt);
+      this.loco.speed = damp(this.loco.speed, this.offBalance ? 0 : actual, 14, dt);
       // strafing: the walk runs backwards when backing off, and the legs turn toward the travel
       // while the chest stays squared up (the upper/lower body split of third-person shooters)
       const rel = wrap(this.heading - this.yaw);
@@ -509,18 +509,20 @@ export class Player {
     // Aiming a held construct, Hal faces where the camera looks and strafes upright instead.
     const prevYaw = this.yaw, h = Math.hypot(v.x, v.z), speed = v.length();
     const aiming = this.strafe && this.acting;
-    const yawWant = aiming ? this.camYaw + Math.PI : h > 1.2 ? Math.atan2(v.x, v.z) : this.acting ? this.camYaw + Math.PI : this.yaw;
+    const yawWant = this.offBalance ? this.yaw : aiming ? this.camYaw + Math.PI : h > 1.2 ? Math.atan2(v.x, v.z) : this.acting ? this.camYaw + Math.PI : this.yaw;
     const rate = aiming ? 9 : THREE.MathUtils.lerp(5, 2.2, smooth(4, 18, speed));
     this.yaw = wrap(this.yaw + clamp(wrap(yawWant - this.yaw) * (1 - Math.exp((aiming ? -14 : -6) * dt)), -rate * dt, rate * dt));
-    if (aiming) this.yawTarget = undefined; else this.turnToTarget(dt);
+    if (aiming || this.offBalance) this.yawTarget = undefined; else this.turnToTarget(dt);
     this.speed = h;
     // body: long axis toward the velocity once moving (head first), banked into turns; aiming, it
     // stays upright, tipping toward the way it drifts
     const B = this.body;
-    const align = aiming ? 0 : smooth(1.5, 7, speed);
+    const align = aiming || this.offBalance ? 0 : smooth(1.5, 7, speed);
     const yawRate = wrap(this.yaw - prevYaw) / Math.max(dt, 1e-4);
     let pitch, roll;
-    if (aiming) {
+    if (this.offBalance) {
+      pitch = roll = 0;
+    } else if (aiming) {
       const fwd = v.x * Math.sin(this.yaw) + v.z * Math.cos(this.yaw), side = -v.x * Math.cos(this.yaw) + v.z * Math.sin(this.yaw);
       pitch = clamp(0.06 + fwd * 0.035, -0.25, 0.45);
       roll = clamp(side * 0.03, -0.35, 0.35);

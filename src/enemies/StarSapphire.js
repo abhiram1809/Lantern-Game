@@ -1,3 +1,4 @@
+import { react } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
@@ -139,6 +140,7 @@ export class StarSapphire {
       if (amount > 18) this.onQuip?.('hurt');
       if (this.hurt >= 100) { this.onHurtCarol?.(); return 0; }
     } else if (kind !== 'gatling') hud.callout('The gem', 'counter');
+    if (amount > 12) react(this.anim,dir,how === 'guarded' ? 4 : 12);
     this.tg.health = Math.max(0, this.tg.health - toGem);
     this.check();
     return toGem;
@@ -204,7 +206,7 @@ export class StarSapphire {
     this.audio.explosion?.(0.35);
     this.director.shake(0.35, 0.4);
     const hal = this.player.position;
-    if (hal.distanceTo(this.object.position) < 6) this.player.dash?.(_b.subVectors(hal, this.object.position).setY(0).normalize().clone(), 5, 0.3);
+    if (hal.distanceTo(this.object.position) < 6) this.player.receiveImpact(_b.subVectors(hal, this.object.position), 9);
   }
 
   // what Hal cast: in the cage, a blow at its bars cracks it (two and he's out)
@@ -368,8 +370,7 @@ export class StarSapphire {
               const away = _b.subVectors(me, hal).setY(0).normalize(), m = this.rb.mass();
               this.rb.applyImpulse({ x: away.x * 3 * m, y: 0.6 * m, z: away.z * 3 * m }, true);
             } else {
-              P.damage(EMBRACE.damage, me);
-              this.player.dash?.(_b.subVectors(hal, me).setY(0).normalize().clone(), 6, 0.3);
+              P.damage(EMBRACE.damage, me, 'hit', 14);
               this.director.shake(0.5, 0.4);
               this.onHurtHal?.();
             }
