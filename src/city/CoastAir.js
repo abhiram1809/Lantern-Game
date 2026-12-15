@@ -51,7 +51,9 @@ export class Gulls {
       return m;
     };
     this.bodies = instances(body,this.birds.length);
-    this.left = instances(wing().scale(-1,1,1),this.birds.length);
+    const left = wing().scale(-1,1,1);
+    left.computeVertexNormals();
+    this.left = instances(left,this.birds.length);
     this.right = instances(wing(),this.birds.length);
     this.pose = new THREE.Object3D();
     this.hinge = new THREE.Matrix4();

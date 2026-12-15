@@ -94,6 +94,8 @@ export function cityMaterials() {
 // Each pane carries its room: aCell = (u0, floor y, room width, room height) in the block's frame
 // along the pane's own tangent, aRoom = (depth, seed, kind, lit share). kind 0 a home, 1 a shop, 2 an
 // office, 3 the diner. The camera's ray is followed into the box; what it meets is painted.
+// Room IDs and dimensions are constant per triangle. Interpolation error on
+// the seed can change the lighting hash between neighbouring pixels.
 function glassMaterial() {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]);
   Object.assign(uniforms, cityU, { uCamObj: { value: new THREE.Vector3() } });
@@ -101,7 +103,7 @@ function glassMaterial() {
     uniforms, fog: true, vertexColors: true, // (white on a window; a tower's curtain wall its glass's tint)
     vertexShader: /* glsl */`
       attribute vec4 aCell; attribute vec4 aRoom;
-      varying vec3 vP; varying vec3 vN; varying vec4 vCell; varying vec4 vRoom; varying vec3 vTint;
+      varying vec3 vP; varying vec3 vN; flat varying vec4 vCell; flat varying vec4 vRoom; varying vec3 vTint;
       #include <fog_pars_vertex>
       void main() {
         vP = position; vN = normal; vCell = aCell; vRoom = aRoom;
@@ -116,7 +118,7 @@ function glassMaterial() {
       }`,
     fragmentShader: /* glsl */`
       uniform float uNight; uniform float uTime; uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uGround; uniform vec3 uDayLight; uniform vec3 uCamObj;
-      varying vec3 vP; varying vec3 vN; varying vec4 vCell; varying vec4 vRoom; varying vec3 vTint;
+      varying vec3 vP; varying vec3 vN; flat varying vec4 vCell; flat varying vec4 vRoom; varying vec3 vTint;
       #include <common>
       #include <fog_pars_fragment>
       float h1(float s) { return fract(sin(s * 91.731 + 3.17) * 43758.5453); }
@@ -140,7 +142,12 @@ function glassMaterial() {
         vec3 ceilC = vec3(0.9, 0.88, 0.84);
         bool tinted = kind > 3.5; // (4: an office behind a tower's tinted curtain wall)
         bool shop = kind > 0.5 && kind < 1.5, office = (kind > 1.5 && kind < 2.5) || tinted, diner = kind > 2.5 && kind < 3.5;
+        bool cafe = shop && kind > 1.1;
         if (shop || diner) { floorC = mix(vec3(0.75), vec3(0.18), step(0.5, mod(floor(h.x * 10.0) + floor(h.z * 8.0), 2.0))); wallC = pick4(r1, vec3(0.92, 0.9, 0.84), vec3(0.95, 0.88, 0.72), vec3(0.78, 0.86, 0.84), vec3(0.94, 0.94, 0.94)); }
+        if (cafe) {
+          wallC = mix(vec3(.22,.31,.28),vec3(.81,.59,.36),r3);
+          floorC = vec3(.32,.19,.11) * (.78 + .22 * step(.5,fract(h.x * 22.)));
+        }
         if (diner) { wallC = h.y < 0.3 ? vec3(0.7, 0.1, 0.1) : vec3(0.93, 0.9, 0.82); floorC = mix(vec3(0.85), vec3(0.08), step(0.5, mod(floor(h.x * 14.0) + floor(h.z * 10.0), 2.0))); }
         if (office) { wallC = vec3(0.82, 0.83, 0.82); floorC = vec3(0.42, 0.44, 0.48); }
         vec3 col; float face;
@@ -155,7 +162,16 @@ function glassMaterial() {
         else if (ds.y < 0.0) { col = floorC; face = 2.0; }
         else { col = ceilC; face = 3.0; }
         // shops: shelves of goods down the walls, a counter
-        if ((shop) && face < 1.5) {
+        if (cafe && face < 1.5) {
+          float u = face < .5 ? h.x : h.z;
+          if (h.y < .34) col = vec3(.26,.12,.055) * (.68 + .32 * smoothstep(.0,.14,fract(u * 38.)));
+          else if (h.y < .37) col = vec3(.61,.39,.19);
+          else if (h.y > .45 && h.y < .73 && abs(u - .5) < .32) {
+            vec2 panel = vec2(fract(u * 7. + .5), (h.y - .45)/.28);
+            float line = step(.8,fract(panel.y * 7.)) * step(.14,panel.x) * step(panel.x,.77);
+            col = mix(vec3(.048,.071,.06),vec3(.58,.53,.42),line);
+          }
+        } else if (shop && face < 1.5) {
           float u = face < 0.5 ? h.x : h.z, sh = fract(h.y * 5.0);
           if (h.y > 0.06 && h.y < 0.62) {
             float row = floor(h.y * 9.0), sh9 = fract(h.y * 9.0), item = floor(u * (40.0 + 20.0 * r3) + row * 3.1);
@@ -205,15 +221,43 @@ function glassMaterial() {
         }
         float dk = h.z;
         vec3 light = day * uDayLight * mix(0.5, 0.14, dk) * (shop || diner ? 0.75 : 0.85);
-        if ((shop || office || diner) && face > 2.5) light += vec3(0.9, 0.95, 1.0) * step(0.86, fract(h.z * 3.0 + 0.2)) * step(abs(h.x - 0.5), 0.36) * (shop ? 0.9 : 0.6); // fluorescent tubes
+        if (!cafe && (shop || office || diner) && face > 2.5) light += vec3(0.9, 0.95, 1.0) * step(0.86, fract(h.z * 3.0 + 0.2)) * step(abs(h.x - 0.5), 0.36) * (shop ? 0.9 : 0.6); // fluorescent tubes
         vec2 c2 = h.xz - vec2(0.5, 0.45);
         // (kept under the bloom's threshold: a lit room reads as a room, crisp; the bloom is for the ring, neon, lamps
         // and cars. Its light warm amber, a softer tungsten, or an office's cool white)
         float lamp = lit * uNight * (face > 2.5 ? 0.85 * (1.0 - smoothstep(0.0, 0.55, length(c2))) + 0.18 : 0.34 + 0.26 * (1.0 - h.z * 0.6));
         float rc = h1(sd + 13.7);
         vec3 lampC = office ? (rc < 0.5 ? vec3(0.82, 0.9, 1.0) : rc < 0.85 ? vec3(1.0, 0.86, 0.66) : vec3(1.0, 0.74, 0.46)) : shop ? vec3(0.95, 0.97, 1.0) : (rc < 0.55 ? vec3(1.0, 0.7, 0.4) : rc < 0.92 ? vec3(1.0, 0.82, 0.6) : vec3(0.85, 0.9, 1.0));
+        if (cafe) {
+          lampC = vec3(1.,.60,.31);
+          light += vec3(.28,.15,.063) * (day + lit * uNight);
+        }
         vec3 inside = col * (light + lampC * lamp * (shop || diner ? 1.1 : 0.85));
         if (!shop && !diner && lit < 0.5 && r7 < 0.12) inside += uNight * vec3(0.12, 0.18, 0.34) * (0.6 + 0.4 * sin(uTime * 7.0 + sd * 30.0) * sin(uTime * 2.3)); // a television
+        // Dining rooms have milk-glass pendants in front of the counter.
+        // Work in metres so each globe keeps its size across storefront widths.
+        if (cafe && eyeDist < 52.0) {
+          float reach = 1.0 - smoothstep(34.0,52.0,eyeDist);
+          float pitch = dims.x / max(2.0, floor(dims.x / 2.1));
+          float depth = min(.95, dims.z * .13);
+          vec3 ray = ds * dims;
+          float alongRay = depth / ray.z;
+          vec3 at = p * dims + alongRay * ray;
+          float x = (floor(at.x / pitch) + .5) * pitch;
+          float y = min(dims.y - .55, 2.12 + .16 * r1);
+          vec3 rel = vec3(x,y,depth) - p * dims;
+          float nearT = dot(rel,ray);
+          float gap = length(rel - ray * nearT);
+          if (x > 0. && x < dims.x && nearT > 0. && nearT < t) {
+            float on = .38 * day + lit * uNight;
+            vec3 amber = vec3(1.,.57,.22);
+            float core = 1. - smoothstep(.128,.147,gap);
+            inside += amber * on * reach * .39 * exp(-5. * gap);
+            if (at.y > y + .10 && abs(at.x - x) < (at.y < y + .20 ? .057 : .009))
+              inside = mix(inside,vec3(.068,.047,.027),reach);
+            inside = mix(inside,vec3(.38,.29,.17) * day + amber * on * (1.95 - 4.0 * gap),reach * core);
+          }
+        }
         // blinds and curtains, in the window's own plane
         float blind = step(r5, kind > 0.5 ? 0.15 : 0.45) * (0.15 + 0.7 * r4);
         if (p.y > 1.0 - blind) {

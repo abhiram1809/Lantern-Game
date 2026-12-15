@@ -234,13 +234,11 @@ function entry(ctx, F, s, o, t) {
 // board over it, and whatever it wears: an awning, a tiled pent roof, a shutter, neon in the window
 // Projecting signs read from along the sidewalk. Share a small set of two-sided
 // faces across the city, with fittings that stay above door and head height.
-function shopTrim(ctx, F, o, a, b, top) {
+function shopTrim(ctx, F, o, a, b, top, name, cafe) {
   if (!o.sign?.text || o.pent || top < 3.05 || b - a < 4) return;
   const { batch } = ctx;
   const seed = Math.round((F.elements[12] + a) * 11 + F.elements[14] * 29);
   const style = Math.abs(Math.imul(seed ^ (seed >>> 7), 2654435761)) % 11;
-  const name = o.sign.text + ' ' + (o.sign.sub ?? '');
-  const cafe = /coffee|bakery|café|food|diner|taco|pizza|cream|panadería|grill|seafood|sushi|burger|bar\b/i.test(name);
   const metal = 0x303436;
   if (o.awning == null && (style < 7 || cafe)) {
     const x = o.door === 'left' ? b - 0.29 : a + 0.29;
@@ -279,6 +277,8 @@ function shopTrim(ctx, F, o, a, b, top) {
 
 function storefront(ctx, F, s, o, t) {
   const { batch } = ctx, z = -0.26, fr = o.frame ?? 0x3b3027, kickH = o.kickH ?? 0.45, trans = Math.min(2.45, o.h - 0.5);
+  const name = (o.sign?.text ?? '') + ' ' + (o.sign?.sub ?? '');
+  const cafe = /coffee|bakery|café|food|diner|taco|pizza|cream|panadería|grill|seafood|sushi|burger|bar\b/i.test(name);
   const u0 = o.u, u1 = o.u + o.w, top = o.h;
   // the kick plate, the recess floor
   batch.add(o.kick ?? 'patio', box(u0, 0, z - 0.02, u1, kickH, z + 0.05), F, o.kickColor ?? 0xffffff);
@@ -297,7 +297,7 @@ function storefront(ctx, F, s, o, t) {
   // a shop you can see into has clear glass (its room is real: Interiors.js); one you can walk into, a
   // door that swings
   const see = o.interior || o.clear, gk = see ? 'clearGlass' : 'glass';
-  const room = see ? null : roomFor(F, (u0 + u1) / 2, 0, o.w + 0.4, o.roomH ?? 3.8, o.depth ?? 7, o.room ?? 1, o.lit ?? 0.95);
+  const room = see ? null : roomFor(F, (u0 + u1) / 2, 0, o.w + 0.4, o.roomH ?? 3.8, o.depth ?? 7, o.room ?? (cafe ? 1.25 : 1), o.lit ?? 0.95);
   const bar = (a0, v0, a1, v1, d = 0.07) => batch.add('metal', box(a0, v0, z - d, a1, v1, z + 0.01), F, fr);
   for (const sp of spans) {
     if (sp.door && o.interior) {
@@ -316,7 +316,7 @@ function storefront(ctx, F, s, o, t) {
   bar(u0, kickH - 0.04, u1, kickH + 0.04);
   bar(u0, trans - 0.04, u1, trans + 0.04);
   bar(u0, top - 0.08, u1, top);
-  shopTrim(ctx, F, o, u0, u1, top);
+  shopTrim(ctx, F, o, u0, u1, top, name, cafe);
   // the sign board over the opening
   if (o.pent) pent(ctx, F, s, u0 - 0.35, u1 + 0.35, top + 0.3);
   if (o.sign) sign(ctx, F, s, o, u0, u1, o.pent ? top + 0.5 : top);
@@ -469,7 +469,27 @@ export function building(ctx, s) {
   }
   const profile = s.gable ? gableProfile(s.w, top, s.gable) : ridgeZ ? [V(s.w, H, 0), V(s.w / 2, gableUnder(s.w / 2, s.w / 2), 0), V(0, H, 0)] : null;
   wall(ctx, M, { ...common, len: s.w, top, profile, openings, belt: s.belt ? gh : null, cornice: s.cornice ? H : null, bands: s.bands, bandColor: s.bandColor });
-  // fix the doors that open onto balconies: their glass and frame came with `entry`; the door leaf is glazed
+  // Ceramic friezes and projecting courses on flat-roof retail blocks.
+  // Keep the original architect's bands on bespoke buildings.
+  if (s.shops?.length && !pitched && !profile && !s.deco && !s.bands && floors > 1 && par > .55) {
+    const accent = [0x305d60,0xa85738,0x42596a,0x83714c][Math.abs(Math.round(s.at.x * 3 + s.at.z * 5)) % 4];
+    const bar = (a,b,y,h,z,c) => ctx.batch.add('paint',box(a,y,0,b,y+h,z),M,c);
+    if (!s.belt) bar(0,s.w,gh+.1,.13,.28,trim);
+    if (!s.cornice) bar(0,s.w,H-.06,.14,.24,trim);
+    bar(.15,s.w-.15,H+.13,.15,.05,accent);
+    const count = Math.min(13,2*bays+1);
+    for (let j = 0; j < count; j++) {
+      const x = (j+.5)*s.w/count;
+      bar(x-.09,x+.09,H+.1,.21,.074,j%2 ? trim : 0xd5a660);
+    }
+    if (s.w / bays > win.w + 1.1 && !s.balconies && accent !== 0xa85738) {
+      for (let j = 0; j <= bays; j++) {
+        const x = .18 + (s.w-.36)*j/bays;
+        bar(x-.14,x+.14,gh+.18,H-gh-.24,.12,trim);
+        bar(x-.035,x+.035,gh+.32,H-gh-.53,.14,accent);
+      }
+    }
+  }
   // ---- the sides (from the back to just behind the front) and the back
   const sideW = (L) => {
     const kind = L ? s.sides?.L ?? 'party' : s.sides?.R ?? 'party', len = s.d - t;

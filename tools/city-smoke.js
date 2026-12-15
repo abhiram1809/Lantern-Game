@@ -1,4 +1,5 @@
 // Small isolated block for checking the real city shaders without advancing a save.
+import { CityLife } from '../src/story/CityLife.js';
 import * as THREE from 'three';
 import { Batch, cityMaterials, cityU } from '../src/city/Kit.js';
 import { tower } from '../src/city/Tower.js';
@@ -9,7 +10,30 @@ import { SignPages } from '../src/city/Signs.js';
 import { seeded } from '../src/city/Plan.js';
 import { ktx2Support } from '../src/engine/Ktx2.js';
 
+function checkWalkers() {
+  const e = { len: 40, cross: true }, a = { x:0,z:0 }, b = { x:40,z:0 };
+  const gestures = [];
+  const walker = (from,to,z) => ({
+    state:'roam', kind:'roamer', active:true, rm:{ from,to,e,u:20 }, pos:new THREE.Vector3(20,0,z),
+    lane:.7, offset:.7, speed:1.2, anim:{ gesture: g => gestures.push(g) },
+  });
+  const one = walker(a,b,.7), two = walker(b,a,-.7);
+  const city = Object.assign(Object.create(CityLife.prototype), {
+    t:0, people:[one,two], story:{ player:{ position:new THREE.Vector3(-50,0,0) } },
+  });
+  city.meetWalkers(() => 0);
+  if (one.chat) throw Error('Walkers stopped in a crossing');
+  e.cross = false;
+  city.meetWalkers(() => 0);
+  city.t = 1.5;
+  for (const p of city.people) if (city.roam(p,.016,70,false).speed !== 0) throw Error('Missed conversation');
+  if (gestures.join() !== 'beat,nod') throw Error('Missing conversation gestures');
+  two.trapped = {};
+  if (!city.roam(one,.016,70,false).speed || one.chat || two.chat) throw Error('Conversation blocks rescue');
+}
+
 export async function checkCity() {
+  checkWalkers();
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(900, 540);
   ktx2Support(renderer);

@@ -438,6 +438,7 @@ export class CityLife {
     p.rb = rb;
     const name = { rosie: 'Rosie', cook: 'Dot', clerk: 'Ray' }[p.kind];
     p.it = f.interact({ position: p.pos, radius: p.radius ?? 1.8, look: p.head, label: name ? `Talk to ${name}` : 'Talk', action: () => this.talk(p) });
+    p.slot = this.people.length;
     this.people.push(p);
     return p;
   }
@@ -957,8 +958,8 @@ export class CityLife {
   // one down a stretch of the city's pavement or over a crosswalk (`p.rm`: `e` the stretch, from the corner
   // `from` to `to`, `u` how far along it)
   // Occasionally two passing locals stop to catch up. Restrict the search
-  // to the 26 pooled walkers and leave crossings and shop entrances clear.
-  meetWalkers() {
+  // to pooled walkers and leave crossings and corners clear.
+  meetWalkers(random = Math.random) {
     const free = this.people.filter(p => this.canChat(p) && !p.chat && !(p.nextChat > this.t));
     for (let i = 0; i < free.length; i++) {
       const a = free[i];
@@ -967,10 +968,10 @@ export class CityLife {
         const b = free[j];
         if (b.chat || a.rm.e !== b.rm.e || a.rm.to === b.rm.to) continue;
         const d = a.pos.distanceToSquared(b.pos);
-        if (d < 1.15 || d > 4.8 || Math.abs(a.offset + b.offset) < .92 || Math.random() > .48) continue;
-        const until = this.t + 3 + Math.random() * 5;
-        a.chat = { other: b, until };
-        b.chat = { other: a, until };
+        if (d < 1.15 || d > 4.8 || Math.abs(a.offset + b.offset) < .92 || random() > .48) continue;
+        const until = this.t + 3 + random() * 5;
+        a.chat = { other: b, until, next: this.t + .45, gesture: 'beat' };
+        b.chat = { other: a, until, next: this.t + 1.35, gesture: 'nod' };
         a.nextChat = b.nextChat = until + 23;
         break;
       }
@@ -1001,6 +1002,11 @@ export class CityLife {
       const { other, until } = p.chat;
       if (this.t < until && d > 3 && other.chat?.other === p && this.canChat(p) && this.canChat(other) &&
           p.pos.distanceToSquared(other.pos) < 6) {
+        if (this.t >= p.chat.next) {
+          p.anim.gesture(p.chat.gesture, .85, .4);
+          p.chat.next += 2.35;
+          p.chat.gesture = p.chat.gesture === 'beat' ? 'nod' : 'beat';
+        }
         return { speed: 0, want: Math.atan2(other.pos.x - p.pos.x, other.pos.z - p.pos.z) };
       }
       if (other.chat?.other === p) other.chat = null;
@@ -1047,10 +1053,10 @@ export class CityLife {
     for (const o of opts) { if ((w -= o.w) <= 0) { pick = o; break; } }
     Object.assign(m, { e: pick.e, from: at, to: pick.o, u: 0, wait: 0 });
   }
-  // Kept near the camera: when it's left them behind (or they've no pavement yet), put down at a corner
+  // Kept near the camera: when it's left them behind (or they've no pavement yet), put down along a sidewalk
   // within reach of it that nobody's looking at, facing on along it.
   roamKeep(p, cam) {
-    if (this.frameN % 15 !== (p.slot ?? 0) % 15) return;
+    if (this.frameN % 15 !== (p.slot ?? 0) % 15 || p.talking || p.paused) return;
     const cx = cam.position.x - LOT.x, cz = cam.position.z - LOT.z;
     if (p.rm) {
       const dc = Math.hypot(p.pos.x - cam.position.x, p.pos.z - cam.position.z);
