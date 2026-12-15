@@ -32,6 +32,18 @@ jobs:
           grep -q 'href="/lantern/assets/' dist/index.html
           python3 - <<'PY'
           from pathlib import Path
+          import json, hashlib, collections
+          sizes = collections.Counter()
+          seen = {}
+          for p in sorted(Path('dist').rglob('*')):
+              if not p.is_file(): continue
+              b = p.read_bytes()
+              sizes[p.suffix] += len(b)
+              h = hashlib.sha256(b).hexdigest()
+              if h in seen and len(b)>10000: print('duplicate',p,seen[h],len(b))
+              seen[h] = p
+              if p.suffix=='.json' and len(b)>10000: print('json',p,len(b),len(json.dumps(json.loads(b),separators=(',',':'),ensure_ascii=False)))
+          print(sizes)
           files = [p for p in Path('dist').rglob('*') if p.is_file()]
           total = sum(p.stat().st_size for p in files)
           print(f'Game total {total:,} bytes in {len(files)} files')
@@ -53,6 +65,7 @@ jobs:
           assert total < 989_000_000
           PY
       - name: Check production WebGL rendering in Chrome
+        if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/web"
           ln -s "$PWD/dist" "$RUNNER_TEMP/web/lantern"
