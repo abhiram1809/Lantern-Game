@@ -23,6 +23,13 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: node tools/daily-props.mjs
+      - name: Export the four public CC BY models for review through the read-only job logs
+        run: |
+          for model in daily_key daily_cup daily_light daily_bag; do
+            file="public/models/props/$model.glb"
+            sha256sum "$file"
+            base64 -w 3000 "$file" | sed "s/^/GLB-$model /"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: everyday-props-cc-by
