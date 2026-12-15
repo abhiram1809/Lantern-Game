@@ -1,0 +1,35 @@
+name: Verify Sketchfab sources
+on:
+  push:
+    branches: [codex/pages-visuals-7677478]
+    paths: [.github/workflows/prop-audit.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import requests, gzip, json, concurrent.futures
+          base='https://huggingface.co/datasets/allenai/objaverse/resolve/main/'
+          data=requests.get(base+'object-paths.json.gz',timeout=80)
+          print('Index',data.status_code,len(data.content))
+          index=json.loads(gzip.decompress(data.content))
+          def check(uid):
+              path=index.get(uid)
+              print('Model',uid,path)
+              if not path:return
+              try:
+                  m=requests.get('https://api.sketchfab.com/v3/models/'+uid,timeout=10)
+                  if m.ok: 
+                      a=m.json()
+                      print('Source',uid,a['name'],a['user']['displayName'],a['license']['slug'],a['faceCount'],a['isDownloadable'])
+                      return
+                  print('API',m.status_code)
+                  meta=requests.get(base+'metadata/'+path.split('/')[1]+'.json.gz',timeout=40)
+                  a=json.loads(gzip.decompress(meta.content))[uid]
+                  print('Meta',uid,a['name'],a['user']['displayName'],a['license']['slug'],a['faceCount'])
+              except Exception as exc: print('Error',uid,str(exc)[:100])
+          with concurrent.futures.ThreadPoolExecutor(3) as pool:list(pool.map(check,["e1a1c221b2584affacb1088eabc4b935","f3058e8fdf6a405abc1b89dcd82d923e","98f0519806ff4c4bbfcb9c1c7a922896","3a2ae73248fe4b3eb1e51076bcbe50d8","e8caa78fc4c442cdb671004b716c45cd","6538a6a21f5545e0b1dcf22bee5741a1","e60923b56a3849bf8f74fa51f6c849f8","6e6432980e0944219434b81cbc67eacb","0b795895343b44b69191ef9b55b35840","780a8f3fa0554c8cb8cf35290bf40d12","aeb6b20f890a4ea68b9720c213995984","25ec8358707c4b0680bd045d4680b2f1","a8def4fb92ee4b3383726d053ff0f0e1"]))
+          PY
