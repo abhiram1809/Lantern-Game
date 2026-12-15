@@ -877,6 +877,26 @@ export class CityStream {
         batch.add('concrete', ribbon(line, 0.09, PAVE + 0.008, gy, 1), I, 0xc9c3b8);
         return;
       }
+      // Drain inlets in flat gutters, and short painted loading zones.
+      // Use a separate seed so street furniture and collisions stay in sync.
+      const length = b1 - b0;
+      if (length > 19) {
+        const random = seeded(Math.imul(Math.round(a * 10), 73856093) ^ Math.round(b0 * 100) ^ c.seed);
+        const strip = (key, u, v, start, end, y0, y1, color) => {
+          const lo = a + Math.min(s * u, s * v), hi = a + Math.max(s * u, s * v);
+          batch.add(key, alongZ ? box(lo, y0, start, hi, y1, end) : box(start, y0, lo, end, y1, hi), I, color);
+        };
+        const center = random() < 0.5 ? b0 + 3 + random() * 4 : b1 - 3 - random() * 4;
+        strip('iron', 0.1, 0.45, center - 0.54, center + 0.54, 0.019, 0.026, 0x222327);
+        for (let i = -4; i <= 4; i++) {
+          const z = center + 0.11 * i;
+          strip('metal', 0.11, 0.44, z - 0.022, z + 0.022, 0.025, 0.036, 0x67625c);
+        }
+        if (!c.lots && random() < 0.64) {
+          const start = b0 + 0.5 + random() * 2, end = start + 4 + random() * 6;
+          strip('roadpaint', -0.09, 0.095, start, end, 0.026, PAVE + 0.009, random() < 0.7 ? 0xad483a : 0xce9e42);
+        }
+      }
       if (alongZ) {
         batch.add('concrete', box(a - 0.09, 0, b0, a + 0.09, PAVE + 0.005, b1), I, 0xc9c3b8);
         batch.add('roadpaint', box(Math.min(a, a + s * 0.46), 0, b0, Math.max(a, a + s * 0.46), 0.02, b1), I, 0x77736d);
@@ -940,7 +960,9 @@ export class CityStream {
       } else {
         let n = Math.floor(ctx.rnd() * 2);
         for (let z = c.z0 + 6; z < c.z1 - 5; z += step, n++) {
-          if (n % 2 === 0 && palms) palmAt(xk + sgn * 1.1, z);
+          // Slightly offset tree pits within their planting strip, leaving
+          // lamps, signal poles and crossings exactly where they were.
+          if (n % 2 === 0 && palms) palmAt(xk + sgn * 1.1, z + Math.sin(z * 0.83 + xk * 1.73) * 1.45);
           else if (n % 2 === 1 || !palms) lamp(xk + sgn * 0.5, z, sgn);
         }
       }

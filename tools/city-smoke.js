@@ -14,6 +14,13 @@ export async function checkCity() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(51, 5 / 3, 0.2, 1000);
   const light = new THREE.DirectionalLight(0xffedd7, 3.3);
   light.position.set(12, 18, 7);
+  renderer.shadowMap.enabled = true;
+  light.castShadow = true;
+  light.position.multiplyScalar(4);
+  light.shadow.mapSize.set(2048, 2048);
+  Object.assign(light.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 210 });
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.normalBias = 0.04;
   const ambient = new THREE.HemisphereLight(0xc6dfff, 0x897564, 1.45);
   scene.add(light, ambient);
   const ctx = { batch: new Batch(), mats: cityMaterials(), rnd: seeded(47), props: false, solids: [], parapets: [], lamps: [], objects: [] };
@@ -24,7 +31,21 @@ export async function checkCity() {
     building(ctx, { at: { x: i * 15 - 7, z: 0 }, yaw: 0, w: 14, d: 12, floors: 3 + i,
       back: false, ac: 0.5, groundWindows: [2, 5, 9, 12], color: [0xe2c098, 0xbcc4bf, 0xe8d5b7][i + 1] });
   }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({color: 0x777573}));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  ground.position.y = -0.02;
+  scene.add(ground);
   const group = ctx.batch.build(ctx.mats);
+  const maps = Array.from(ctx.batch.parts.keys()).flatMap(key => {
+    const mat = ctx.mats[key];
+    return [mat.map, mat.normalMap, mat.roughnessMap].filter(t => t?.isCompressedTexture);
+  });
+  const start = performance.now();
+  while (maps.some(t => !t.mipmaps.length)) {
+    if (performance.now() - start > 45000) throw Error('Timed out loading city textures');
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   scene.add(group);
   const far = Object.create(CityStream.prototype);
   far.root = new THREE.Group();
@@ -36,6 +57,7 @@ export async function checkCity() {
   camera.position.set(23, 8, 34);
   camera.lookAt(0, 14, -5);
   const gl = renderer.getContext(), samples = [];
+  const frames = [];
   for (const night of [0, 1]) {
     cityU.uNight.value = night;
     light.intensity = night ? 0.16 : 3.3;
@@ -47,8 +69,9 @@ export async function checkCity() {
     const colors = new Set(new Uint32Array(pixels.buffer));
     if (colors.size < 24 || gl.getError() || gl.isContextLost()) throw Error('Invalid city render');
     samples.push(colors.size);
+    frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);
   }
   const triangles = renderer.info.render.triangles;
   renderer.dispose();
-  return { triangles, samples };
+  return { triangles, samples, frames };
 }

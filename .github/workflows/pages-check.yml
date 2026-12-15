@@ -63,6 +63,7 @@ jobs:
           export CHROME="$(which google-chrome)"
           cd "$RUNNER_TEMP/test"
           node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
           import { chromium } from 'playwright-core';
           const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-unsafe-swiftshader','--use-angle=swiftshader'] });
           try {
@@ -87,7 +88,15 @@ jobs:
             await page.route('http://127.0.0.1:5173/test-city.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>City test</title>' }));
             await page.goto('http://127.0.0.1:5173/test-city.html');
             const city = await page.evaluate(async () => (await import('/tools/city-smoke.js')).checkCity());
-            console.log('City render', city);
+            console.log('City render', city.triangles, city.samples);
+            for (const [i, image] of city.frames.entries()) {
+              writeFileSync(process.env.RUNNER_TEMP + (i ? '/city-night.png' : '/city-day.png'), Buffer.from(image, 'base64'));
+            }
             if (errors.length || !city.triangles) throw Error(JSON.stringify(errors).slice(0,1200));
           } finally { await browser.close(); }
           JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coast-city-render-check
+          path: ${{ runner.temp }}/city-*.png
+          retention-days: 14
