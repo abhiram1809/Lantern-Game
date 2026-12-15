@@ -91,8 +91,9 @@ jobs:
             console.log('Inventory check', await page.evaluate(async () => (await import('/tools/inventory-smoke.js')).checkInventory()));
             const city = await page.evaluate(async () => (await import('/tools/city-smoke.js')).checkCity());
             console.log('City render', city.triangles, city.samples);
+            for (const data of city.previews) console.log('City preview',data);
             for (const [i, image] of city.frames.entries()) {
-              writeFileSync(process.env.RUNNER_TEMP + (i ? '/city-night.png' : '/city-day.png'), Buffer.from(image, 'base64'));
+              writeFileSync(process.env.RUNNER_TEMP + ['/city-day.png','/city-night.png','/city-street-day.png','/city-street-night.png'][i], Buffer.from(image, 'base64'));
             }
             if (errors.length || !city.triangles) throw Error(JSON.stringify(errors).slice(0,1200));
           } finally { await browser.close(); }

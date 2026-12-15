@@ -32,6 +32,7 @@ import { CityIndex, seeded, streetX, EW, DOWNTOWN, LOT_Z, PIER, boxesOf } from '
 import { groundAt } from './Layout.js';
 import { underRamp } from './Highway.js';
 import { cityGround } from './Ground.js';
+import { Gulls, beaconMaterial } from './CoastAir.js';
 import { buildWaterfront } from './Waterfront.js';
 import { buildLandmarks } from './Landmarks.js';
 import { Occlusion } from '../engine/Occlusion.js';
@@ -178,11 +179,15 @@ export class CityStream {
     mats.pool.customProgramCacheKey = mats.water.customProgramCacheKey;
     this.waterMat = mats.water;
     this.trees = new TreeField(this.root);
+    this.gulls = new Gulls(this.root, PIER, LOT_Z);
+    this.beacon = beaconMaterial();
+    this.beacon.visible = false;
     // the lamps' pools on the pavements and the shops' light spilling out, at night
     const glow = glowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.3)');
     this.pool = new THREE.MeshBasicMaterial({ map: glow, color: new THREE.Color(0.62, 0.46, 0.28), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
     this.spill = this.pool.clone();
-    this.spill.color.setRGB(0.5, 0.45, 0.36);
+    this.spill.color.setRGB(0.63, 0.56, 0.49);
+    this.spill.vertexColors = true;
     this.porchPool = this.pool.clone(); // (a porch light's or a garage lamp's pool: smaller, dimmer, warmer; buildCell)
     this.porchPool.color.setRGB(0.4, 0.27, 0.13);
     // the street kit's pieces, as templates for instancing (each one's parts merged by material: a few draws, not
@@ -495,6 +500,12 @@ export class CityStream {
     // what's out of reach put away, one a frame (a block's bodies and items: tens of milliseconds at once)
     const gone = this.leaving?.shift();
     if (gone && gone.state === 'built' && (gone.q ?? gone.d) > this.reach(gone) * 1.25 + 40 && !this.kept(gone)) this.disposeCell(gone);
+    this.gulls?.update(dt, camera, this.night);
+    if (this.beacon) {
+      this.beacon.uniforms.clock.value += dt;
+      this.beacon.uniforms.night.value = this.night;
+      this.beacon.visible = this.night > .03;
+    }
     this.waterfront?.update(dt);
     this.hills?.update(dt, camera, this.frameBreak || performance.now() - t0 > budget);
     this.trees?.update(camera);
@@ -672,9 +683,17 @@ export class CityStream {
     }
     for (const s of ctx.shops) {
       const w = s.u1 - s.u0, cc = V((s.u0 + s.u1) / 2, 0, 2.2).applyMatrix4(s.F), N = V(0, 0, 1).transformDirection(s.F);
-      spills.push(new THREE.PlaneGeometry(w + 1, 4.5).rotateX(-Math.PI / 2).rotateY(Math.atan2(N.x, N.z)).translate(cc.x, groundY(c, cc.x, cc.z) + PAVE + 0.012, cc.z));
+      const plane = new THREE.PlaneGeometry(w + 1, 4.5).rotateX(-Math.PI / 2).rotateY(Math.atan2(N.x, N.z)).translate(cc.x, groundY(c, cc.x, cc.z) + PAVE + 0.012, cc.z);
+      const tint = new THREE.Color(s.tint ?? 0xffead4).lerp(new THREE.Color(0xfff2e4), .52).toArray();
+      plane.setAttribute('color', new THREE.Float32BufferAttribute([...tint, ...tint, ...tint, ...tint], 3));
+      spills.push(plane);
     }
     for (const [list, mat] of [[pools, this.pool], [spills, this.spill], [porches, this.porchPool]]) if (list.length) { const geo = mergeGeometries(list, false); night.push(this.batches.add(`night|${mat.uuid}`, mat, geo, false)); geo.dispose(); }
+    if (ctx.beacons.length) {
+      const lights = new THREE.Points(new THREE.BufferGeometry().setFromPoints(ctx.beacons), this.beacon);
+      lights.name = 'Rooftop lights';
+      g.add(lights);
+    }
     // what never moves keeps the matrices it has
     g.updateMatrixWorld(true);
     g.traverse((o) => { o.matrixAutoUpdate = false; });
@@ -754,7 +773,7 @@ export class CityStream {
     if (!b) return;
     b.group.removeFromParent();
     for (const h of [...b.far, ...b.night]) this.batches.remove(h);
-    b.group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) m.geometry.dispose(); });
+    b.group.traverse((m) => { if ((m.isMesh || m.isPoints) && !m.isInstancedMesh) m.geometry.dispose(); });
     b.kit.traverse((m) => { if (m.isInstancedMesh) m.dispose(); }); // (their geometry is the prop's, shared)
     const W = this.f.physics.world;
     for (const body of b.bodies) if (W.bodies.contains(body.handle)) W.removeRigidBody(body);

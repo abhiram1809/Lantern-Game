@@ -232,6 +232,51 @@ function entry(ctx, F, s, o, t) {
 
 // A shop front: the opening glazed from a kick plate up, mullions and a transom, a door, the sign
 // board over it, and whatever it wears: an awning, a tiled pent roof, a shutter, neon in the window
+// Projecting signs read from along the sidewalk. Share a small set of two-sided
+// faces across the city, with fittings that stay above door and head height.
+function shopTrim(ctx, F, o, a, b, top) {
+  if (!o.sign?.text || o.pent || top < 3.05 || b - a < 4) return;
+  const { batch } = ctx;
+  const seed = Math.round((F.elements[12] + a) * 11 + F.elements[14] * 29);
+  const style = Math.abs(Math.imul(seed ^ (seed >>> 7), 2654435761)) % 11;
+  const name = o.sign.text + ' ' + (o.sign.sub ?? '');
+  const cafe = /coffee|bakery|café|food|diner|taco|pizza|cream|panadería|grill|seafood|sushi|burger|bar\b/i.test(name);
+  const metal = 0x303436;
+  if (o.awning == null && (style < 7 || cafe)) {
+    const x = o.door === 'left' ? b - 0.29 : a + 0.29;
+    const y = top + 0.06;
+    batch.add('iron', box(x - .09, y - .56, 0, x + .09, y + .07, .09), F, metal);
+    batch.add('iron', box(x - .04, y - .04, .08, x + .04, y + .04, 1.54), F, metal);
+    for (const z of [.39, 1.29]) batch.add('metal', box(x - .02, y - .21, z - .02, x + .02, y, z + .02), F, 0xbb9252);
+    const text = /coffee|café/i.test(name) ? 'CAFÉ' : /pizza/i.test(name) ? 'PIZZA' :
+      /taco/i.test(name) ? 'TACOS' : /bakery/i.test(name) ? 'BAKERY' :
+      /beer|liquor/i.test(name) ? 'BEER' : /hotel|motel/i.test(name) ? 'HOTEL' : cafe ? 'EATS' : o.sign.text.split(' ')[0].toUpperCase();
+    const [bg, fg] = [['#124a50','#fff0bf'], ['#983624','#fff5d9'], ['#262440','#ffbd91'], ['#edbb57','#2d3039']][style % 4];
+    for (const side of [-1, 1]) {
+      const frame = mul(F, tr(x, 0, .84), ry(side * Math.PI / 2));
+      label(ctx, frame, -.60, .60, y - .72, .54, { text, bg, fg, edge: metal, style: 'lightbox', font: 'condensed' });
+    }
+    batch.add('lamp', box(x - .067, y - .77, .28, x + .067, y - .745, 1.4), F, 0xffdc9b);
+  }
+  // A warm scalloped string follows the awning. Curve and sockets are
+  // merged with existing trim, with no point lights or per-bulb draws.
+  if (o.awning != null && (cafe || style < 3) && top > 3.17) {
+    const z = (o.awningOut ?? 1.25) + .045;
+    const spans = Math.ceil((b - a) / 4.6);
+    const n = spans * 6;
+    const point = i => V(a + (b - a) * i / n, top - .56 - .22 * Math.sin(Math.PI * (i % 6) / 6), z);
+    for (let i = 1; i <= n; i++) {
+      const p = point(i), q = point(i - 1);
+      const cord = new THREE.BoxGeometry(p.distanceTo(q), .018, .018);
+      cord.rotateZ(Math.atan2(p.y - q.y, p.x - q.x)).translate((p.x + q.x) / 2, (p.y + q.y) / 2, z);
+      batch.add('iron', cord, F, metal);
+      if (i === n) break;
+      batch.add('iron', box(p.x - .022, p.y - .06, z - .022, p.x + .022, p.y, z + .022), F, metal);
+      batch.add('lamp', new THREE.IcosahedronGeometry(.062).translate(p.x, p.y - .10, z), F, 0xffe2ad);
+    }
+  }
+}
+
 function storefront(ctx, F, s, o, t) {
   const { batch } = ctx, z = -0.26, fr = o.frame ?? 0x3b3027, kickH = o.kickH ?? 0.45, trans = Math.min(2.45, o.h - 0.5);
   const u0 = o.u, u1 = o.u + o.w, top = o.h;
@@ -271,6 +316,7 @@ function storefront(ctx, F, s, o, t) {
   bar(u0, kickH - 0.04, u1, kickH + 0.04);
   bar(u0, trans - 0.04, u1, trans + 0.04);
   bar(u0, top - 0.08, u1, top);
+  shopTrim(ctx, F, o, u0, u1, top);
   // the sign board over the opening
   if (o.pent) pent(ctx, F, s, u0 - 0.35, u1 + 0.35, top + 0.3);
   if (o.sign) sign(ctx, F, s, o, u0, u1, o.pent ? top + 0.5 : top);
@@ -281,7 +327,7 @@ function storefront(ctx, F, s, o, t) {
     if (drop > 0.05) batch.add('shutter', box(u0 + 0.05, top - 0.32 - drop, -0.13, u1 - 0.05, top - 0.32, -0.11), F, o.shutterColor ?? 0x9aa39a);
   }
   if (o.neon) ctx.neon.push({ text: o.neon, color: o.neonColor, at: V(o.neonAt ?? u0 + 0.9, 1.75, z + 0.05).applyMatrix4(F), F });
-  ctx.shops.push({ name: o.sign?.text, F, u0, u1, z: 0 });
+  ctx.shops.push({ name: o.sign?.text, tint: o.sign?.bg, F, u0, u1, z: 0 });
 }
 
 // A shop's door: an aluminium-framed glass leaf on a hinge at `a` (dir 1) or `b` (dir -1), swinging in;

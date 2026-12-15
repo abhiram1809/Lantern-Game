@@ -4,6 +4,8 @@ import { Batch, cityMaterials, cityU } from '../src/city/Kit.js';
 import { tower } from '../src/city/Tower.js';
 import { building } from '../src/city/Building.js';
 import { CityStream } from '../src/city/Stream.js';
+import { Gulls, beaconMaterial } from '../src/city/CoastAir.js';
+import { SignPages } from '../src/city/Signs.js';
 import { seeded } from '../src/city/Plan.js';
 import { ktx2Support } from '../src/engine/Ktx2.js';
 
@@ -24,13 +26,25 @@ export async function checkCity() {
   const ambient = new THREE.HemisphereLight(0xc6dfff, 0x897564, 1.45);
   scene.add(light, ambient);
   const ctx = { batch: new Batch(), mats: cityMaterials(), rnd: seeded(47), props: false, solids: [], parapets: [], lamps: [], objects: [] };
+  ctx.signs = new SignPages(renderer,ctx.mats,{ compress:false });
+  ctx.shops = []; ctx.beacons = [];
   for (let i = -2; i <= 2; i++) {
-    tower(ctx, { at: { x: i * 26 - 11, z: -23 }, yaw: 0, w: 22, d: 18, floors: 10 + i, crown: i ? 'flat' : 'stepped' });
+    tower(ctx, { at: { x: i * 26 - 11, z: -23 }, yaw: 0, w: 22, d: 18, floors: 10 + i, crown: i === -1 ? 'mast' : i ? 'flat' : 'stepped' });
   }
   for (let i = -1; i <= 1; i++) {
     building(ctx, { at: { x: i * 15 - 7, z: 0 }, yaw: 0, w: 14, d: 12, floors: 3 + i,
-      back: false, ac: 0.5, groundWindows: [2, 5, 9, 12], color: [0xe2c098, 0xbcc4bf, 0xe8d5b7][i + 1] });
+      back: false, ac: 0.5, shops: [{ x0:.4, x1:13.6, awning: i === 0 ? 1 : undefined, door:'centre',
+        sign:{ text:['Golden Wok','Marina Bakery','Buena Vista'][i+1], sub:['Chinese Food','Bread · Cakes · Coffee','Pizza'][i+1],
+          style:'lightbox', bg:['#a63626','#204f4b','#293156'][i+1], fg:'#ffe6b3', font:'serif' } }], color: [0xe2c098, 0xbcc4bf, 0xe8d5b7][i + 1] });
   }
+  if (ctx.shops.length !== 3 || !ctx.beacons.length || ctx.signs.cache.size < 5) throw Error('Missing shop or mast details');
+  const beacon = beaconMaterial();
+  scene.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(ctx.beacons),beacon));
+  const gulls = new Gulls(scene,{ x1:-18, z:-45 },0);
+  gulls.update(0,camera,0);
+  const before = gulls.left.instanceMatrix.array.slice();
+  gulls.update(.24,camera,0);
+  if (before.every((v,i) => v === gulls.left.instanceMatrix.array[i])) throw Error('Static gull flock');
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({color: 0x777573}));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -42,10 +56,11 @@ export async function checkCity() {
     return [mat.map, mat.normalMap, mat.roughnessMap].filter(t => t?.isCompressedTexture);
   });
   const start = performance.now();
-  while (maps.some(t => !t.mipmaps.length)) {
+  while (maps.some(t => !t.mipmaps.length) || ctx.signs.pages.some(p => p.pending)) {
     if (performance.now() - start > 45000) throw Error('Timed out loading city textures');
     await new Promise(resolve => setTimeout(resolve, 100));
   }
+  ctx.signs.flush();
   scene.add(group);
   const far = Object.create(CityStream.prototype);
   far.root = new THREE.Group();
@@ -58,7 +73,17 @@ export async function checkCity() {
   camera.lookAt(0, 14, -5);
   const gl = renderer.getContext(), samples = [];
   const frames = [];
-  for (const night of [0, 1]) {
+  const previews = [];
+  for (const [i,night] of [0,1,0,1].entries()) {
+    if (i >= 2) {
+      camera.position.set(11, 1.85, 9);
+      camera.lookAt(-2, 3.1, 0);
+    }
+    beacon.uniforms.night.value = night;
+    gulls.update(.2,camera,night);
+    if (gulls.bodies.visible === !!night) throw Error('Gull visibility');
+    ctx.mats.lamp.emissiveIntensity = night * 1.8;
+    for (const m of ctx.signs.litMats) m.emissiveIntensity = .08 + night * 1.1;
     cityU.uNight.value = night;
     light.intensity = night ? 0.16 : 3.3;
     ambient.intensity = night ? 0.2 : 1.45;
@@ -69,9 +94,13 @@ export async function checkCity() {
     const colors = new Set(new Uint32Array(pixels.buffer));
     if (colors.size < 24 || gl.getError() || gl.isContextLost()) throw Error('Invalid city render');
     samples.push(colors.size);
+    const thumb = document.createElement('canvas');
+    thumb.width = 480; thumb.height = 288;
+    thumb.getContext('2d').drawImage(renderer.domElement,0,0,480,288);
+    previews.push(thumb.toDataURL('image/jpeg',.72));
     frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);
   }
   const triangles = renderer.info.render.triangles;
   renderer.dispose();
-  return { triangles, samples, frames };
+  return { triangles, samples, frames, previews };
 }
