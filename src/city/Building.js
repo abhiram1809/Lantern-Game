@@ -327,7 +327,7 @@ function storefront(ctx, F, s, o, t) {
     if (drop > 0.05) batch.add('shutter', box(u0 + 0.05, top - 0.32 - drop, -0.13, u1 - 0.05, top - 0.32, -0.11), F, o.shutterColor ?? 0x9aa39a);
   }
   if (o.neon) ctx.neon.push({ text: o.neon, color: o.neonColor, at: V(o.neonAt ?? u0 + 0.9, 1.75, z + 0.05).applyMatrix4(F), F });
-  ctx.shops.push({ name: o.sign?.text, tint: o.sign?.bg, F, u0, u1, z: 0 });
+  ctx.shops.push({ name: o.sign?.text, tint: cafe ? 0xffb267 : o.sign?.bg, F, u0, u1, z: 0 });
 }
 
 // A shop's door: an aluminium-framed glass leaf on a hinge at `a` (dir 1) or `b` (dir -1), swinging in;
@@ -471,7 +471,7 @@ export function building(ctx, s) {
   wall(ctx, M, { ...common, len: s.w, top, profile, openings, belt: s.belt ? gh : null, cornice: s.cornice ? H : null, bands: s.bands, bandColor: s.bandColor });
   // Ceramic friezes and projecting courses on flat-roof retail blocks.
   // Keep the original architect's bands on bespoke buildings.
-  if (s.shops?.length && !pitched && !profile && !s.deco && !s.bands && floors > 1 && par > .55) {
+  if (s.shops?.length && !s.label && !pitched && !profile && !s.deco && !s.bands && floors > 1 && par > .55) {
     const accent = [0x305d60,0xa85738,0x42596a,0x83714c][Math.abs(Math.round(s.at.x * 3 + s.at.z * 5)) % 4];
     const bar = (a,b,y,h,z,c) => ctx.batch.add('paint',box(a,y,0,b,y+h,z),M,c);
     if (!s.belt) bar(0,s.w,gh+.1,.13,.28,trim);

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Batch, cityMaterials, cityU } from '../src/city/Kit.js';
 import { tower } from '../src/city/Tower.js';
 import { building } from '../src/city/Building.js';
-import { CityStream } from '../src/city/Stream.js';
+import { pbrMaterial, glowTexture } from '../src/fx/Textures.js';
+import { CityStream, shopSpill } from '../src/city/Stream.js';
 import { Gulls, beaconMaterial } from '../src/city/CoastAir.js';
 import { SignPages } from '../src/city/Signs.js';
 import { seeded } from '../src/city/Plan.js';
@@ -69,6 +70,15 @@ export async function checkCity() {
   const before = gulls.left.instanceMatrix.array.slice();
   gulls.update(.24,camera,0);
   if (before.every((v,i) => v === gulls.left.instanceMatrix.array[i])) throw Error('Static gull flock');
+  ctx.mats.pavement = pbrMaterial('concrete_pavement', { repeat:[1/3,1/3], tint:new THREE.Color(1.08,1.05,1) });
+  ctx.pads = [];
+  const block = { x0:-22,x1:22,z0:-12,z1:0,north:true,west:false,east:false,j:1,r:1,seed:47,relief:0 };
+  CityStream.prototype.street.call({},ctx,block,[]);
+  const spill = new THREE.MeshBasicMaterial({
+    map:glowTexture('rgba(255,255,255,1)','rgba(255,255,255,0.3)'), color:new THREE.Color(.63,.56,.49),
+    vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  });
+  for (const s of ctx.shops) scene.add(new THREE.Mesh(shopSpill(block,s),spill));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({color: 0x777573}));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -97,12 +107,12 @@ export async function checkCity() {
   camera.lookAt(0, 14, -5);
   const gl = renderer.getContext(), samples = [];
   const frames = [];
-  const previews = [];
   for (const [i,night] of [0,1,0,1].entries()) {
     if (i >= 2) {
       camera.position.set(11, 1.85, 9);
       camera.lookAt(-2, 3.1, 0);
     }
+    spill.opacity = night * .8;
     beacon.uniforms.night.value = night;
     gulls.update(.2,camera,night);
     if (gulls.bodies.visible === !!night) throw Error('Gull visibility');
@@ -118,13 +128,9 @@ export async function checkCity() {
     const colors = new Set(new Uint32Array(pixels.buffer));
     if (colors.size < 24 || gl.getError() || gl.isContextLost()) throw Error('Invalid city render');
     samples.push(colors.size);
-    const thumb = document.createElement('canvas');
-    thumb.width = 480; thumb.height = 288;
-    thumb.getContext('2d').drawImage(renderer.domElement,0,0,480,288);
-    previews.push(thumb.toDataURL('image/jpeg',.72));
     frames.push(renderer.domElement.toDataURL('image/png').split(',')[1]);
   }
   const triangles = renderer.info.render.triangles;
   renderer.dispose();
-  return { triangles, samples, frames, previews };
+  return { triangles, samples, frames };
 }

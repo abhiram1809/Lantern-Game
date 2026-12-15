@@ -139,6 +139,15 @@ class CityBatches {
   }
 }
 
+// One tinted patch per shop, merged with the others on its block.
+export function shopSpill(c, s) {
+  const w = s.u1 - s.u0, cc = V((s.u0 + s.u1) / 2, 0, 2.2).applyMatrix4(s.F), N = V(0, 0, 1).transformDirection(s.F);
+  const plane = new THREE.PlaneGeometry(w + 1, 4.5).rotateX(-Math.PI / 2).rotateY(Math.atan2(N.x, N.z)).translate(cc.x, groundY(c, cc.x, cc.z) + PAVE + 0.012, cc.z);
+  const tint = new THREE.Color(s.tint ?? 0xffead4).lerp(new THREE.Color(0xfff2e4), .52).toArray();
+  plane.setAttribute('color', new THREE.Float32BufferAttribute([...tint, ...tint, ...tint, ...tint], 3));
+  return plane;
+}
+
 export class CityStream {
   constructor(f) {
     this.f = f;
@@ -681,13 +690,7 @@ export class CityStream {
       if (l.street) pools.push(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2).translate(l.at.x, (l.y ?? groundY(c, l.at.x, l.at.z) + PAVE) + 0.01, l.at.z));
       else if (l.porch) porches.push(new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2).translate(l.at.x, l.y + 0.05, l.at.z));
     }
-    for (const s of ctx.shops) {
-      const w = s.u1 - s.u0, cc = V((s.u0 + s.u1) / 2, 0, 2.2).applyMatrix4(s.F), N = V(0, 0, 1).transformDirection(s.F);
-      const plane = new THREE.PlaneGeometry(w + 1, 4.5).rotateX(-Math.PI / 2).rotateY(Math.atan2(N.x, N.z)).translate(cc.x, groundY(c, cc.x, cc.z) + PAVE + 0.012, cc.z);
-      const tint = new THREE.Color(s.tint ?? 0xffead4).lerp(new THREE.Color(0xfff2e4), .52).toArray();
-      plane.setAttribute('color', new THREE.Float32BufferAttribute([...tint, ...tint, ...tint, ...tint], 3));
-      spills.push(plane);
-    }
+    for (const s of ctx.shops) spills.push(shopSpill(c, s));
     for (const [list, mat] of [[pools, this.pool], [spills, this.spill], [porches, this.porchPool]]) if (list.length) { const geo = mergeGeometries(list, false); night.push(this.batches.add(`night|${mat.uuid}`, mat, geo, false)); geo.dispose(); }
     if (ctx.beacons.length) {
       const lights = new THREE.Points(new THREE.BufferGeometry().setFromPoints(ctx.beacons), this.beacon);
