@@ -71,6 +71,7 @@ export async function checkBubble() {
   step(40);
   p.clearConstructs();
   ok(body.isDynamic() && !it.shielded && !it.trapped && !player.bubblePass.size, 'car cleanup');
+  player.removeFromPhysics();
   physics.dispose();
   return 'near cast, walk, re-grab, flight, landing, car, obstruction and cleanup';
 }
