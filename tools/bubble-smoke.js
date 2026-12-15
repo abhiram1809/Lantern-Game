@@ -39,7 +39,9 @@ export async function checkBubble() {
   down = false; step(20);
   ok(!b.carry.beam && person.pos.z === 0.7, 'tap must stay stationary');
   ok(!player.filter(capsule) && !player.filter(b.col), 'payload or shell blocks Hal');
-  player.kcc.computeColliderMovement(player.collider, v(0, 0, 3), undefined, undefined, player.filter);
+  w.createCollider(RAPIER.ColliderDesc.ball(0.45).setTranslation(0, 0.9, 2.2).setSensor(true));
+  step(1);
+  player.computeMovement(v(0, 0, 3));
   ok(player.kcc.computedMovement().z > 2.95, 'close bubble blocks walking');
   down = true;
   const charge = p.charge;

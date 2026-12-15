@@ -181,7 +181,13 @@ export class Player {
   // Collision filter: skip held constructs, and the shore's invisible walls while airborne.
   // Movement and camera only. Ring rays should still hit the shell.
   bubblePass = new Set();
-  filter = (c) => !this.bubblePass.has(c.handle) && !this.ignore.has(c.handle) && !c.isSensor() && !(this.flying && this.air?.ignoreInFlight?.has(c.handle)); // (a sensor blocks the controller too: the Predator's held him inside it)
+  // Rapier holds the collider set during controller movement. Calling isSensor()
+  // inside that callback leaves the set borrowed when the scene is unloaded.
+  movementFilter = (c) => !this.bubblePass.has(c.handle) && !this.ignore.has(c.handle) && !(this.flying && this.air?.ignoreInFlight?.has(c.handle));
+  filter = (c) => this.movementFilter(c) && !c.isSensor();
+  computeMovement(delta) {
+    this.kcc.computeColliderMovement(this.collider, delta, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.movementFilter);
+  }
   // The camera only dodges the world, not things that move (drones, debris, crates): those would
   // snap it into Hal's head whenever one passed behind him.
   camFilter = (c) => this.filter(c) && !c.parent()?.isDynamic() && !this.camIgnore.has(c.handle); // (and people walking by: Korugar's streets)
@@ -287,7 +293,7 @@ export class Player {
         if (this.canFly) { const most = THREE.MathUtils.lerp(2.6, 24, smooth(1.5, 45, this.below)); if (-this.vy > most) this.vy = damp(this.vy + 9.81 * dt, -most, 5, dt); } // (this step's gravity taken back, or it settled 2 m/s over)
       }
       this.fall = Math.max(this.fall, -this.vy);
-      this.kcc.computeColliderMovement(this.collider, { x: vx * dt, y: this.vy * dt, z: vz * dt }, undefined, undefined, this.filter);
+      this.computeMovement({ x: vx * dt, y: this.vy * dt, z: vz * dt });
       let m = this.kcc.computedMovement();
       this.grounded = this.kcc.computedGrounded();
       // Rapier's controller now and then gives no movement at all on a flat floor it only touches from
@@ -295,7 +301,7 @@ export class Player {
       // the same step again without the press down
       const step = Math.hypot(vx, vz) * dt;
       if (step > 1e-4 && Math.hypot(m.x, m.z) < 0.5 * step && this.floorOnly()) {
-        this.kcc.computeColliderMovement(this.collider, { x: vx * dt, y: 0.002, z: vz * dt }, undefined, undefined, this.filter);
+        this.computeMovement({ x: vx * dt, y: 0.002, z: vz * dt });
         m = this.kcc.computedMovement();
       }
       const t = this.rb.translation();
@@ -421,7 +427,7 @@ export class Player {
 
     if (this.rb) {
       const dk = (this.dashT -= dt) > 0 ? dt : 0;
-      this.kcc.computeColliderMovement(this.collider, { x: v.x * dt + this.dashV.x * dk, y: v.y * dt + this.dashV.y * dk, z: v.z * dt + this.dashV.z * dk }, undefined, undefined, this.filter);
+      this.computeMovement({ x: v.x * dt + this.dashV.x * dk, y: v.y * dt + this.dashV.y * dk, z: v.z * dt + this.dashV.z * dk });
       const m = this.kcc.computedMovement();
       const t = this.rb.translation();
       const next = { x: t.x + m.x, y: t.y + m.y, z: t.z + m.z };
