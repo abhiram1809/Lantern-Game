@@ -391,7 +391,7 @@ export class Roam extends Exile {
     ui.fade(0, 1.0);
     this.roaming = true;
     this.giveControl(this.roamObjective());
-    if (this.bubbleNew) { this.bubbleNew = false; wait(2.5).then(() => ui.toast('New construct · the Bubble: 4 for the wheel (Utility). It holds a person or a car; a criminal till the police come.')); }
+    if (this.bubbleNew) { this.bubbleNew = false; wait(2.5).then(() => ui.toast('Bubble · 4 → Utility. Tap to trap a person or car. Hold click or RT to carry, release to set down.')); }
     this.roamKeys();
     this.hud.tutorial({ kicker: 'Free roam', title: 'The universe is open', n: 1, of: 1, html: '<b>E</b> flying high: the star chart (Oa, Korugar, Ysmault, Qward) &nbsp; <b>M</b> travel by name &nbsp; <b>T</b> Hal Jordan / Green Lantern &nbsp; <b>L</b> the lantern, to recharge &nbsp; Hal’s car is in his space by the hangars' });
     wait(14).then(() => this.hud.tutorial(null));

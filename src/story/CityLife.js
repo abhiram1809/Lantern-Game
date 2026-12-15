@@ -775,11 +775,11 @@ export class CityLife {
       // and come out again in the morning; either only out of sight (the clock runs: at dusk they
       // vanished in front of him)
       const goes = p.state === 'route' || p.kind === 'diner' || !night || (p.kind === 'walker' || p.kind === 'roamer' ? p.night : !p.day);
-      if (p.kind === 'roamer') this.roamKeep(p, cam);
+      if (p.kind === 'roamer' && !p.trapped) this.roamKeep(p, cam);
       const d = Math.hypot(p.pos.x - hp.x, p.pos.z - hp.z), dc = p.pos.distanceTo(cam.position);
       if (p.out === undefined || (goes !== p.out && !(dc < 70 && this.frustum.containsPoint(_s.copy(p.pos).setY(p.pos.y + 1))))) p.out = goes;
       const out = p.out;
-      const active = out && (near || p.remote) && dc < (p.inside ? 40 : 110) && (p.kind !== 'roamer' || !!p.rm);
+      const active = !!p.trapped || (out && (near || p.remote) && dc < (p.inside ? 40 : 110) && (p.kind !== 'roamer' || !!p.rm));
       if (active !== p.active) {
         p.active = active;
         p.rig.root.visible = active;
@@ -828,7 +828,7 @@ export class CityLife {
       if (want != null) r.rotation.y += wrap(want - r.rotation.y) * Math.min(1, dt * 5);
       p.loco.speed = speed;
       p.loco.direction = 1;
-      if (p.it) p.it.enabled = !p.mute && active && !p.talking && p.state !== 'flee' && p.state !== 'cower' && !player.flying && (p.kind !== 'diner' || p.state === 'seated');
+      if (p.it) p.it.enabled = !p.trapped && !p.mute && active && !p.talking && p.state !== 'flee' && p.state !== 'cower' && !player.flying && (p.kind !== 'diner' || p.state === 'seated');
       if (!active) { p.rb.setNextKinematicTranslation({ x: p.pos.x, y: -50, z: p.pos.z }); continue; }
       // (posed every frame only near the camera; farther, every third, the time made up; out of view
       // and casting no shadow, every eighth: 70 people posed every frame was most of the street's cost)

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BubbleCarry } from './BubbleCarry.js';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
 import { Particles } from '../fx/Particles.js';
@@ -21,6 +22,7 @@ const KEYS = {
   gatling: `<b>Hold click</b> fire${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
   sword: `<b>Click</b> cut (in rhythm: combo)${GUARD_KEYS}`,
   staff: `<b>Click</b> sweep (in rhythm: combo)${GUARD_KEYS}`,
+  bubble: '<b>Click / RT</b> trap · <b>Hold</b> carry · <b>Release</b> set down',
   hammer: `<b>Click</b> smash &nbsp; <b>Scroll</b> range${GUARD_KEYS}`,
   blast: `<b>Hold click</b> pour it out, let it cool${GUARD_KEYS} &nbsp; <b>3</b> / <b>Q</b> put away`,
 };
@@ -361,7 +363,9 @@ export class RingPowers {
       // what it would hold: whoever or whatever is under the aim (`trappable`, the story's: its people
       // and cars), or nothing
       a.trap = this.trappable?.(a.body, a.point, origin, dir) ?? null;
-      if (a.trap?.trapped) a.trap = null;
+      const held = a.trap?.trapped;
+      if (held && (!held.carry || held.ending || held.carry.landing)) a.trap = null;
+      if (held && a.trap) a.valid = true; // lifting an existing bubble costs nothing
       if (a.trap) { a.trap.center(a.point); a.dist = a.point.distanceTo(a.from); }
       a.valid &&= !!a.trap && a.dist <= rMax + 2;
     }
@@ -473,6 +477,11 @@ export class RingPowers {
       g.position.copy(a.point);
       g.rotation.set(0, a.yaw, 0);
     } else if (id === 'bubble') {
+      if (this.tether || a.trap?.trapped) {
+        const held = this.tether ?? a.trap.trapped;
+        this.hud.setReticle({ valid: true, label: held.ent.name + (held.carry.beam ? ' · release to set down' : ' · hold to carry') });
+        return;
+      }
       g.visible = !!a.trap;
       if (a.trap) { g.position.copy(a.point); g.scale.setScalar(a.trap.radius); }
     } else if (id === 'shield' && !this.shield) {
@@ -493,6 +502,10 @@ export class RingPowers {
       this.shield.release(true);
       this.guardLatch = true;
       this.cooldown = 0;
+    }
+    if (id === 'bubble' && a.trap?.trapped && a.valid && input.hit('Mouse0')) {
+      this.tether = a.trap.trapped;
+      return;
     }
     if (id === 'blast') {
       // held: it pours while the button's down; out of charge or burned out it stops
@@ -555,7 +568,9 @@ export class RingPowers {
     this.cooldown = 0.6;
     const live = this.live.filter((c) => c instanceof BubbleTrap && !c.ending);
     if (live.length >= 4) live[0].expire();
-    this.addConstruct(new BubbleTrap(this, ent));
+    const bubble = new BubbleTrap(this, ent);
+    this.addConstruct(bubble);
+    if (bubble.carry) this.tether = bubble;
     this.cast('bubble', { at: a.point.clone(), ent });
   }
 
@@ -1387,7 +1402,7 @@ class WallConstruct {
 // entity in a bubble. It can be a car, it can be an NPC... It also acts as a shield for them... they
 // cannot escape out of"). `ent` is what the story found under the aim (Roam.trappable): `center(out)`,
 // `radius`, `name`, `hold(on)` (stopped where it is, and nothing hurts it), `criminal` (held until the
-// police come: `free()` says when), `gone()`. A kinematic ball, so Hal and loose things meet it.
+// police come: `free()` says when), `gone()`. The ball stops loose objects while Hal can pass through.
 class BubbleTrap {
   constructor(P, ent) {
     this.P = P;
@@ -1398,7 +1413,13 @@ class BubbleTrap {
     this.mesh.scale.setScalar(this.r);
     ent.center(this.mesh.position);
     P.scene.add(this.mesh);
-    this.rb = null; // (its ball made once Hal's outside it: cast on someone at arm's length, it had him in it too)
+    const w = P.physics.world, pos = this.mesh.position;
+    this.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y, pos.z));
+    this.col = w.createCollider(RAPIER.ColliderDesc.ball(this.r), this.rb);
+    this.handles = [this.col.handle];
+    if (ent.body) for (let i = 0; i < ent.body.numColliders(); i++) this.handles.push(ent.body.collider(i).handle);
+    for (const handle of this.handles) P.player.bubblePass.add(handle);
+    if (ent.move) this.carry = new BubbleCarry(this);
     this.t = 0;
     this.life = ent.criminal ? Infinity : constructInfo('bubble').life;
     this.ending = false;
@@ -1413,19 +1434,16 @@ class BubbleTrap {
     const set = this.mesh.userData.set, m = this.mesh;
     this.t += dt;
     set('uTime', time);
+    if (this.ent.gone?.()) { this.done = true; return; }
     this.ent.center(m.position);
-    if (!this.rb && !this.ending && this.P.player.position.distanceTo(m.position) > this.r + 0.7) {
-      const w = this.P.physics.world;
-      this.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(m.position.x, m.position.y, m.position.z));
-      this.col = w.createCollider(RAPIER.ColliderDesc.ball(this.r), this.rb);
-      this.P.player.camIgnore?.add(this.col.handle);
-    }
-    this.rb?.setNextKinematicTranslation({ x: m.position.x, y: m.position.y, z: m.position.z });
+    this.carry?.update(dt, time);
+    if (this.carry?.beam || this.carry?.landing) this.life += dt;
+    this.rb.setNextKinematicTranslation(m.position);
     if (!this.ending) {
       set('uForm', Math.min(1, this.t / 0.35));
       m.scale.setScalar(this.r * (1 + Math.sin(time * 3.1) * 0.012));
       if (this.t < 0.35) this.P.formSparks('bubble', m, 10);
-      if (this.t > this.life || this.ent.free?.() || this.ent.gone?.()) this.expire();
+      if (this.t > this.life || this.ent.free?.()) this.expire();
     } else {
       this.endT += dt;
       const k = Math.min(1, this.endT / 0.5);
@@ -1436,7 +1454,10 @@ class BubbleTrap {
   }
 
   dispose() {
-    if (this.rb) { this.P.physics.world.removeRigidBody(this.rb); this.P.player.camIgnore?.delete(this.col.handle); }
+    this.carry?.dispose();
+    for (const handle of this.handles) this.P.player.bubblePass.delete(handle);
+    this.P.physics.world.removeRigidBody(this.rb);
+    this.mesh.traverse(o => o.material?.dispose());
     this.mesh.removeFromParent();
     if (this.ent.trapped === this) { this.ent.trapped = null; this.ent.hold(false); }
   }
