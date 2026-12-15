@@ -3,6 +3,7 @@ import { wait, tween, ease, waitFor, onFrame } from '../engine/Time.js';
 import { CameraDirector } from '../engine/CameraDirector.js';
 import { RAPIER } from '../engine/Physics.js';
 import { Save, CorpsSave, allUnlocks, LifeSave } from '../engine/Save.js';
+import { Activity } from './Activity.js';
 import { applyRing, ringProgress, announceLevel, chaptersXp, levelOf, CHAPTER_XP, FREE } from './Life.js';
 import { Player } from '../characters/Player.js';
 import { Animator } from '../characters/Rig.js';
@@ -55,6 +56,8 @@ export class Story {
     this.player.setRig(this.hal);
     this.hud = new PowerHud();
     this.powers = new RingPowers({ engine, input, audio, voice, hud: this.hud, player: this.player, director: this.director });
+    this.activity = new Activity(LifeSave);
+    this.powers.onConstruct = () => this.activity.add(this.life, 'constructs');
     this.powers.onDeath = () => this.collapse();
     this.cuts = new Cutscenes(this); // (which cutscenes have been seen, and skipping them: story/Skip.js)
     this.applyLevel(); // (his level in the ring from the start, in every part: story/Life.js)
@@ -86,6 +89,7 @@ export class Story {
     this.updateMouths(real);
     if (this.lanternReady && this.player.control && !this.player.inputBlocked && !this.busy && !this.lanternMoving && this.input.hit('KeyL')) this.toggleLantern();
     this.powers.update(dt, real);
+    this.activity.tick(this, dt);
     if (dt > 0) this.current?.update(dt, t, engine.camera, engine.renderer); // frozen while time is stopped
     this.updateInteractions();
     this.director.update(dt, t);
@@ -328,6 +332,7 @@ export class Story {
   chapterSelect(show = this.ui.screen.bind(this.ui)) { return chapterMenu(show, this.save); }
 
   checkpoint(id) {
+    this.activity.flush(this.life);
     this.cuts.chapter(id);
     const fresh = !this.save.load().reached.includes(id);
     this.checkpointId = id;

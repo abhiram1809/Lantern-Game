@@ -23,7 +23,7 @@ const SAY = {
   gl: { clerk: 'clerkGFree', townm1: 'shopGLm', townm2: 'shopGLm', townm3: 'shopGLm', townf1: 'shopGLf', townf2: 'shopGLf', townf3: 'shopGLf' },
 };
 // a menu's food over a counter (city/Shops.js SHOPS `sell`) that's also in the case: handed over as itself
-const OVER_COUNTER = [[/donut/i, (n) => (/chocolate/i.test(n) ? 'donutChoc' : 'donut')], [/muffin/i, 'muffin'], [/croissant/i, 'croissant'], [/pan dulce/i, 'concha'], [/bolillo/i, 'roll'], [/brioche/i, 'brioche'], [/soda/i, 'soda1'], [/candy/i, 'candyMilk'], [/aspirin/i, 'pills']];
+const OVER_COUNTER = [[/coffee|espresso/i, 'coffeeCup'], [/donut/i, (n) => (/chocolate/i.test(n) ? 'donutChoc' : 'donut')], [/muffin/i, 'muffin'], [/croissant/i, 'croissant'], [/pan dulce/i, 'concha'], [/bolillo/i, 'roll'], [/brioche/i, 'brioche'], [/soda/i, 'soda1'], [/candy/i, 'candyMilk'], [/aspirin/i, 'pills']];
 export const caseItem = (name) => { for (const [re, k] of OVER_COUNTER) if (re.test(name)) return typeof k === 'function' ? k(name) : k; return null; };
 
 export class Shopping {
@@ -297,7 +297,7 @@ export class Shopping {
   // a thing bought over a counter (the menus: a donut out of the case, a bowl of phở) into his hand or his pocket
   async bought(name, heal, kind = 'food') {
     const key = caseItem(name), s = this.story;
-    const pick = s.ui.pick(cap(name.replace(/^an? /i, '')), ['Eat it now', 'Keep it']);
+    const pick = s.ui.pick(cap(name.replace(/^an? /i, '')), [kind === 'drink' ? 'Drink it now' : 'Eat it now', 'Keep it']);
     const i = await Promise.race([pick, wait(10).then(() => 1)]);
     pick.cancel();
     // (eaten: only the eating here; the counter's own code heals him and says so, story/Roam.js)

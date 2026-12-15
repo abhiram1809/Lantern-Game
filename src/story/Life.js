@@ -85,6 +85,11 @@ export class Life {
       d.points = levelOf(d.xp).level - 1;
       LifeSave.write(d);
     }
+    // Older saves may predate individual upgrades. Preserve all allocated
+    // points and never infer manually spent upgrades from a level.
+    d.stats = { ...d.stats };
+    for (const key of Object.keys(STATS)) d.stats[key] ??= 0;
+    d.points ??= Math.max(0, levelOf(d.xp ?? 0).level - 1 - Object.keys(STATS).reduce((n, k) => n + d.stats[k], 0));
     this.d = d;
   }
 
@@ -147,7 +152,7 @@ export class Life {
     this.hud();
   }
   raise(stat) {
-    if (this.d.points < 1 || this.d.stats[stat] >= MAX_STAT) return false;
+    if (!Object.hasOwn(STATS, stat) || this.d.points < 1 || this.d.stats[stat] >= MAX_STAT) return false;
     this.d.points--;
     this.d.stats[stat]++;
     this.save();

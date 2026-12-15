@@ -102,6 +102,8 @@ export const PRODUCTS = {
   mouthwash: { prop: 'toiletries', part: /^Mouthwash/, h: 0.23, size: [0.06, 0.23, 0.09], name: 'a bottle of mouthwash', short: 'mouthwash', price: 2.29, kind: 'thing', mass: 0.6, carry: 'palm', lie: true, shape: 'box' },
   shaving: { prop: 'toiletries', part: /^ShavingCream/, h: 0.17, size: [0.07, 0.17, 0.07], name: 'a can of shaving cream', short: 'shaving cream', price: 1.79, kind: 'thing', mass: 0.3, carry: 'palm', lie: true, shape: 'can' },
   tp: { prop: 'toiletries', part: /^ToiletPaper/, h: 0.26, rot: [0, HALF_PI, 0], size: [0.49, 0.26, 0.26], name: 'a twelve-pack of toilet paper', short: 'toilet paper', price: 3.49, kind: 'thing', mass: 1.2, carry: 'both', shape: 'box' },
+  coffeeCup: { prop: 'daily_cup', h: 0.085, size: [0.142, 0.085, 0.185], name: 'a cup of coffee', short: 'coffee', price: 1, kind: 'drink', heal: 6, mass: 0.25, carry: 'palm', shape: 'can' },
+  flashlight: { prop: 'daily_light', h: 0.049, size: [0.049, 0.049, 0.183], name: 'a flashlight', short: 'flashlight', price: 6.5, kind: 'thing', mass: 0.19, carry: 'palm', shape: 'box' },
   // parts, hardware, cleaning
   motoroil: { prop: 'motoroil', h: 0.19, size: [0.144, 0.19, 0.075], name: 'a can of motor oil', short: 'motor oil', price: 1.29, kind: 'thing', mass: 1.0, carry: 'palm', lie: true, shape: 'box', oil: true },
   lube: { prop: 'lube', h: 0.165, size: [0.067, 0.165, 0.065], name: 'a can of PH-40', short: 'PH-40', price: 2.49, kind: 'thing', mass: 0.4, carry: 'palm', lie: true, shape: 'can' },
@@ -136,13 +138,13 @@ export const MIX = {
   toiletries: ['soap', 'mouthwash', 'shaving', 'freshener'],
   auto: ['motoroil', 'lube', 'spraypaint', 'motoroil', 'multiclean'],
   autolow: ['motoroil', 'cleaner', 'drain', 'motoroil'],
-  tools: ['ducttape', 'pliers', 'screwdriver', 'tapemeasure', 'ducttape'],
+  tools: ['ducttape', 'pliers', 'screwdriver', 'tapemeasure', 'flashlight'],
   paint: ['spraypaint', 'lube', 'spraypaint', 'bleach'],
   donuts: ['donut', 'donutChoc', 'donut', 'muffin'],
   pastry: ['concha', 'brioche', 'raisin', 'concha', 'roll'],
   bakeryTop: ['croissant', 'cupcake', 'bagel'],
   bakeryBack: ['boule', 'loaf', 'nutbread', 'bun', 'bagel'],
-  cafe: ['croissant', 'muffin', 'brioche', 'cupcake'],
+  cafe: ['coffeeCup', 'croissant', 'muffin', 'brioche', 'cupcake'],
 };
 
 // ----------------------------------------------------------------------------------------- stocking a shelf

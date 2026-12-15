@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { STATS, levelOf, money, levelGrowth, TIER2_LEVEL } from '../story/Life.js';
+import { distanceLabel } from '../story/Activity.js';
+import { MAX_STAT, levelOf, money, levelGrowth, TIER2_LEVEL } from '../story/Life.js';
 import { APPS } from './Phone.js';
 import { prop, hasProp, loadProps } from '../props/Props.js';
 import { PARTS } from '../engine/Save.js';
@@ -84,7 +85,7 @@ export class InventoryUI {
     this.sel = null;
     this.render();
     // (the pictures of what he's bought: their models fetched if they aren't in yet, then drawn)
-    const want = [...new Set((this.story.inventory?.list?.() ?? []).map((i) => i.prop).filter((p) => p && !hasProp(p)))];
+    const want = [...new Set(this.carried().map((i) => i.prop).filter((p) => p && !hasProp(p)))];
     if (want.length) loadProps(want).then(() => { if (this.open) this.render(); }).catch(() => {});
     this.portrait();
     this.el.classList.add('show');
@@ -101,8 +102,10 @@ export class InventoryUI {
   carried() {
     const s = this.story, life = s.life, inv = s.inventory;
     const fixed = [
-      { id: 'keys', name: 'His keys', sub: 'The ’71’s, and his door at Las Palmas', icon: 'keys', fixed: true, acts: [['Where’s the car?', () => this.whereCar()]] },
+      { id: 'keys', name: 'His keys', sub: 'The ’71’s, and his door at Las Palmas', icon: 'keys', prop: 'daily_key', fixed: true, acts: [['Where’s the car?', () => this.whereCar()]] },
       { id: 'wallet', name: 'His wallet', sub: life ? `${money(life.d.money)}${life.d.tab ? ` · owes Rosie ${money(life.d.tab)}` : ''} · his Ferris badge, a photo of his father` : 'His Ferris badge, a photo of his father', icon: 'wallet', fixed: true, acts: [['Coast S&L', () => this.openApp('bank')]] },
+      { id: 'bag', name: 'Backpack', prop: 'daily_bag', fixed: true,
+        sub: `${inv?.list().reduce((n, item) => n + item.count, 0) ?? 0} items · ${inv?.stacks.length ?? 0}/${inv?.capacity ?? 40} slots used · identical items stack`, acts: [] },
       { id: 'phone', name: 'Coast Phone', sub: 'What Up, Photos, Maps, the bank, the Herald, the weather', icon: 'phone', fixed: true, acts: [['Take it out', () => this.openApp(null)]] },
     ];
     const own = (inv?.list?.() ?? []).filter((it) => !it.fixed && !it.pocket && !fixed.some((f) => f.id === it.id));
@@ -149,23 +152,24 @@ export class InventoryUI {
     this.$('.inv-life .rows').innerHTML = c ? [['Self', c.self], ['Car', c.car], ['Carol', c.carol]].map(([n, v]) => `<div class="row"><span class="n">${n}</span><span class="g g${v.grade}">${v.grade}</span><span class="v">${esc(v.note)}</span></div>`).join('') : '';
     // stats
     if (life) {
-      const st = life.d.stats, km = (m) => `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`, fly = s.player?.flyScale ?? 1;
+      const st = life.d.stats, km = distanceLabel, fly = s.player?.flyScale ?? 1;
       const rows = [
         ['Public opinion', `${Math.round(life.opinion)} · ${life.mood}`],
         ['XP', `${life.d.xp} · level ${lv.level}, ${lv.into}/${lv.need} to the next`],
         ['Level ' + lv.level + ' (over base Hal)', levelLine(lv.level)],
         ['Second tier (3)', lv.level >= TIER2_LEVEL ? 'Energy Blast' : `opens at level ${TIER2_LEVEL}`],
         ['Constructs (total)', `${life.count('constructs')} made`],
-        ['Utility', `focus ${st.focus}, willpower ${st.willpower} of ${10}`],
-        ['Attack', `power ${st.power} of 10`],
-        ['Defense', `endurance ${st.endurance} of 10 · ${powers?.maxHealth ?? 100} health`],
+        ['Upgrades (K)', `${life.d.points} unspent · each rank out of ${MAX_STAT}`],
+        ['Utility ranks', `focus ${st.focus} · willpower ${st.willpower}`],
+        ['Combat ranks', `power ${st.power} · endurance ${st.endurance} · ${powers?.maxHealth ?? 100} HP`],
+        ['Travel ranks', `flight ${st.flight} · efficiency ${st.efficiency}`],
         ['Flight total', km(life.count('flown'))],
         ['Drive total', km(life.count('driven'))],
         ['Dates', `${life.dates} with Carol`],
         ['Speed (on current XP)', `${(7.5 * fly).toFixed(1)} m/s cruising, ${(19 * fly * (s.player?.boostScale ?? 1)).toFixed(0)} boosting`],
         ['Attack power', `×${(powers?.mods?.damage ?? 1).toFixed(2)} a blow`],
         ['Efficiency', `${Math.round((1 - (powers?.mods?.cost ?? 1)) * 100)}% less charge a construct`],
-        ['Public property destroyed', money(life.count('property'))],
+        ['City damage (free roam)', money(life.count('property'))],
       ];
       this.$('.inv-stats .rows').innerHTML = rows.map(([n, v]) => `<div class="row"><span class="n">${n}</span><span class="v">${esc(v)}</span></div>`).join('');
     }
@@ -189,9 +193,12 @@ export class InventoryUI {
     const inv = this.story.inventory;
     if (!inv) return [];
     const out = [];
+    if (it.key === 'flashlight') {
+      out.push([this.story.flashlight ? 'Switch off' : 'Switch on', () => { this.hide(); this.story.toggleFlashlight(); }]);
+    }
     const verb = it.kind === 'drink' ? 'Drink it' : it.kind === 'food' ? 'Eat it' : it.kind === 'medicine' ? 'Take it' : it.key === 'motoroil' ? 'Put it in the ’71' : 'Look at it';
     // (out of the screen first: eating's in his hands, in the world's time, which the screen has stopped)
-    if (inv.use) out.push([verb, () => { this.hide(); inv.use(it)?.catch?.(console.warn); }]);
+    if (inv.use && it.key !== 'flashlight') out.push([verb, () => { this.hide(); inv.use(it)?.catch?.(console.warn); }]);
     if (inv.hold) out.push(['Hold it', () => { this.hide(); inv.hold(it); }]);
     if (inv.drop && !it.fixed) out.push(['Leave it here', () => { inv.drop(it); this.sel = null; this.render(); }]);
     return out;

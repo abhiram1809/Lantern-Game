@@ -392,6 +392,13 @@ export class RingPowers {
   targetOf(body) { for (const t of this.targets) if (t.body === body) return t; return null; }
 
   // tell whoever is reading Hal (Sinestro, Atrocitus) what he just cast
+  // Count each successfully created construct once. Combat watchers only see
+  // selected attacks and must not react to a shield or an equipped blade.
+  addConstruct(obj) {
+    this.live.push(obj);
+    this.onConstruct?.();
+  }
+
   cast(id, data = {}) { for (const w of this.watchers) w.onCast?.(id, data); }
 
   // Damage a target and show the number where it was hit.
@@ -492,7 +499,7 @@ export class RingPowers {
       const held = input.down('Mouse0');
       if (held && !this.blast && this.cooldown <= 0) {
         if (this.burned) { if (input.hit('Mouse0')) { this.audio.denied(); this.hud.callout('Too hot', 'block'); } }
-        else if (this.spend(info.cost)) this.live.push((this.blast = new BlastConstruct(this)));
+        else if (this.spend(info.cost)) this.addConstruct((this.blast = new BlastConstruct(this)));
         else if (input.hit('Mouse0')) this.lowCharge();
       }
       if (this.blast) this.blast.firing = held;
@@ -501,7 +508,7 @@ export class RingPowers {
     if (id === 'gatling') {
       const held = input.down('Mouse0');
       if (held && !this.gatling && this.cooldown <= 0) {
-        if (this.spend(info.cost)) this.live.push((this.gatling = new GatlingConstruct(this)));
+        if (this.spend(info.cost)) this.addConstruct((this.gatling = new GatlingConstruct(this)));
         else if (input.hit('Mouse0')) this.lowCharge();
       }
       if (this.gatling) this.gatling.firing = held;
@@ -510,7 +517,7 @@ export class RingPowers {
     if (id === 'sword' || id === 'staff') {
       // the blade (or the staff) forms on the first click and stays in hand while it's armed
       if (input.hit('Mouse0')) {
-        if (!this.sword) { if (this.spend(info.cost)) this.live.push((this.sword = new SwordConstruct(this, id))); else this.lowCharge(); }
+        if (!this.sword) { if (this.spend(info.cost)) this.addConstruct((this.sword = new SwordConstruct(this, id))); else this.lowCharge(); }
         else this.sword.queue();
       }
       return;
@@ -548,7 +555,7 @@ export class RingPowers {
     this.cooldown = 0.6;
     const live = this.live.filter((c) => c instanceof BubbleTrap && !c.ending);
     if (live.length >= 4) live[0].expire();
-    this.live.push(new BubbleTrap(this, ent));
+    this.addConstruct(new BubbleTrap(this, ent));
     this.cast('bubble', { at: a.point.clone(), ent });
   }
 
@@ -592,7 +599,7 @@ export class RingPowers {
     this.hook.until = this.engine.time + 1.1;
     this.stats.strikes++;
     this.audio.punch();
-    this.live.push(new HookStrike(this, hookFrame(a.from, a.travel, a.dist, a.point.y, side)));
+    this.addConstruct(new HookStrike(this, hookFrame(a.from, a.travel, a.dist, a.point.y, side)));
     this.cast('fist', { side, at: a.point.clone(), radius: clamp(a.dist, ...HOOK.radius), target: a.target });
   }
 
@@ -602,7 +609,7 @@ export class RingPowers {
     this.castArm(_a.copy(a.point).setY(a.point.y + 3), 0.8);
     this.cooldown = 0.9;
     this.stats.strikes++;
-    this.live.push(new HammerStrike(this, a.point.clone(), a.travel.clone(), hammerScale(a.dist), a.body));
+    this.addConstruct(new HammerStrike(this, a.point.clone(), a.travel.clone(), hammerScale(a.dist), a.body));
   }
 
   raiseWall() {
@@ -611,7 +618,7 @@ export class RingPowers {
     this.cooldown = 0.7;
     this.stats.walls++;
     const wall = new WallConstruct(this, a.point.clone(), a.yaw);
-    this.live.push(wall);
+    this.addConstruct(wall);
     this.walls.push(wall);
     if (this.walls.filter((w) => !w.ending).length > 3) this.walls.find((w) => !w.ending).expire();
   }
@@ -620,7 +627,7 @@ export class RingPowers {
     const now = this.engine.time;
     this.shield = new HeldShield(this, { quick, parry: now - (this.lastRaise ?? -9) > PARRY_REST });
     this.lastRaise = now;
-    this.live.push(this.shield);
+    this.addConstruct(this.shield);
   }
 
   // The guard, whatever is armed: held on the right button or F, the shield goes up before Hal's
