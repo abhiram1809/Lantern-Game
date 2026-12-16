@@ -1,0 +1,30 @@
+name: Eleven v4 voice audition
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            src/story
+            tools
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - run: node tools/eleven-voices.mjs --render
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          VOICE_MAX_CHARS: '500'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eleven-v4-audition
+          path: voice-takes/
+          if-no-files-found: error
+          retention-days: 7

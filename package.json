@@ -14,6 +14,7 @@
     "props": "node tools/build-props.mjs",
     "parallax": "node tools/build-parallax.mjs",
     "people": "node tools/build-people.mjs",
+    "voices:eleven": "node tools/eleven-voices.mjs",
     "voices": "node tools/build-voices.mjs"
   },
   "dependencies": {

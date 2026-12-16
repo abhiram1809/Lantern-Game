@@ -1,0 +1,3 @@
+// Shared by the production packer and the character loader.
+export const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth', indigo1: 'indigo_1', nekron: 'nekron', arin: 'arin_sur', arinDead: 'arin_sur_dead' }; // (Part Nine's five and Part Ten's four, the user's: built and rigged, in their part's list as their chapters come)
+export const CORE_SCANS = ['models/hal_casual.glb', 'models/hal_lantern.glb', 'models/abin_sur.glb', 'anims/xbot.glb'];

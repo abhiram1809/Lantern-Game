@@ -24,6 +24,8 @@ jobs:
         env:
           npm_config_onnxruntime_node_install_cuda: skip
       - run: |
+          npm run voices:eleven
+          git grep -nE '(hal_casual|hal_lantern|abin_sur|kilowog|carol|xbot|nekron|sapphire|atrocitus|saint_walker|kor_crowd)\.glb' -- src | cut -c1-150 || true
           npm run build -- --base=/lantern/
           cp LICENSE dist/LICENSE.txt
           cp CREDITS.md dist/CREDITS.md

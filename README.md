@@ -1183,9 +1183,18 @@ built: its first four chapters.
   [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), rendered ahead of time
   (`npm run voices`) so the game only plays small MP3s. Each character has their own voice pitched to
   suit them: Hal a warm baritone, Sinestro lower and colder, Kilowog an octave-layered growl, the
-  Guardians a reverberant choir, Carol, Abin Sur, the ring's band-limited readout. Lines without a
-  clip fall back to the browser's speech synthesiser. `tools/voices.html` on the dev server
+  Guardians a reverberant choir, Carol, Abin Sur, the ring's band-limited readout. Browser speech for missing clips is opt-in. `tools/voices.html` on the dev server
   auditions them.
+
+### Lossless packaging and optional voice auditions
+
+The production build packs the voice index, MP3s that shrink, the city cast, character scans and core motion capture with gzip. Each compressed file must inflate to the exact original bytes. Identical MP3s share a content-based filename. Source assets stay in public/ for development.
+
+Run `npm run voices:eleven` for a free preview of the script and estimated cost. The six-line audition uses Eleven v4 via OpenRouter. To generate it, set OPENROUTER_API_KEY in the shell or a secret manager and run `npm run voices:eleven -- --render` with Node 24 and FFmpeg installed. This sends the selected lines to OpenRouter and incurs charges. The manual Eleven v4 voice audition workflow uses the same Actions secret and saves the takes for seven days.
+
+Set ONLY to comma-separated line IDs to change the selection. The initial cast covers ten speaker IDs. Uncast roles are rejected. VOICE_MAX_CHARS limits each selection to 500 characters by default, including delivery cues. A completed take is reused if its request and audio hash still match. Keep the API key out of client variables.
+
+Listen to the files in voice-takes/ before using them. To test the selected takes, run `VOICE_TAKES=voice-takes npm run build -- --base=/lantern/` and preview that build. The build checks the script and audio hashes, then uses the new timing and mouth curves for those clips. A normal build restores the original cast. Review voice use and attribution before publishing.
 
 ## Environment
 
