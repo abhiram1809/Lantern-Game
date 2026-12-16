@@ -1514,7 +1514,7 @@ export class Story {
     const plate = this.throwPlate();
     await wait(1.6);
     this.ringSay('ringDebris');
-    step(2, 'Strike', 'The fist swings in a hook: the ghost and its arc show where. Aim at the burning plate and <kbd>Click</kbd>; click again for a left hook and a third time for an uppercut.<br><span class="dim">Each hook takes 13% of the charge. Scroll to change the range; hooks reach 12 m.</span>');
+    step(2, 'Strike', 'The fist swings in a hook: the ghost and its arc show where. Aim at the burning plate and <kbd>Click</kbd>; click again for a left hook, a third time for an uppercut and a fourth for a two-fist smash.<br><span class="dim">Each hook takes 13% of the charge. Scroll to change the range; hooks reach 12 m.</span>');
     powers.markerTarget = { pos: plate.mesh.position, label: 'Burning debris' };
     await waitFor(() => plate.rested);
     await waitFor(() => plate.mesh.position.distanceTo(plate.rest) > 2.5);

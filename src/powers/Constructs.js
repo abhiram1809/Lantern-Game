@@ -5,7 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 // Every construct the ring can make, in wheel order (clockwise from the top). `cost` is ring charge
 // in percent per use, `drain` per second while held; `range` is [min, max] metres from Hal.
 export const CONSTRUCTS = [
-  { id: 'fist', name: 'Fist', kind: 'attack', cost: 13, damage: [42, 56, 69], range: [3, 12], desc: 'A giant fist swung in a hook across where you aim, hitting everything in its arc: a right, then a left, then a rising uppercut. Breaks a guard. Reaches 12 m.' },
+  { id: 'fist', name: 'Fist', kind: 'attack', cost: 13, damage: [42, 56, 69, 98], range: [3, 12], desc: 'A giant fist swung in a hook across where you aim, hitting everything in its arc: a right, a left, a rising uppercut and a two-fist smash. Breaks a guard. Reaches 12 m.' },
   { id: 'gatling', name: 'Gatling', kind: 'attack', cost: 1, perShot: 0.12, rate: 14, damage: 6, range: [2, 45], desc: 'Rotary cannon. Hold to spin up and fire. Reaches 45 m.' },
   { id: 'sword', name: 'Sword', kind: 'attack', cost: 3, perSwing: 0.8, damage: 24, range: [0, 5], desc: 'A blade of light. Click to cut; click in rhythm for a three-cut combo. Lunges at a target you aim at.' },
   { id: 'staff', name: 'Staff', kind: 'attack', cost: 3, perSwing: 0.7, damage: 18, range: [0, 5], desc: 'A quarterstaff of light, in both hands. Wide sweeps that knock people back without cutting them: for a crowd. Click in rhythm for the combo.' },

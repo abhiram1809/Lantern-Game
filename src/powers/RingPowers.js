@@ -16,7 +16,7 @@ const FACE = new THREE.Vector3(0, 0, 1);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const GUARD_KEYS = ' &nbsp; <b>Right-click</b> / <b>F</b> guard';
 const KEYS = {
-  fist: `<b>Click</b> right hook → left hook → uppercut${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
+  fist: `<b>Click</b> right hook → left hook → uppercut → double smash${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
   shield: '<b>Hold click</b> raise &nbsp; <b>Q</b> holster',
   wall: `<b>Click</b> place &nbsp; <b>Scroll</b> range${GUARD_KEYS}`,
   gatling: `<b>Hold click</b> fire${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
@@ -92,7 +92,7 @@ export class RingPowers {
     this.path.frustumCulled = false;
     this.aim = { active: false, point: new THREE.Vector3(), end: new THREE.Vector3(), dir: new THREE.Vector3(), from: new THREE.Vector3(), travel: new THREE.Vector3(), dist: 0, valid: false, body: null, target: null, water: false, yaw: 0, base: 0 };
     this.aimFilter = (c) => !this.bounds?.has(c.handle) && !this.player.ignore.has(c.handle);
-    this.hook = { next: 'R', until: 0, queued: false }; // the hook combo: which hand next, and until when the left follows
+    this.hook = { next: 'R', until: 0, queued: false }; // combo stage and expiry
     this.healDelay = 4; // health comes back this long after the last hurt, at this rate (a boss fight sets them slower)
     this.healRate = 8;
     this.watchers = new Set(); // opponents reading what Hal casts: { onCast(id, data) }
@@ -467,6 +467,17 @@ export class RingPowers {
       gh.visible = true;
       gh.userData.u.uTime.value = t;
       gh.userData.valid(a.valid);
+      if (side === 'S') {
+        const point = smashPoint(this,a);
+        for (const hand of [g,this.ghost.fistL]) {
+          hand.visible = true;
+          hand.userData.valid(a.valid);
+          hand.userData.u.uTime.value = t;
+          placeSmash(hand,point,a.travel,hand === g ? -1 : 1,1,1,0);
+        }
+        this.hud.setReticle({ valid:a.valid, label:a.valid ? 'Double smash' : 'Low charge' });
+        return;
+      }
       const H = hookFrame(a.from, a.travel, a.dist, a.point.y, side);
       H.at(0, gh);
       const p = this.path.geometry.attributes.position;
@@ -549,7 +560,7 @@ export class RingPowers {
       return;
     }
     if (id === 'fist') {
-      // a click while the right hook is still going is kept for the left (the combo)
+      // buffer one tap during recovery
       if (input.hit('Mouse0')) this.hook.queued = true;
       if (!this.hook.queued || this.cooldown > 0) return;
       this.hook.queued = false;
@@ -609,17 +620,23 @@ export class RingPowers {
     this.armTimer = hold;
   }
 
-  // which hand throws the next hook: the left only straight after a right
+  // Next strike in the chain. A pause resets to the right hook.
   hookSide() { return this.engine.time < this.hook.until ? this.hook.next : 'R'; }
 
   throwHook() {
     const a = this.aim, side = this.hookSide(), p = this.player;
     p.turnTo(Math.atan2(a.travel.x, a.travel.z), 14);
-    this.cooldown = side === 'U' ? .84 : side === 'R' ? .34 : .39;
-    this.hook.next = side === 'R' ? 'L' : side === 'L' ? 'U' : 'R';
+    this.cooldown = side === 'S' ? .94 : side === 'U' ? .46 : side === 'R' ? .34 : .39;
+    this.hook.next = side === 'R' ? 'L' : side === 'L' ? 'U' : side === 'U' ? 'S' : 'R';
     this.hook.until = this.engine.time + 1.05;
     this.stats.strikes++;
     this.audio.punch();
+    if (side === 'S') {
+      const smash = new DoubleSmash(this,a);
+      this.addConstruct(smash);
+      this.cast('fist', { side:'both', smash:true, at:smash.point.clone(), radius:a.dist, target:a.target });
+      return;
+    }
     this.addConstruct(new HookStrike(this, hookFrame(a.from, a.travel, a.dist, a.point.y, side)));
     this.cast('fist', { side: side === 'U' ? 'R' : side, uppercut: side === 'U', at: a.point.clone(), radius: clamp(a.dist, ...HOOK.radius), target: a.target });
   }
@@ -1035,7 +1052,7 @@ const UPPER_HAND = [
   [.7,[-.22,1.37,.2],[0,0,0]],
 ];
 
-class HookStrike {
+class FistArm {
   constructor(P, H) {
     Object.assign(this, { P, H });
     const left = H.side === 'L';
@@ -1044,13 +1061,6 @@ class HookStrike {
     this.mesh.userData.set('uForm', 0);
     this.beam = createBeam(0.035);
     P.scene.add(this.mesh, this.beam);
-    this.t = 0;
-    this.k = 0; // time through the whole punch (the arm's keys)
-    this.state = 'wind';
-    this.th = H.th0;
-    this.hits = new Set();
-    this.landed = 0;
-    this.damage = constructInfo('fist').damage[H.upper ? 2 : left ? 1 : 0];
     this.ring = new THREE.Vector3();
     this.wrist = new THREE.Vector3();
     this.push = new THREE.Vector3();
@@ -1061,6 +1071,36 @@ class HookStrike {
     P.armTimer = 0;
     P.hooks ??= {};
     P.hooks[side] = P.hooks.last = this; // (the newest hook owns its arm, and the chest)
+  }
+
+  dispose() {
+    const p = this.P.player;
+    this.mesh.removeFromParent();
+    this.beam.removeFromParent();
+    // Only the fist geometry is shared between casts.
+    for (const part of this.mesh.children) part.material.dispose();
+    this.beam.geometry.dispose();
+    this.beam.material.dispose();
+    const H = this.P.hooks;
+    if (H[this.side] === this) {
+      if (this.side !== 'R' || !this.P.shield) p.animator.reach(this.side, null, { rate: 8 });
+      H[this.side] = null;
+    }
+    if (H.last === this) { p.animator.lean.yaw = 0; p.animator.punch = null; H.last = null; }
+  }
+}
+
+class HookStrike extends FistArm {
+  constructor(P,H) {
+    super(P,H);
+    const left = this.side === 'L';
+    this.t = 0;
+    this.k = 0; // time through the whole punch (the arm's keys)
+    this.state = 'wind';
+    this.th = H.th0;
+    this.hits = new Set();
+    this.landed = 0;
+    this.damage = constructInfo('fist').damage[H.upper ? 2 : left ? 1 : 0];
     H.at(this.th, this.mesh);
   }
 
@@ -1213,17 +1253,120 @@ class HookStrike {
     }, { life: 0.5, size: [0.08, 0], color: [[1.2, 5, 2, 1], [0.1, 1.2, 0.4, 0]] });
   }
 
-  dispose() {
-    const p = this.P.player;
-    this.mesh.removeFromParent();
-    this.beam.removeFromParent();
-    const H = this.P.hooks;
-    if (H[this.side] === this) {
-      if (this.side !== 'R' || !this.P.shield) p.animator.reach(this.side, null, { rate: 8 });
-      H[this.side] = null;
-    }
-    if (H.last === this) { p.animator.lean.yaw = 0; p.animator.punch = null; H.last = null; }
+}
+
+// A single committed strike owns both arms. Freeze the aim on cast so a dodge can escape it.
+function smashPoint(P,a) {
+  const point = a.point.clone();
+  const floor = Math.max(P.ground(point.x,point.z), P.water ?? WATER);
+  point.y = point.y - floor <= 2.6 ? floor : point.y - .85;
+  return point;
+}
+
+// Local +Z points out of the knuckles. Draw wide, lift, then close the gap at the floor.
+function placeSmash(mesh,point,dir,sign,lift,drop,rebound) {
+  const scale = 1.25 + .55 * lift;
+  _hx.crossVectors(UP,dir).normalize();
+  mesh.position.copy(point).addScaledVector(_hx,sign * (1.05 + .74*lift - .86*drop))
+    .addScaledVector(dir,-1.15*(1-drop) + .38*Math.sin(Math.PI*drop));
+  mesh.position.y += .535*scale + (1.35+2.45*lift)*(1-drop) + rebound;
+  mesh.quaternion.setFromRotationMatrix(_hm.makeBasis(_hx,UP,dir));
+  mesh.rotateX(.18 - .66*lift + 2.05*drop);
+  mesh.rotateZ(sign * (.48 - .38*drop));
+  mesh.scale.setScalar(scale);
+}
+
+const SMASH_HAND = [
+  [0,[.24,1.34,.24],[0,0,0]], [.12,[.49,1.62,.17],[0,.09,.08]],
+  [.27,[.17,2.07,.03],[0,0,-.23]], [.38,[.13,1.74,.55],[0,.05,.09]],
+  [.47,[.15,.81,.62],[0,.245,.65]], [.57,[.17,.85,.59],[0,.22,.6]],
+  [.73,[.27,1.11,.43],[0,.09,.19]], [.91,[.22,1.38,.22],[0,0,0]],
+];
+
+class DoubleSmash {
+  constructor(P,a) {
+    this.P = P;
+    this.point = smashPoint(P,a);
+    this.dir = a.travel.clone();
+    this.arms = ['L','R'].map(side => new FistArm(P,{side}));
+    this.t = 0;
   }
+
+  update(dt,time) {
+    const P = this.P, player = P.player;
+    if (!this.landed && (player.offBalance || (P.shield && !P.shield.ending))) {
+      this.done = true;
+      return;
+    }
+    const prev = this.t, t = this.t += dt;
+    const lift = smooth(0,.27,t), drop = clamp((t-.27)/.2) ** 2;
+    const form = smooth(0,.13,t) * (1-smooth(.62,.91,t));
+    const [hand,[,dip,pitch]] = sampleSwing(SMASH_HAND,t);
+    player.rig.root.updateMatrixWorld(true);
+    if (prev < .27 && t >= .27) P.audio.whoosh(1,.72);
+    for (const arm of this.arms) {
+      const sign = arm.side === 'L' ? 1 : -1;
+      arm.hand.set(sign*hand[0],hand[1],hand[2]).applyMatrix4(player.rig.root.matrixWorld);
+      placeSmash(arm.mesh,this.point,this.dir,sign,lift,drop,.32*smooth(.54,.86,t));
+      arm.mesh.userData.set('uTime',time);
+      arm.mesh.userData.set('uForm',form);
+      if (t < .1) P.formSparks(arm.id,arm.mesh,8);
+      arm.beam.userData.u.uTime.value = time;
+      arm.beam.userData.u.uOpacity.value = form;
+      arm.wrist.set(0,0,-1.15).applyQuaternion(arm.mesh.quaternion).multiplyScalar(arm.mesh.scale.x).add(arm.mesh.position);
+      arm.beam.userData.span(arm.hand,arm.wrist);
+    }
+    if (P.hooks.last === this.arms[1]) {
+      player.animator.lean.yaw = 0;
+      const pose = player.animator.punch ??= {};
+      Object.assign(pose,{ turn:0, roll:0, side:'both', dip:player.flying ? 0 : dip, pitch });
+    }
+    if (!this.landed && t >= .47) {
+      this.landed = true;
+      this.land();
+    }
+    if (t >= .91) this.done = true;
+  }
+
+  land() {
+    const P = this.P, point = this.point;
+    const down = this.dir.clone().multiplyScalar(.32).add(DOWN).normalize();
+    const radius = 3.3;
+    // Resolve targets once, including story actors without dynamic bodies.
+    for (const tg of P.targets) {
+      if (!tg.alive) continue;
+      const delta = tg.position.clone().sub(point);
+      const r = tg.radius ?? .4;
+      if (delta.y < -r || delta.y > 3.25+r) continue;
+      delta.y = 0;
+      const distance = delta.length();
+      if (distance > radius+r) continue;
+      const direct = distance <= 1.45+r;
+      const force = direct ? down : delta.normalize().addScaledVector(UP,.17).normalize();
+      const damage = direct ? constructInfo('fist').damage[3] : 14 + 32*clamp(1-distance/radius);
+      // Use the existing overhead heavy reaction and guard rules for direct hits.
+      const dealt = P.dealDamage(tg,damage,tg.position,force,direct ? 'hammer' : 'hook');
+      if (dealt > 0 && tg.body?.isDynamic()) P.shove(tg.body,force,tg.position,direct ? 1.65 : .65);
+    }
+    for (const {body} of P.physics.dynamics) {
+      if (P.targetOf(body)) continue;
+      const at = body.translation(), out = new THREE.Vector3().copy(at).sub(point);
+      const d = out.length();
+      if (d < radius) P.shove(body,out.setY(.45).normalize(),at,1.4*(1-d/radius));
+    }
+    P.hitStop = .155;
+    P.director.shake(.66,.42);
+    P.input.rumble(.95,.8,180);
+    P.audio.impact(1.9);
+    P.flash.position.copy(point).addScaledVector(UP,.65);
+    P.flash.intensity = 18;
+    P.live.push(new Shockwave(P,point.clone().addScaledVector(UP,.07),UP,radius,.46));
+    if (point.y <= (P.water ?? WATER) + .02) P.splashFx(point,1.5);
+    else if (point.y <= P.ground(point.x,point.z)+.12) P.dustFx(point,48,4.5);
+    for (const arm of this.arms) P.formSparks(arm.id,arm.mesh,36);
+  }
+
+  dispose() { for (const arm of this.arms) arm.dispose(); }
 }
 
 // The hammer: it forms raised over the point, its handle leaning back toward Hal, and comes down

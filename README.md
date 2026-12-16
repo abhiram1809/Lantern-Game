@@ -119,7 +119,7 @@ Once the ring is charged (after the oath):
 | --- | --- |
 | 4 | Construct wheel: time stops; move the mouse to a construct and click (or hold 4 and let go) |
 | 3 | The ring's second tier (from level 10): the **Energy Blast**, a beam held on the left button that hits hard, drinks the charge and burns the ring out in a couple of seconds (the bar under the reticle); let it cool. 3 again puts it away |
-| Left click | Use the armed construct: right hook, left hook, uppercut on three clicks, place a wall, cut with the sword (click in rhythm for a three-cut combo); hold to keep the shield up or to fire the gatling |
+| Left click | Use the armed construct: right hook, left hook, uppercut and double smash on four clicks, place a wall, cut with the sword (click in rhythm for a three-cut combo); hold to keep the shield up or to fire the gatling |
 | Right click or F (hold) | Guard: the shield comes up whatever is armed, and goes down when you let go. Raised just as a blow lands, it **parries**. A left click behind it drops it and strikes |
 | Scroll | Change the construct's range |
 | Q | Holster the construct |
@@ -191,7 +191,8 @@ or a tutorial, and at the next chapter. Part Five's walk out to the prototype (t
 again after a crash) can be skipped the first time too. In free roam a voyage between worlds is skippable once you've
 flown that route, and anything an interaction starts once you've seen it.
 
-**Fist combo** — Click or tap RT three times in rhythm for a right hook, left hook and rising uppercut.
+**Fist combo** — Click or tap RT four times in rhythm for a right hook, left hook, rising uppercut and double smash.
+Both fists rise overhead and crash down together. Aim where the opponent will land. Nearby enemies take a weaker shockwave hit.
 Each costs 13 charge. The preview follows the next swing. Pause for just over a second to reset.
 
 **Guard and counter** — Face the attack and raise the shield with right click, F or LT just before contact.
@@ -422,7 +423,7 @@ For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#l
    treeline and land. After the end card you can keep exploring as Green Lantern.
 
 Constructs: **Fist** (attack, 3 to 12 m: a giant fist swung in a hook through where you aim,
-hitting everything in its arc; click again for the left hook and once more for an uppercut; 13% of the charge
+hitting everything in its arc; click again for the left hook then follow the uppercut with a two-fist smash; 13% of the charge
 a hook), **Shield** (defense, held; also the guard on right click or F, and a parry when raised
 just in time), **Wall** (defense, placed
 where you aim, stands 20 s), **Gatling** (attack, learned from Kilowog: hold to spin up and fire,
