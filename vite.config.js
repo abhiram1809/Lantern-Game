@@ -1,3 +1,4 @@
+import { packAssets } from './tools/pack-assets.mjs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -30,6 +31,7 @@ const omitVoiceCache = {
   writeBundle({ dir }) {
     if (dir && resolve(dir) !== resolve('public')) {
       rmSync(resolve(dir, 'voices/build.json'), { force: true });
+      packAssets(dir);
     }
   },
 };

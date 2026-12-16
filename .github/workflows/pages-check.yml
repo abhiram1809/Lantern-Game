@@ -74,6 +74,25 @@ jobs:
             await page.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType:'text/css', body:''}));
             await page.goto('http://127.0.0.1:8080/lantern/');
             await page.waitForFunction(() => window.__game?.engine, null, { timeout: 120000 });
+            console.log('Voice decode', await page.evaluate(async () => {
+              const unpack = async name => {
+                const r = await fetch(name);
+                if (!r.ok) throw Error(name);
+                return name.endsWith('.pack') ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : r;
+              };
+              const { lines } = await (await unpack('voices/manifest.pack')).json();
+              const ctx = new OfflineAudioContext(1, 48000, 48000);
+              for (const key of ['home1','sin2','carol1']) {
+                const clip = lines[key];
+                const audio = await ctx.decodeAudioData(await (await unpack(clip.file)).arrayBuffer());
+                if (!audio.duration || Math.abs(audio.duration-clip.dur) > .15) throw Error('Duration '+key);
+              }
+              const { people } = await (await unpack('models/people/people.json')).json();
+              const name = Object.keys(people)[0];
+              const model = await (await unpack('models/people/'+name+'.glb.pack')).arrayBuffer();
+              if (new DataView(model).getUint32(0,true) !== 0x46546c67) throw Error('Bad avatar');
+              return [Object.keys(lines).length, name, model.byteLength];
+            }));
             const stats = await page.evaluate(() => {
               const e = window.__game.engine;
               for (const dream of [0, 1, 0]) {

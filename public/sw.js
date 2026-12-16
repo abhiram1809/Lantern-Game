@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)
       || !ASSETS.test(url.pathname.slice(SCOPE.length))) return;
   // the indexes (the voices' manifest) from the network every time: a stale one pointed new lines at nothing
-  if (url.pathname.endsWith('.json')) return;
+  if (url.pathname.endsWith('.json') || url.pathname.endsWith('/voices/manifest.pack')) return;
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     // (a server answers a file it hasn't got with its index page, 200 and HTML: never keep that as the asset, and drop
     // one kept before this rule, so a model asked for before it was built loads once it is)
