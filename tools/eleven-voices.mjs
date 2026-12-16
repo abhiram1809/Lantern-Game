@@ -10,22 +10,22 @@ const model = direct ? 'eleven_v4' : 'elevenlabs/eleven-v4';
 const envName = direct ? 'ELEVENLABS_API_KEY' : 'OPENROUTER_API_KEY';
 // ElevenLabs Infinity voices for the direct endpoint.
 const voiceIds = {
-  will:'7QN34D2r3hCNwbOYIeK0', callum:'fs2OqxduwXgp9foh2xjK', george:'6WwXjDDEMyNmFG95zycZ',
-  harry:'10NkTYmU7tSz3Kkl3Lex', lily:'22N9cF8z0o7y23njdyaY', bill:'FrS6cKLB1wg4WYgPa9GW',
+  roger:'gOupLcAkjEnguROwi4oS', callum:'fs2OqxduwXgp9foh2xjK', george:'6WwXjDDEMyNmFG95zycZ',
+  harry:'10NkTYmU7tSz3Kkl3Lex', lily:'22N9cF8z0o7y23njdyaY', brian:'8dEUmyPMdDdK91vboYih',
 };
 const cast = {
-  hal:'will', thought:'will', larfleeze:'callum', sinestro:'george',
-  hand:'harry', dhand:'harry', scar:'lily', nekron:'bill',
+  hal:'roger', thought:'roger', larfleeze:'callum', sinestro:'george',
+  hand:'harry', dhand:'harry', scar:'lily', nekron:'brian',
 };
 const audition = ['home1','larOk1','sin3','handW2','scarWh1','nekNk2'];
 const direction = {
-  home1:'[wryly]', halHurt:'[concerned]', halYes:'[hesitates]', oath4:'[shouts]',
-  sin2:'[quietly, with contempt]', sin3:'[dryly]', sin4:'[coldly]',
+  home1:'[mature, weary, wry]', halHurt:'[concerned]', halYes:'[hesitates]', oath4:'[shouts]',
+  sin2:'[quietly, with contempt]', sin3:'[commanding, contemptuous]', sin4:'[coldly]',
   larOk1:'[raspy, furious]', larOk6:'[stunned]', larOk7:'[softly]', larOk8:'[sadly]',
   larOk16:'[bitter laugh]', larOk17:'[panicked]', larAo3:'[pleading]', larLz6:'[curious]',
   handW2:'[softly]', handW5:'[calling out]', handNk1:'[reverently]', handWt1:'[panicking]', handWt2:'[terrified]',
   scarWh1:'[coldly]', scarNk2:'[mocking]', scarEt1:'[reverently]',
-  nekNk2:'[deep, slow]', nekNk4:'[commanding]', nekEt6:'[quietly]', nekWt3:'[incredulous]',
+  nekNk2:'[very low, resonant, slow]', nekNk4:'[commanding]', nekEt6:'[quietly]', nekWt3:'[incredulous]',
 };
 function delivery(key,line) {
   if (line.style === 'whisper') return '[whispers]';
@@ -34,18 +34,32 @@ function delivery(key,line) {
   switch (line.who) {
     case 'thought': return '[quietly]';
     case 'hal': return shout ? '[urgent]' : '';
-    case 'sinestro': return shout ? '[sharply]' : '[measured]';
+    case 'sinestro': return shout ? '[sharply]' : '[commanding]';
     case 'larfleeze': return /^larOk(9|1[0-5])$/.test(key) ? '[wistfully]' : shout ? '[snarling]' : '[raspy]';
     case 'hand': return '[softly]';
     case 'dhand': return '[slow, hollow]';
     case 'scar': return '[cold, calm]';
-    case 'nekron': return '[deep, slow]';
+    case 'nekron': return '[very low, resonant, slow]';
   }
 }
 const args = new Set(process.argv.slice(2));
 const render = args.has('--render');
 const selected = Object.keys(LINES).filter(k => !LINES[k].alien && Object.hasOwn(cast,LINES[k].who));
-const ids = [...new Set(process.env.ONLY?.split(',').map(k=>k.trim()) ?? (args.has('--cast') ? selected : audition))];
+let ids = [...new Set(process.env.ONLY?.split(',').map(k=>k.trim()) ?? (args.has('--cast') ? selected : audition))];
+// Resume from the checked-in takes without billing twice for identical speaker/text.
+if (args.has('--remaining')) {
+  if (!args.has('--cast') || process.env.ONLY) throw Error('Use --remaining with --cast and no ONLY');
+  const {lines} = JSON.parse(readFileSync(new URL('../public/voices/manifest.json', import.meta.url), 'utf8'));
+  const seen = new Set();
+  ids = ids.filter(k => {
+    const clip = lines[k];
+    if (!clip || clip.text !== LINES[k].text || clip.who !== LINES[k].who) throw Error('Stale dialogue '+k);
+    const signature = JSON.stringify([clip.who,clip.text]);
+    if (clip.directed || seen.has(signature)) return false;
+    seen.add(signature);
+    return true;
+  });
+}
 const folder = resolve(process.env.VOICE_TAKES || 'voice-takes');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const jobs = ids.map(key => {
@@ -154,3 +168,4 @@ function fromAlignment({audio_base64,alignment}) {
   }
   return {audio:audio_base64,words};
 }
+
