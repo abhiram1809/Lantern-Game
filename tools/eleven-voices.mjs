@@ -5,38 +5,67 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LINES } from '../src/story/lines.js';
 
-const model = 'elevenlabs/eleven-v4';
+const direct = process.argv.includes('--direct');
+const model = direct ? 'eleven_v4' : 'elevenlabs/eleven-v4';
+const envName = direct ? 'ELEVENLABS_API_KEY' : 'OPENROUTER_API_KEY';
+// ElevenLabs Infinity voices for the direct endpoint.
+const voiceIds = {
+  will:'7QN34D2r3hCNwbOYIeK0', callum:'fs2OqxduwXgp9foh2xjK', george:'6WwXjDDEMyNmFG95zycZ',
+  harry:'10NkTYmU7tSz3Kkl3Lex', lily:'22N9cF8z0o7y23njdyaY', bill:'FrS6cKLB1wg4WYgPa9GW',
+};
 const cast = {
-  hal:'brian', thought:'brian', carol:'sarah', carolThought:'sarah', sinestro:'george',
-  kilowog:'adam', ring:'alice', dad:'roger', tom:'will', guardian:'daniel',
+  hal:'will', thought:'will', larfleeze:'callum', sinestro:'george',
+  hand:'harry', dhand:'harry', scar:'lily', nekron:'bill',
 };
+const audition = ['home1','larOk1','sin3','handW2','scarWh1','nekNk2'];
 const direction = {
-  home1:'[sighs]', halHurt:'[concerned]', oath4:'[shouts]', carol1:'[dryly]',
-  sin2:'[quietly, with contempt]', kwBack:'[chuckles]',
+  home1:'[wryly]', halHurt:'[concerned]', halYes:'[hesitates]', oath4:'[shouts]',
+  sin2:'[quietly, with contempt]', sin3:'[dryly]', sin4:'[coldly]',
+  larOk1:'[raspy, furious]', larOk6:'[stunned]', larOk7:'[softly]', larOk8:'[sadly]',
+  larOk16:'[bitter laugh]', larOk17:'[panicked]', larAo3:'[pleading]', larLz6:'[curious]',
+  handW2:'[softly]', handW5:'[calling out]', handNk1:'[reverently]', handWt1:'[panicking]', handWt2:'[terrified]',
+  scarWh1:'[coldly]', scarNk2:'[mocking]', scarEt1:'[reverently]',
+  nekNk2:'[deep, slow]', nekNk4:'[commanding]', nekEt6:'[quietly]', nekWt3:'[incredulous]',
 };
+function delivery(key,line) {
+  if (line.style === 'whisper') return '[whispers]';
+  if (direction[key]) return direction[key];
+  const shout = line.text.includes('!');
+  switch (line.who) {
+    case 'thought': return '[quietly]';
+    case 'hal': return shout ? '[urgent]' : '';
+    case 'sinestro': return shout ? '[sharply]' : '[measured]';
+    case 'larfleeze': return /^larOk(9|1[0-5])$/.test(key) ? '[wistfully]' : shout ? '[snarling]' : '[raspy]';
+    case 'hand': return '[softly]';
+    case 'dhand': return '[slow, hollow]';
+    case 'scar': return '[cold, calm]';
+    case 'nekron': return '[deep, slow]';
+  }
+}
 const args = new Set(process.argv.slice(2));
 const render = args.has('--render');
-const ids = [...new Set(process.env.ONLY?.split(',').map(k=>k.trim()) ?? Object.keys(direction))];
+const selected = Object.keys(LINES).filter(k => !LINES[k].alien && Object.hasOwn(cast,LINES[k].who));
+const ids = [...new Set(process.env.ONLY?.split(',').map(k=>k.trim()) ?? (args.has('--cast') ? selected : audition))];
 const folder = resolve(process.env.VOICE_TAKES || 'voice-takes');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const jobs = ids.map(key => {
   const line = LINES[key];
   if (!/^\w+$/.test(key) || !line || line.alien || !cast[line.who]) throw Error('No casting for '+key);
-  const cue = direction[key] ?? (line.who.endsWith('hought') ? '[quietly]' : '');
+  const cue = delivery(key,line);
   const input = [cue,line.text].filter(Boolean).join(' ');
-  const request = { model, voice:cast[line.who], input, response_format:'mp3',
+  const request = { model, voice:direct ? voiceIds[cast[line.who]] : cast[line.who], input, response_format:'mp3',
     timestamp_granularities:['word'], provider:{ only:['elevenlabs'] } };
   const id = hash(JSON.stringify(request));
   const stem = key+'-'+id.slice(0,12);
   return { key, line, request, id, file:stem+'.mp3', meta:join(folder,stem+'.json') };
 });
 const chars = jobs.reduce((sum,j)=>sum+[...j.request.input].length,0);
-console.log('Eleven v4',jobs.length,'lines,',chars,'characters, estimated USD', (chars*.00008).toFixed(4));
-console.log('All non-alien dialogue before delivery cues',Object.values(LINES).filter(l=>!l.alien).reduce((n,l)=>n+[...l.text].length,0),'characters');
+console.log('Eleven v4',jobs.length,'lines,',chars,'characters',direct ? '(direct ElevenLabs billing)' : 'estimated USD '+(chars*.00008).toFixed(4));
+console.log('Six roles including thoughts and risen Hand',selected.length,'lines');
 if (!render) {
-  for (const j of jobs) console.log(j.key,j.line.who,j.request.voice,j.request.input);
+  for (const j of jobs.slice(0,10)) console.log(j.key,j.line.who,j.request.voice,j.request.input);
 } else {
-  if (!process.env.OPENROUTER_API_KEY) throw Error('Set OPENROUTER_API_KEY outside the game');
+  if (!process.env[envName]) throw Error('Set '+envName+' outside the game');
   const cap = Number(process.env.VOICE_MAX_CHARS ?? 500);
   if (!Number.isSafeInteger(cap) || chars > cap) throw Error('Selection exceeds VOICE_MAX_CHARS');
   if (spawnSync('ffmpeg',['-version']).status !== 0) throw Error('Install ffmpeg before rendering');
@@ -51,13 +80,18 @@ if (!render) {
         continue;
       }
     }
-    const res = await fetch('https://openrouter.ai/api/v1/audio/speech',{
+    const url = direct
+      ? 'https://api.elevenlabs.io/v1/text-to-speech/'+request.voice+'/with-timestamps?output_format=mp3_44100_128'
+      : 'https://openrouter.ai/api/v1/audio/speech';
+    const auth = direct ? {'xi-api-key':process.env[envName]} : {Authorization:'Bearer '+process.env[envName]};
+    const res = await fetch(url,{
       method:'POST', redirect:'error', signal:AbortSignal.timeout(120000),
-      headers:{ Authorization:'Bearer '+process.env.OPENROUTER_API_KEY,'Content-Type':'application/json' },
-      body:JSON.stringify(request),
+      headers:{ ...auth,'Content-Type':'application/json' },
+      body:JSON.stringify(direct ? {text:request.input,model_id:model} : request),
     });
-    if (!res.ok) throw Error(key+' OpenRouter HTTP '+res.status);
-    const data = await res.json();
+    if (!res.ok) throw Error(key+' '+model+' HTTP '+res.status);
+    const response = await res.json();
+    const data = direct ? fromAlignment(response) : response;
     if (!data.audio || !data.words?.length) throw Error(key+' missing audio or word timings');
     const bytes = Buffer.from(data.audio,'base64');
     const clip = analyse(line,bytes,data.words);
@@ -102,4 +136,21 @@ function analyse({who,text},bytes,timings) {
   }
   if (!words.length) throw Error('Cannot align subtitles');
   return { who,text,dur,end:Math.min(end,dur),words,mouth };
+}
+
+function fromAlignment({audio_base64,alignment}) {
+  if (!alignment) throw Error('Missing character alignment');
+  const {characters,character_start_times_seconds:start,character_end_times_seconds:end} = alignment;
+  const words = [];
+  let first = -1, inTag = false;
+  for (let i=0;i<=characters.length;i++) {
+    const c = characters[i] ?? ' ';
+    if (c === '[') inTag = true;
+    if (inTag || /\s/.test(c)) {
+      if (first !== -1) words.push({word:characters.slice(first,i).join(''),start:start[first],end:end[i-1]});
+      first = -1;
+    } else if (first === -1) first = i;
+    if (c === ']') inTag = false;
+  }
+  return {audio:audio_base64,words};
 }

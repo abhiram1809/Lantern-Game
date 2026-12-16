@@ -43,7 +43,7 @@ export function packAssets(dir) {
       const bytes = readFileSync(join(folder,take.file));
       if (createHash('sha256').update(bytes).digest('hex') !== take.sha256) throw Error('Invalid take '+key);
       writeFileSync(join(root,base.file),bytes);
-      Object.assign(base,{dur:take.dur,end:take.end,words:take.words,mouth:take.mouth});
+      Object.assign(base,{directed:true,dur:take.dur,end:take.end,words:take.words,mouth:take.mouth});
     }
     console.log('Voice overrides',Object.keys(takes).length);
   }

@@ -1,3 +1,4 @@
+import { connectDialogue } from './DialogueMix.js';
 // Spoken lines. Each line has a pre-rendered clip (public/voices, from a neural TTS model per
 // character: tools/build-voices.mjs), played through WebAudio with its word timings and a mouth
 // curve for the lip sync. A line with no clip (or before the manifest loads) falls back to the
@@ -45,10 +46,10 @@ export class Voice {
     this.ready = readAsset(assetUrl(`voices/${index}?v=${Date.now()}`), { cache:'no-store' })
       .then(bytes => JSON.parse(new TextDecoder().decode(bytes))).then((m) => {
       if (!m) return;
-      for (const line of Object.values(m.lines)) {
+      for (const [key,line] of Object.entries(m.lines)) {
         const raw = atob(line.mouth ?? ''), mouth = new Uint8Array(raw.length);
         for (let i = 0; i < raw.length; i++) mouth[i] = raw.charCodeAt(i);
-        this.clips.set(`${line.who}|${line.text}`, { ...line, mouth });
+        this.clips.set(`${line.who}|${line.text}`, { ...line, key, mouth });
       }
     }).catch(() => {}).finally(() => (this.loaded = true));
   }
@@ -95,7 +96,8 @@ export class Voice {
     const ctx = this.audio.ctx, src = ctx.createBufferSource(), out = ctx.createGain();
     src.buffer = buf;
     out.gain.value = 1;
-    src.connect(out).connect(this.audio.master);
+    const rate = connectDialogue(ctx,src,out,clip);
+    out.connect(this.audio.master);
     token.src = src;
     token.out = out;
     this.who = who;
@@ -112,7 +114,7 @@ export class Voice {
         // can never hold a scene up. Once it has run, its clock stands still while it's suspended
         // (a pause, or the moment a resume takes)
         if (ctx.state === 'running') ran = true;
-        const t = ran ? ctx.currentTime - t0 : (performance.now() - w0) / 1000;
+        const t = (ran ? ctx.currentTime - t0 : (performance.now() - w0) / 1000) * rate;
         // advance outside the call: `onWord?.(words[w++][0])` skips its arguments, w++ included,
         // when there is no listener, and the loop never ends
         while (w < words.length && words[w][1] <= t) { const c = words[w++][0]; onWord?.(c); }
@@ -176,11 +178,11 @@ export class Voice {
       if (!buf || h.stopped) { res(); return; }
       const src = (h.src = ctx.createBufferSource());
       src.buffer = buf;
-      src.connect(out);
+      h.rate = connectDialogue(ctx,src,out,clip);
       h.t0 = ctx.currentTime + 0.02;
       src.start(h.t0);
       const over = Math.min(buf.duration, (clip.end ?? buf.duration) + 0.1);
-      const tick = () => { if (h.stopped || (ctx.state === 'running' && ctx.currentTime - h.t0 >= over)) res(); else requestAnimationFrame(tick); };
+      const tick = () => { if (h.stopped || (ctx.state === 'running' && (ctx.currentTime - h.t0) * h.rate >= over)) res(); else requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
     }));
     return {
@@ -192,7 +194,7 @@ export class Voice {
       },
       mouth() {
         if (!h.src || h.stopped) return 0;
-        const f = Math.floor((ctx.currentTime - h.t0) * MOUTH_RATE);
+        const f = Math.floor((ctx.currentTime - h.t0) * h.rate * MOUTH_RATE);
         return f >= 0 && f < clip.mouth.length ? clip.mouth[f] / 255 : 0;
       },
       gain(v) { out.gain.setTargetAtTime(v, ctx.currentTime, 0.08); },

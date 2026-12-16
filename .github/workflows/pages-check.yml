@@ -25,7 +25,6 @@ jobs:
           npm_config_onnxruntime_node_install_cuda: skip
       - run: |
           npm run voices:eleven
-          git grep -nE '(hal_casual|hal_lantern|abin_sur|kilowog|carol|xbot|nekron|sapphire|atrocitus|saint_walker|kor_crowd)\.glb' -- src | cut -c1-150 || true
           npm run build -- --base=/lantern/
           cp LICENSE dist/LICENSE.txt
           cp CREDITS.md dist/CREDITS.md
@@ -108,6 +107,25 @@ jobs:
             if (errors.length || stats.lost || stats.error || !stats.programs) throw Error(JSON.stringify(errors).slice(0,800));
             await page.route('http://127.0.0.1:5173/test-city.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>City test</title>' }));
             await page.goto('http://127.0.0.1:5173/test-city.html');
+            console.log('Voice mix', await page.evaluate(async () => {
+              const { connectDialogue } = await import('/src/engine/DialogueMix.js');
+              const { LINES } = await import('/src/story/lines.js');
+              const levels = {};
+              for (const key of ['oath4','home2','larOk1','sin3','handW2','dhandWh2','scarWh1','nekNk2','carol1']) {
+                const ctx = new OfflineAudioContext(1, 24000*12, 24000);
+                const src = ctx.createBufferSource();
+                src.buffer = await ctx.decodeAudioData(await (await fetch('/voices/'+key+'.mp3')).arrayBuffer());
+                const rate = connectDialogue(ctx,src,ctx.destination,LINES[key]);
+                src.start();
+                const data = (await ctx.startRendering()).getChannelData(0);
+                let peak = 0;
+                for (const v of data) peak = Math.max(peak, Math.abs(v));
+                if (!(peak > .01 && peak <= 1.01 && rate > .9 && rate < 1.1)) throw Error(key+' peak '+peak);
+                if (key === 'carol1' && rate !== 1) throw Error('Other cast changed');
+                levels[key] = peak.toFixed(2);
+              }
+              return JSON.stringify(levels);
+            }));
             console.log('Bubble check', await page.evaluate(async () => (await import('/tools/bubble-smoke.js')).checkBubble()));
             console.log('Combat check', await page.evaluate(async () => (await import('/tools/combat-smoke.js')).checkCombat()));
             console.log('Inventory check', await page.evaluate(async () => (await import('/tools/inventory-smoke.js')).checkInventory()));
