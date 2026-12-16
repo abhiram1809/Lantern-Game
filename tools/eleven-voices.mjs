@@ -89,7 +89,11 @@ if (!render) {
       headers:{ ...auth,'Content-Type':'application/json' },
       body:JSON.stringify(direct ? {text:request.input,model_id:model} : request),
     });
-    if (!res.ok) throw Error(key+' '+model+' HTTP '+res.status);
+    if (!res.ok) {
+      const err = await res.json().catch(()=>({}));
+      const code = err.detail?.status ?? err.error?.code ?? 'unknown';
+      throw Error(key+' '+model+' HTTP '+res.status+' '+(/^[a-z_]{1,50}$/.test(code)?code:'unknown'));
+    }
     const response = await res.json();
     const data = direct ? fromAlignment(response) : response;
     if (!data.audio || !data.words?.length) throw Error(key+' missing audio or word timings');

@@ -1,18 +1,12 @@
 name: Eleven v4 voice audition
 on:
-  workflow_dispatch:
-    inputs:
-      provider:
-        type: choice
-        description: Provider that issued the key
-        options:
-          - elevenlabs
-          - openrouter
-        required: true
+  push:
+    branches: [codex/audition-b3f7aaa8]
 permissions:
   contents: read
 jobs:
   audition:
+    if: github.event.head_commit.message == 'Audition six selected voices once' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,17 +20,12 @@ jobs:
         with:
           node-version: '24'
       - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
-      - if: inputs.provider == 'elevenlabs'
-        run: node tools/eleven-voices.mjs --render --direct
+      - run: node tools/eleven-voices.mjs --render --direct
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           VOICE_MAX_CHARS: '500'
-      - if: inputs.provider == 'openrouter'
-        run: node tools/eleven-voices.mjs --render
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          VOICE_MAX_CHARS: '500'
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: eleven-v4-audition
           path: voice-takes/
