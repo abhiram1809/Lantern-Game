@@ -147,7 +147,7 @@ function fill(ctx, F, s, o, t) {
 function roomFor(F, uc, vbase, roomW, roomH, depth, kind, lit) {
   const c = V(uc, vbase, 0).applyMatrix4(F);
   const N = V(0, 0, 1).transformDirection(F), T = new THREE.Vector3().crossVectors(_up, N).normalize();
-  return { cell: [c.dot(T) - roomW / 2, c.y, roomW, roomH], room: [depth, Math.random() * 100, kind, lit] };
+  return { cell: [c.dot(T) - roomW / 2, c.y, roomW, roomH], room: [depth, 100 * (0.5 + 0.5 * Math.sin(c.x * 12.93 + c.z * 37.71 + c.y * 7.17)), kind, lit] };
 }
 
 function window_(ctx, F, s, o, t) {
@@ -181,6 +181,23 @@ function window_(ctx, F, s, o, t) {
     ac.rotation.setFromRotationMatrix(F);
     ac.rotation.y += Math.PI; // its front (the grille) out of the wall
     ctx.objects.push({ o: ac, kind: 'ac' });
+  } else if (!ctx.props && o.v > 2.9 && o.w >= 0.95 && !o.bars) {
+    // Streamed apartments use the existing near batches. No additional props,
+    // colliders or draws per window. Leave the pavement and doorways clear.
+    const x = o.u + o.w / 2, y = o.v, seed = room.room[1] / 100;
+    if (o.ac && seed > 0.25) {
+      batch.add('metal', box(x - 0.38, y + 0.05, z, x + 0.38, y + 0.46, 0.42), F, seed > 0.7 ? 0xa59e8e : 0xd4d2c8);
+      batch.add('metal', box(x - 0.33, y + 0.1, 0.418, x + 0.33, y + 0.4, 0.43), F, 0x383d3d);
+      for (const dy of [0.18, 0.27, 0.36]) batch.add('metal', box(x - 0.34, y + dy, 0.425, x + 0.34, y + dy + 0.025, 0.46), F, 0x969990);
+    } else if (seed < 0.14 && !o.pic && o.sill !== false) {
+      const half = Math.min(0.7, o.w * 0.48);
+      batch.add('paint', box(x - half, y - 0.2, 0, x + half, y + 0.035, 0.31), F, seed < 0.07 ? 0x944f36 : 0x43564f);
+      batch.add('paint', box(x - half - 0.02, y + 0.015, 0, x + half + 0.02, y + 0.07, 0.335), F, 0xb0805e);
+      for (const i of [-1, 0, 1]) {
+        const g = new THREE.IcosahedronGeometry(0.2, 0).scale(half * 1.95, 0.65 + 0.3 * Math.sin(seed * 80 + i), 0.85);
+        batch.add('paint', g.translate(x + i * half * 0.6, y + 0.11, 0.18), F, i === 0 ? 0x617c38 : 0x385432);
+      }
+    }
   }
 }
 
@@ -215,8 +232,53 @@ function entry(ctx, F, s, o, t) {
 
 // A shop front: the opening glazed from a kick plate up, mullions and a transom, a door, the sign
 // board over it, and whatever it wears: an awning, a tiled pent roof, a shutter, neon in the window
+// Projecting signs read from along the sidewalk. Share a small set of two-sided
+// faces across the city, with fittings that stay above door and head height.
+function shopTrim(ctx, F, o, a, b, top, name, cafe) {
+  if (!o.sign?.text || o.pent || top < 3.05 || b - a < 4) return;
+  const { batch } = ctx;
+  const seed = Math.round((F.elements[12] + a) * 11 + F.elements[14] * 29);
+  const style = Math.abs(Math.imul(seed ^ (seed >>> 7), 2654435761)) % 11;
+  const metal = 0x303436;
+  if (o.awning == null && (style < 7 || cafe)) {
+    const x = o.door === 'left' ? b - 0.29 : a + 0.29;
+    const y = top + 0.06;
+    batch.add('iron', box(x - .09, y - .56, 0, x + .09, y + .07, .09), F, metal);
+    batch.add('iron', box(x - .04, y - .04, .08, x + .04, y + .04, 1.54), F, metal);
+    for (const z of [.39, 1.29]) batch.add('metal', box(x - .02, y - .21, z - .02, x + .02, y, z + .02), F, 0xbb9252);
+    const text = /coffee|café/i.test(name) ? 'CAFÉ' : /pizza/i.test(name) ? 'PIZZA' :
+      /taco/i.test(name) ? 'TACOS' : /bakery/i.test(name) ? 'BAKERY' :
+      /beer|liquor/i.test(name) ? 'BEER' : /hotel|motel/i.test(name) ? 'HOTEL' : cafe ? 'EATS' : o.sign.text.split(' ')[0].toUpperCase();
+    const [bg, fg] = [['#124a50','#fff0bf'], ['#983624','#fff5d9'], ['#262440','#ffbd91'], ['#edbb57','#2d3039']][style % 4];
+    for (const side of [-1, 1]) {
+      const frame = mul(F, tr(x, 0, .84), ry(side * Math.PI / 2));
+      label(ctx, frame, -.60, .60, y - .72, .54, { text, bg, fg, edge: metal, style: 'lightbox', font: 'condensed' });
+    }
+    batch.add('lamp', box(x - .067, y - .77, .28, x + .067, y - .745, 1.4), F, 0xffdc9b);
+  }
+  // A warm scalloped string follows the awning. Curve and sockets are
+  // merged with existing trim, with no point lights or per-bulb draws.
+  if (o.awning != null && (cafe || style < 3) && top > 3.17) {
+    const z = (o.awningOut ?? 1.25) + .045;
+    const spans = Math.ceil((b - a) / 4.6);
+    const n = spans * 6;
+    const point = i => V(a + (b - a) * i / n, top - .56 - .22 * Math.sin(Math.PI * (i % 6) / 6), z);
+    for (let i = 1; i <= n; i++) {
+      const p = point(i), q = point(i - 1);
+      const cord = new THREE.BoxGeometry(p.distanceTo(q), .018, .018);
+      cord.rotateZ(Math.atan2(p.y - q.y, p.x - q.x)).translate((p.x + q.x) / 2, (p.y + q.y) / 2, z);
+      batch.add('iron', cord, F, metal);
+      if (i === n) break;
+      batch.add('iron', box(p.x - .022, p.y - .06, z - .022, p.x + .022, p.y, z + .022), F, metal);
+      batch.add('lamp', new THREE.IcosahedronGeometry(.062).translate(p.x, p.y - .10, z), F, 0xffe2ad);
+    }
+  }
+}
+
 function storefront(ctx, F, s, o, t) {
   const { batch } = ctx, z = -0.26, fr = o.frame ?? 0x3b3027, kickH = o.kickH ?? 0.45, trans = Math.min(2.45, o.h - 0.5);
+  const name = (o.sign?.text ?? '') + ' ' + (o.sign?.sub ?? '');
+  const cafe = /coffee|bakery|café|food|diner|taco|pizza|cream|panadería|grill|seafood|sushi|burger|bar\b/i.test(name);
   const u0 = o.u, u1 = o.u + o.w, top = o.h;
   // the kick plate, the recess floor
   batch.add(o.kick ?? 'patio', box(u0, 0, z - 0.02, u1, kickH, z + 0.05), F, o.kickColor ?? 0xffffff);
@@ -235,7 +297,7 @@ function storefront(ctx, F, s, o, t) {
   // a shop you can see into has clear glass (its room is real: Interiors.js); one you can walk into, a
   // door that swings
   const see = o.interior || o.clear, gk = see ? 'clearGlass' : 'glass';
-  const room = see ? null : roomFor(F, (u0 + u1) / 2, 0, o.w + 0.4, o.roomH ?? 3.8, o.depth ?? 7, o.room ?? 1, o.lit ?? 0.95);
+  const room = see ? null : roomFor(F, (u0 + u1) / 2, 0, o.w + 0.4, o.roomH ?? 3.8, o.depth ?? 7, o.room ?? (cafe ? 1.25 : 1), o.lit ?? 0.95);
   const bar = (a0, v0, a1, v1, d = 0.07) => batch.add('metal', box(a0, v0, z - d, a1, v1, z + 0.01), F, fr);
   for (const sp of spans) {
     if (sp.door && o.interior) {
@@ -254,6 +316,7 @@ function storefront(ctx, F, s, o, t) {
   bar(u0, kickH - 0.04, u1, kickH + 0.04);
   bar(u0, trans - 0.04, u1, trans + 0.04);
   bar(u0, top - 0.08, u1, top);
+  shopTrim(ctx, F, o, u0, u1, top, name, cafe);
   // the sign board over the opening
   if (o.pent) pent(ctx, F, s, u0 - 0.35, u1 + 0.35, top + 0.3);
   if (o.sign) sign(ctx, F, s, o, u0, u1, o.pent ? top + 0.5 : top);
@@ -264,7 +327,7 @@ function storefront(ctx, F, s, o, t) {
     if (drop > 0.05) batch.add('shutter', box(u0 + 0.05, top - 0.32 - drop, -0.13, u1 - 0.05, top - 0.32, -0.11), F, o.shutterColor ?? 0x9aa39a);
   }
   if (o.neon) ctx.neon.push({ text: o.neon, color: o.neonColor, at: V(o.neonAt ?? u0 + 0.9, 1.75, z + 0.05).applyMatrix4(F), F });
-  ctx.shops.push({ name: o.sign?.text, F, u0, u1, z: 0 });
+  ctx.shops.push({ name: o.sign?.text, tint: cafe ? 0xffb267 : o.sign?.bg, F, u0, u1, z: 0 });
 }
 
 // A shop's door: an aluminium-framed glass leaf on a hinge at `a` (dir 1) or `b` (dir -1), swinging in;
@@ -406,7 +469,27 @@ export function building(ctx, s) {
   }
   const profile = s.gable ? gableProfile(s.w, top, s.gable) : ridgeZ ? [V(s.w, H, 0), V(s.w / 2, gableUnder(s.w / 2, s.w / 2), 0), V(0, H, 0)] : null;
   wall(ctx, M, { ...common, len: s.w, top, profile, openings, belt: s.belt ? gh : null, cornice: s.cornice ? H : null, bands: s.bands, bandColor: s.bandColor });
-  // fix the doors that open onto balconies: their glass and frame came with `entry`; the door leaf is glazed
+  // Ceramic friezes and projecting courses on flat-roof retail blocks.
+  // Keep the original architect's bands on bespoke buildings.
+  if (s.shops?.length && !s.label && !pitched && !profile && !s.deco && !s.bands && floors > 1 && par > .55) {
+    const accent = [0x305d60,0xa85738,0x42596a,0x83714c][Math.abs(Math.round(s.at.x * 3 + s.at.z * 5)) % 4];
+    const bar = (a,b,y,h,z,c) => ctx.batch.add('paint',box(a,y,0,b,y+h,z),M,c);
+    if (!s.belt) bar(0,s.w,gh+.1,.13,.28,trim);
+    if (!s.cornice) bar(0,s.w,H-.06,.14,.24,trim);
+    bar(.15,s.w-.15,H+.13,.15,.05,accent);
+    const count = Math.min(13,2*bays+1);
+    for (let j = 0; j < count; j++) {
+      const x = (j+.5)*s.w/count;
+      bar(x-.09,x+.09,H+.1,.21,.074,j%2 ? trim : 0xd5a660);
+    }
+    if (s.w / bays > win.w + 1.1 && !s.balconies && accent !== 0xa85738) {
+      for (let j = 0; j <= bays; j++) {
+        const x = .18 + (s.w-.36)*j/bays;
+        bar(x-.14,x+.14,gh+.18,H-gh-.24,.12,trim);
+        bar(x-.035,x+.035,gh+.32,H-gh-.53,.14,accent);
+      }
+    }
+  }
   // ---- the sides (from the back to just behind the front) and the back
   const sideW = (L) => {
     const kind = L ? s.sides?.L ?? 'party' : s.sides?.R ?? 'party', len = s.d - t;
@@ -454,6 +537,21 @@ export function building(ctx, s) {
   const bl = s.w - 2 * t, hw = s.w / 2;
   const Bprof = ridgeZ ? [V(bl, gableUnder(hw, t), 0), V(hw - t, gableUnder(hw, hw), 0), V(0, gableUnder(hw, s.w - t), 0)] : undefined;
   wall(ctx, FB, { ...common, len: bl, top, profile: Bprof, openings: back.filter((o) => o.u > 0.2 && o.u + o.w < s.w - 2 * t - 0.2) });
+  // Streamed shops previously presented a completely blank rear wall.
+  // Place a recessed-looking service bay and utility stacks in that frame.
+  if (s.back === false && !s.lot && !s.home && bl > 6 && gh > 3.2) {
+    const phase = Math.sin(s.at.x * 4.19 + s.at.z * 1.31);
+    const x = bl * (0.5 + phase * 0.18), u = phase < 0 ? bl - 0.5 : 0.5;
+    const width = bl > 11 && phase > 0 ? 1.55 : 0.61;
+    const part = (x0,y0,z0,x1,y1,z1,c) => ctx.batch.add('metal', box(x0,y0,z0,x1,y1,z1), FB, c);
+    part(x-width-0.1,0,0,x+width+0.1,2.83,0.08,0x312e2b);
+    part(x-width,0.04,0.07,x+width,2.72,0.1,phase > 0 ? 0x6a777a : 0x706255);
+    part(x-width-0.24,2.85,0,x+width+0.24,2.97,0.64,0x41464a);
+    if (width > 1) for (let i = 1; i < 7; i++) part(x-width,i*0.38,0.095,x+width,i*0.38+0.04,0.13,0x42494a);
+    else part(x+0.34,0.94,0.1,x+0.51,1.02,0.18,0xbab9ac);
+    ctx.batch.add('metal', cyl(0.085, H - 0.18, u, 0.12, 0.12, 7), FB, 0x686964);
+    part(u-0.22,1.1,0,u+0.22,1.75,0.25,0x545953);
+  }
   // ---- the roof (`roofMat`, `roofColor`, `eave`: a house's covering, its colour and its overhang: Stream.js's lots)
   const cover = { mat: s.roofMat, color: s.roofColor, o: s.eave, seg: s.lot ? 3 : undefined };
   if (hip) hipRoof(ctx, M, s.w, s.d, H, pitch, cover);

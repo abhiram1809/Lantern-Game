@@ -1,0 +1,144 @@
+name: Pages build check
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/pages-visuals-7677478]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/assets/
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+        env:
+          npm_config_onnxruntime_node_install_cuda: skip
+      - run: |
+          npm run voices:eleven
+          npm run build -- --base=/lantern/
+          cp LICENSE dist/LICENSE.txt
+          cp CREDITS.md dist/CREDITS.md
+          grep -q 'src="/lantern/assets/' dist/index.html
+          test -s dist/sw.js
+          grep -q 'href="/lantern/assets/' dist/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path('dist').rglob('*') if p.is_file()]
+          total = sum(p.stat().st_size for p in files)
+          print(f'Game total {total:,} bytes in {len(files)} files')
+          assert total < 989_000_000
+          assert all(p.stat().st_size < 100 * 1024**2 for p in files)
+          PY
+      - name: Measure portfolio with game replaced
+        run: |
+          git clone --depth=1 --no-checkout https://github.com/abhiram1809/abhiram1809.github.io.git "$RUNNER_TEMP/site"
+          git -C "$RUNNER_TEMP/site" rev-parse HEAD
+          git -C "$RUNNER_TEMP/site" ls-tree -rl HEAD > "$RUNNER_TEMP/site-files"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          rows = (Path(os.environ['RUNNER_TEMP']) / 'site-files').read_text().splitlines()
+          rest = sum(int(row.split()[3]) for row in rows if not row.split('\t')[1].startswith('lantern/') and row.split()[1] == 'blob')
+          total = rest + sum(p.stat().st_size for p in Path('dist').rglob('*') if p.is_file())
+          print(f'Combined portfolio {total:,} bytes')
+          assert total < 989_000_000
+          PY
+      - name: Check production WebGL rendering in Chrome
+        if: success()
+        run: |
+          mkdir -p "$RUNNER_TEMP/web"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/web/lantern"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/web" > /tmp/server.log 2>&1 &
+          npm install --prefix "$RUNNER_TEMP/test" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+          npm run dev -- --host 127.0.0.1 > /tmp/vite.log 2>&1 &
+          export CHROME="$(which google-chrome)"
+          cd "$RUNNER_TEMP/test"
+          node --input-type=module <<'JS'
+          import { writeFileSync } from 'node:fs';
+          import { chromium } from 'playwright-core';
+          const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-unsafe-swiftshader','--use-angle=swiftshader'] });
+          try {
+            const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+            const errors = [];
+            page.on('pageerror', e => errors.push(e.message));
+            page.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0,500)); if (/Shader Error|VALIDATE_STATUS/.test(m.text())) errors.push(m.text()); });
+            await page.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType:'text/css', body:''}));
+            await page.goto('http://127.0.0.1:8080/lantern/');
+            await page.waitForFunction(() => window.__game?.engine, null, { timeout: 120000 });
+            console.log('Voice decode', await page.evaluate(async () => {
+              const unpack = async name => {
+                const r = await fetch(name);
+                if (!r.ok) throw Error(name);
+                return name.endsWith('.pack') ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : r;
+              };
+              const { lines } = await (await unpack('voices/manifest.pack')).json();
+              const ctx = new OfflineAudioContext(1, 48000, 48000);
+              for (const key of ['home1','sin2','carol1']) {
+                const clip = lines[key];
+                const audio = await ctx.decodeAudioData(await (await unpack(clip.file)).arrayBuffer());
+                if (!audio.duration || Math.abs(audio.duration-clip.dur) > .15) throw Error('Duration '+key);
+              }
+              const { people } = await (await unpack('models/people/people.json')).json();
+              const name = Object.keys(people)[0];
+              const model = await (await unpack('models/people/'+name+'.glb.pack')).arrayBuffer();
+              if (new DataView(model).getUint32(0,true) !== 0x46546c67) throw Error('Bad avatar');
+              return [Object.keys(lines).length, name, model.byteLength];
+            }));
+            const stats = await page.evaluate(() => {
+              const e = window.__game.engine;
+              for (const dream of [0, 1, 0]) {
+                e.grade.uniforms.uDream.value = dream;
+                e.composer.render(1/60);
+              }
+              const gl = e.renderer.getContext();
+              return { programs: e.renderer.info.programs.length, error: gl.getError(), lost: gl.isContextLost() };
+            });
+            console.log('Render check', stats);
+            if (errors.length || stats.lost || stats.error || !stats.programs) throw Error(JSON.stringify(errors).slice(0,800));
+            await page.route('http://127.0.0.1:5173/test-city.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>City test</title>' }));
+            await page.goto('http://127.0.0.1:5173/test-city.html');
+            console.log('Voice mix', await page.evaluate(async () => {
+              const { connectDialogue } = await import('/src/engine/DialogueMix.js');
+              const { LINES } = await import('/src/story/lines.js');
+              const levels = {};
+              for (const key of ['oath4','home2','larOk1','sin3','handW2','dhandWh2','scarWh1','nekNk2','carol1']) {
+                const ctx = new OfflineAudioContext(1, 24000*12, 24000);
+                const src = ctx.createBufferSource();
+                src.buffer = await ctx.decodeAudioData(await (await fetch('/voices/'+key+'.mp3')).arrayBuffer());
+                const rate = connectDialogue(ctx,src,ctx.destination,LINES[key]);
+                src.start();
+                const data = (await ctx.startRendering()).getChannelData(0);
+                let peak = 0;
+                for (const v of data) peak = Math.max(peak, Math.abs(v));
+                if (!(peak > .01 && peak <= 1.01 && rate > .9 && rate < 1.1)) throw Error(key+' peak '+peak);
+                if (key === 'carol1' && rate !== 1) throw Error('Other cast changed');
+                levels[key] = peak.toFixed(2);
+              }
+              return JSON.stringify(levels);
+            }));
+            console.log('Bubble check', await page.evaluate(async () => (await import('/tools/bubble-smoke.js')).checkBubble()));
+            console.log('Combat check', await page.evaluate(async () => (await import('/tools/combat-smoke.js')).checkCombat()));
+            console.log('Inventory check', await page.evaluate(async () => (await import('/tools/inventory-smoke.js')).checkInventory()));
+            const city = await page.evaluate(async () => (await import('/tools/city-smoke.js')).checkCity());
+            console.log('City render', city.triangles, city.samples);
+            for (const [i, image] of city.frames.entries()) {
+              writeFileSync(process.env.RUNNER_TEMP + ['/city-day.png','/city-night.png','/city-street-day.png','/city-street-night.png'][i], Buffer.from(image, 'base64'));
+            }
+            if (errors.length || !city.triangles) throw Error(JSON.stringify(errors).slice(0,1200));
+          } finally { await browser.close(); }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coast-city-render-check
+          path: ${{ runner.temp }}/city-*.png
+          retention-days: 14

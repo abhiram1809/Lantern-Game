@@ -120,6 +120,14 @@ export class Roam extends Exile {
 
   update(dt, t, real) {
     super.update(dt, t, real);
+    if (this.flashlight) {
+      const lamp = this.flashlight, camera = this.engine.camera;
+      if (!this.roaming || lamp.parent !== this.current?.scene || !this.inventory.has('flashlight') || this.driving || this.jet) this.toggleFlashlight();
+      else {
+        camera.getWorldPosition(lamp.position);
+        camera.getWorldDirection(lamp.target.position).multiplyScalar(12).add(lamp.position);
+      }
+    }
     if (!this.roaming) return;
     const free = this.player.control && !this.busy && !this.menuOpen && !this.chart.isOpen && !this.powers.wheelState && !this.lanternMoving;
     if (free && this.input.hit('KeyM')) { this.input.consume?.('KeyM'); this.travelMenu(); }
@@ -137,7 +145,6 @@ export class Roam extends Exile {
     if (dt > 0) this.updateAir(dt);
     if (dt > 0) this.updateWater(dt);
     if (this.current === this.flat && this.winView) this.windowTick(real ?? dt); // (the town outside the flat's window, kept up)
-    if (dt > 0 && this.life) this.tallyMoves(dt);
     this.updateDay(dt);
   }
 
@@ -184,7 +191,21 @@ export class Roam extends Exile {
 
   // The inventory (ui/Inventory.js, the user's sketch): I, anywhere in free roam but at a wheel; the world stops
   // behind it as it does for the construct wheel (the ring's `freeze`), the mouse free to pick. I or Esc closes it.
+  toggleFlashlight() {
+    if (this.flashlight) {
+      this.flashlight.target.removeFromParent();
+      this.flashlight.removeFromParent();
+      this.flashlight.dispose();
+      this.flashlight = null;
+      return;
+    }
+    if (!this.inventory?.has('flashlight') || !this.current?.scene) return;
+    const lamp = this.flashlight = new THREE.SpotLight(0xfff0d2, 55, 22, 0.34, 0.55, 2);
+    this.current.scene.add(lamp, lamp.target);
+  }
+
   openInventory() {
+    this.activity.flush(this.life);
     const { player, powers, input } = this;
     this.invUI ??= new InventoryUI(this);
     if (this.invUI.open) return;
@@ -301,20 +322,6 @@ export class Roam extends Exile {
     }
   }
 
-  // The inventory's counts as he goes (story/Life.js): how far he flies and drives, the knocks the car takes (its
-  // speed gone in a moment: a wall, a pole, a car), saved every few seconds rather than every frame
-  tallyMoves(dt) {
-    const L = this.life, p = this.player;
-    if (p.flying) L.tally('flown', p.vel.length() * dt);
-    if (this.driving && this.drv) {
-      const v = Math.abs(this.drv.speed ?? 0);
-      L.tally('driven', v * dt);
-      if (this.lastDrv != null && this.lastDrv - v > 4) L.knock((this.lastDrv - v) * 1.5);
-      this.lastDrv = v;
-    } else this.lastDrv = null;
-    if (L.unsaved && (this.tallyT = (this.tallyT ?? 0) + dt) > 5) { this.tallyT = 0; L.unsaved = false; L.save(); }
-  }
-
   // ---------------------------------------------------------------- his secret
   // Who can see him now (story/CityLife.js `seenBy`): on Earth he changes only where nobody can (the
   // user, 2026-11-24, "he is able to change into Green Lantern anytime he wants, which should be fixed",
@@ -373,11 +380,10 @@ export class Roam extends Exile {
     this.chartWorlds(charted());
     this.roam = { where: null, lastEarth: 'ferris' };
     this.civilian = false;
+    this.activity.flush(this.life);
     this.life = new Life(this);
     this.life.apply();
     this.inventory = new Inventory(this); // (what he has on him: story/Inventory.js; the shops add to it, the I screen shows it)
-    // what the ring makes, for the inventory's stats (ui/Inventory.js)
-    this.powers.watchers.add({ onCast: () => this.life?.tally('constructs') });
     this.cityMap = new CityMap(this); // (the radar and the whole map: ui/CityMap.js)
     // the bubble trap, the ring's new construct (powers/RingPowers.js BubbleTrap)
     if (!this.powers.unlocked.has('bubble')) { this.learn('bubble', false); this.bubbleNew = true; }
@@ -385,7 +391,7 @@ export class Roam extends Exile {
     ui.fade(0, 1.0);
     this.roaming = true;
     this.giveControl(this.roamObjective());
-    if (this.bubbleNew) { this.bubbleNew = false; wait(2.5).then(() => ui.toast('New construct · the Bubble: 4 for the wheel (Utility). It holds a person or a car; a criminal till the police come.')); }
+    if (this.bubbleNew) { this.bubbleNew = false; wait(2.5).then(() => ui.toast('Bubble · 4 → Utility. Tap to trap a person or car. Hold click or RT to carry, release to set down.')); }
     this.roamKeys();
     this.hud.tutorial({ kicker: 'Free roam', title: 'The universe is open', n: 1, of: 1, html: '<b>E</b> flying high: the star chart (Oa, Korugar, Ysmault, Qward) &nbsp; <b>M</b> travel by name &nbsp; <b>T</b> Hal Jordan / Green Lantern &nbsp; <b>L</b> the lantern, to recharge &nbsp; Hal’s car is in his space by the hangars' });
     wait(14).then(() => this.hud.tutorial(null));

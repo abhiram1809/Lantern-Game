@@ -9,6 +9,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Rig } from './Rig.js';
 import { makeUniforms, patchMaterial } from './Characters.js';
 import { ktx2 } from '../engine/Ktx2.js';
+import { readAsset } from '../engine/Packed.js';
 import { assetUrl } from '../engine/Assets.js';
 
 const loader = new GLTFLoader().setKTX2Loader(ktx2);
@@ -25,7 +26,9 @@ export async function peopleRoster() {
 export function loadPeople(ids) {
   return Promise.all(ids.map((id) => {
     if (!cache.has(id)) {
-      cache.set(id, loader.loadAsync(assetUrl(`models/people/${id}.glb`)).then((g) => {
+      const base = assetUrl('models/people/');
+      const url = base + id + '.glb' + (import.meta.env.PROD ? '.pack' : '');
+      cache.set(id, readAsset(url).then(bytes => loader.parseAsync(bytes,base)).then((g) => {
         g.scene.traverse((o) => {
           if (!o.isSkinnedMesh) return;
           const m = o.material;

@@ -32,6 +32,7 @@ import { CityIndex, seeded, streetX, EW, DOWNTOWN, LOT_Z, PIER, boxesOf } from '
 import { groundAt } from './Layout.js';
 import { underRamp } from './Highway.js';
 import { cityGround } from './Ground.js';
+import { Gulls, beaconMaterial } from './CoastAir.js';
 import { buildWaterfront } from './Waterfront.js';
 import { buildLandmarks } from './Landmarks.js';
 import { Occlusion } from '../engine/Occlusion.js';
@@ -138,6 +139,15 @@ class CityBatches {
   }
 }
 
+// One tinted patch per shop, merged with the others on its block.
+export function shopSpill(c, s) {
+  const w = s.u1 - s.u0, cc = V((s.u0 + s.u1) / 2, 0, 2.2).applyMatrix4(s.F), N = V(0, 0, 1).transformDirection(s.F);
+  const plane = new THREE.PlaneGeometry(w + 1, 4.5).rotateX(-Math.PI / 2).rotateY(Math.atan2(N.x, N.z)).translate(cc.x, groundY(c, cc.x, cc.z) + PAVE + 0.012, cc.z);
+  const tint = new THREE.Color(s.tint ?? 0xffead4).lerp(new THREE.Color(0xfff2e4), .52).toArray();
+  plane.setAttribute('color', new THREE.Float32BufferAttribute([...tint, ...tint, ...tint, ...tint], 3));
+  return plane;
+}
+
 export class CityStream {
   constructor(f) {
     this.f = f;
@@ -178,11 +188,15 @@ export class CityStream {
     mats.pool.customProgramCacheKey = mats.water.customProgramCacheKey;
     this.waterMat = mats.water;
     this.trees = new TreeField(this.root);
+    this.gulls = new Gulls(this.root, PIER, LOT_Z);
+    this.beacon = beaconMaterial();
+    this.beacon.visible = false;
     // the lamps' pools on the pavements and the shops' light spilling out, at night
     const glow = glowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.3)');
     this.pool = new THREE.MeshBasicMaterial({ map: glow, color: new THREE.Color(0.62, 0.46, 0.28), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
     this.spill = this.pool.clone();
-    this.spill.color.setRGB(0.5, 0.45, 0.36);
+    this.spill.color.setRGB(0.63, 0.56, 0.49);
+    this.spill.vertexColors = true;
     this.porchPool = this.pool.clone(); // (a porch light's or a garage lamp's pool: smaller, dimmer, warmer; buildCell)
     this.porchPool.color.setRGB(0.4, 0.27, 0.13);
     // the street kit's pieces, as templates for instancing (each one's parts merged by material: a few draws, not
@@ -253,7 +267,9 @@ export class CityStream {
           float side = 1.0 - step(0.6, abs(n.y)), kind = mod(vInfo.z, 10.0), gh = vInfo.x, fh = max(vInfo.y, 2.5), base = floor(vInfo.z / 10.0);
           float u = abs(n.x) > abs(n.z) ? vFw.z : vFw.x, y = vFw.y - base;
           float tower = step(1.5, kind) * (1.0 - step(2.5, kind));
-          float cw = mix(3.2, 1.6, tower);
+          float address = floor(vInfo.w);
+          float style = fH(vec3(address, 4.0, 8.0));
+          float cw = mix(2.75 + 0.95 * style, 1.6, tower);
           float fu = fract(u / cw), row = y < gh ? -1.0 : floor((y - gh) / fh), fv = y < gh ? y / gh : fract((y - gh) / fh);
           float win;
           if (tower > 0.5) win = step(0.24, fv) * step(fv, 0.88) * step(0.04, fu) * step(fu, 0.96);
@@ -268,8 +284,16 @@ export class CityStream {
           vec3 glass = mix(vec3(0.17, 0.2, 0.24), uSkyHor * 0.55, 0.35 + 0.25 * tower);
           if (tower > 0.5) glass = mix(diffuseColor.rgb * 0.45, uSkyHor * 0.6, 0.3 + 0.2 * cell);
           vec3 wall = tower > 0.5 ? diffuseColor.rgb * 0.55 : diffuseColor.rgb * 0.74 * (0.88 + 0.12 * fH(vec3(floor(vFw.xz / 9.0), 1.0))); // (a plain colour reads paler than the textured walls it stands in for)
+          // A shadow below each slab, and deeper setbacks at alternate piers.
+          // Average out the fine details before they shimmer during flight.
+          float detail = 1.0 - smoothstep(0.10, 0.36, px);
+          float reveal = smoothstep(0.65, 0.95, fv) * (1.0 - smoothstep(0.95, 1.0, fv));
+          float pier = 1.0 - smoothstep(0.025, 0.085, abs(fract(u / (cw * 3.0) + 0.5) - 0.5));
+          wall *= 1.0 - detail * (0.23 * reveal + 0.16 * pier * step(0.48, style));
+          glass *= mix(1.0, 0.65 + 0.5 * cell, detail);
           diffuseColor.rgb = mix(wall, glass, win);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.29, 0.28), 1.0 - side); // the roofs
+          vec3 gravel = mix(vec3(0.16, 0.17, 0.18), vec3(0.44, 0.41, 0.36), style);
+          diffuseColor.rgb = mix(diffuseColor.rgb, gravel, 1.0 - side);
           diffuseColor.rgb *= mix(1.0, mix(0.6, 1.0, smoothstep(0.1, 4.0, y)), side); // (the ground's shade up the foot, as the near walls' have it: Kit.js weather)
           diffuseColor.rgb *= mix(1.0, 0.72, side * (1.0 - step(0.0, y))); // (a plinth below the floor: darker stone)
           // lit windows at night: whole floors together (about 23% of them), each warm amber, tungsten or an office's
@@ -384,8 +408,14 @@ export class CityStream {
       const add = (x, y, z, sx, sy, sz, col) => list.push({ x, y, z, sx, sy, sz, col, fi: b.fi });
       const at = (k) => [cx + (rnd() - 0.5) * (w - k), cz + (rnd() - 0.5) * (d - k)];
       if (s.kind === 'tower') {
-        add(cx, H, cz, w * 0.42, 5.2, d * 0.42, 0x85837e);
-        if (H > 70 && rnd() < 0.55) add(cx + w * 0.1, H + 5.2, cz - d * 0.08, 0.6, 8 + rnd() * 14, 0.6, 0xb4b8bc);
+        if (s.crown === 'stepped') {
+          add(cx, H, cz, w * 0.7, 6, d * 0.7, s.stone ?? 0xd9d2c4);
+          add(cx, H + 6, cz, w * 0.46, 4.5, d * 0.46, s.stone ?? 0xd9d2c4);
+        } else {
+          add(cx, H, cz, w * 0.42, 5.2, d * 0.42, 0x85837e);
+          if (s.crown === 'mast') add(cx, H + 5.2, cz, 0.7, 38, 0.7, 0xb4b8bc);
+          else if (H > 70) add(cx + w * 0.1, H + 5.2, cz - d * 0.08, 0.5, 9, 0.5, 0xb4b8bc);
+        }
         continue;
       }
       if (w < 6 || d < 6) continue;
@@ -479,6 +509,12 @@ export class CityStream {
     // what's out of reach put away, one a frame (a block's bodies and items: tens of milliseconds at once)
     const gone = this.leaving?.shift();
     if (gone && gone.state === 'built' && (gone.q ?? gone.d) > this.reach(gone) * 1.25 + 40 && !this.kept(gone)) this.disposeCell(gone);
+    this.gulls?.update(dt, camera, this.night);
+    if (this.beacon) {
+      this.beacon.uniforms.clock.value += dt;
+      this.beacon.uniforms.night.value = this.night;
+      this.beacon.visible = this.night > .03;
+    }
     this.waterfront?.update(dt);
     this.hills?.update(dt, camera, this.frameBreak || performance.now() - t0 > budget);
     this.trees?.update(camera);
@@ -654,11 +690,13 @@ export class CityStream {
       if (l.street) pools.push(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2).translate(l.at.x, (l.y ?? groundY(c, l.at.x, l.at.z) + PAVE) + 0.01, l.at.z));
       else if (l.porch) porches.push(new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2).translate(l.at.x, l.y + 0.05, l.at.z));
     }
-    for (const s of ctx.shops) {
-      const w = s.u1 - s.u0, cc = V((s.u0 + s.u1) / 2, 0, 2.2).applyMatrix4(s.F), N = V(0, 0, 1).transformDirection(s.F);
-      spills.push(new THREE.PlaneGeometry(w + 1, 4.5).rotateX(-Math.PI / 2).rotateY(Math.atan2(N.x, N.z)).translate(cc.x, groundY(c, cc.x, cc.z) + PAVE + 0.012, cc.z));
-    }
+    for (const s of ctx.shops) spills.push(shopSpill(c, s));
     for (const [list, mat] of [[pools, this.pool], [spills, this.spill], [porches, this.porchPool]]) if (list.length) { const geo = mergeGeometries(list, false); night.push(this.batches.add(`night|${mat.uuid}`, mat, geo, false)); geo.dispose(); }
+    if (ctx.beacons.length) {
+      const lights = new THREE.Points(new THREE.BufferGeometry().setFromPoints(ctx.beacons), this.beacon);
+      lights.name = 'Rooftop lights';
+      g.add(lights);
+    }
     // what never moves keeps the matrices it has
     g.updateMatrixWorld(true);
     g.traverse((o) => { o.matrixAutoUpdate = false; });
@@ -738,7 +776,7 @@ export class CityStream {
     if (!b) return;
     b.group.removeFromParent();
     for (const h of [...b.far, ...b.night]) this.batches.remove(h);
-    b.group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) m.geometry.dispose(); });
+    b.group.traverse((m) => { if ((m.isMesh || m.isPoints) && !m.isInstancedMesh) m.geometry.dispose(); });
     b.kit.traverse((m) => { if (m.isInstancedMesh) m.dispose(); }); // (their geometry is the prop's, shared)
     const W = this.f.physics.world;
     for (const body of b.bodies) if (W.bodies.contains(body.handle)) W.removeRigidBody(body);
@@ -861,6 +899,26 @@ export class CityStream {
         batch.add('concrete', ribbon(line, 0.09, PAVE + 0.008, gy, 1), I, 0xc9c3b8);
         return;
       }
+      // Drain inlets in flat gutters, and short painted loading zones.
+      // Use a separate seed so street furniture and collisions stay in sync.
+      const length = b1 - b0;
+      if (length > 19) {
+        const random = seeded(Math.imul(Math.round(a * 10), 73856093) ^ Math.round(b0 * 100) ^ c.seed);
+        const strip = (key, u, v, start, end, y0, y1, color) => {
+          const lo = a + Math.min(s * u, s * v), hi = a + Math.max(s * u, s * v);
+          batch.add(key, alongZ ? box(lo, y0, start, hi, y1, end) : box(start, y0, lo, end, y1, hi), I, color);
+        };
+        const center = random() < 0.5 ? b0 + 3 + random() * 4 : b1 - 3 - random() * 4;
+        strip('iron', 0.1, 0.45, center - 0.54, center + 0.54, 0.019, 0.026, 0x222327);
+        for (let i = -4; i <= 4; i++) {
+          const z = center + 0.11 * i;
+          strip('metal', 0.11, 0.44, z - 0.022, z + 0.022, 0.025, 0.036, 0x67625c);
+        }
+        if (!c.lots && random() < 0.64) {
+          const start = b0 + 0.5 + random() * 2, end = start + 4 + random() * 6;
+          strip('roadpaint', -0.09, 0.095, start, end, 0.026, PAVE + 0.009, random() < 0.7 ? 0xad483a : 0xce9e42);
+        }
+      }
       if (alongZ) {
         batch.add('concrete', box(a - 0.09, 0, b0, a + 0.09, PAVE + 0.005, b1), I, 0xc9c3b8);
         batch.add('roadpaint', box(Math.min(a, a + s * 0.46), 0, b0, Math.max(a, a + s * 0.46), 0.02, b1), I, 0x77736d);
@@ -924,7 +982,9 @@ export class CityStream {
       } else {
         let n = Math.floor(ctx.rnd() * 2);
         for (let z = c.z0 + 6; z < c.z1 - 5; z += step, n++) {
-          if (n % 2 === 0 && palms) palmAt(xk + sgn * 1.1, z);
+          // Slightly offset tree pits within their planting strip, leaving
+          // lamps, signal poles and crossings exactly where they were.
+          if (n % 2 === 0 && palms) palmAt(xk + sgn * 1.1, z + Math.sin(z * 0.83 + xk * 1.73) * 1.45);
           else if (n % 2 === 1 || !palms) lamp(xk + sgn * 0.5, z, sgn);
         }
       }

@@ -5,15 +5,15 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 // Every construct the ring can make, in wheel order (clockwise from the top). `cost` is ring charge
 // in percent per use, `drain` per second while held; `range` is [min, max] metres from Hal.
 export const CONSTRUCTS = [
-  { id: 'fist', name: 'Fist', kind: 'attack', cost: 13, damage: [42, 56], range: [3, 12], desc: 'A giant fist swung in a hook across where you aim, hitting everything in its arc: a right, then a left if you click again. Breaks a guard. Reaches 12 m.' },
+  { id: 'fist', name: 'Fist', kind: 'attack', cost: 13, damage: [42, 56, 69, 98], range: [3, 12], desc: 'A giant fist swung in a hook across where you aim, hitting everything in its arc: a right, a left, a rising uppercut and a two-fist smash. Breaks a guard. Reaches 12 m.' },
   { id: 'gatling', name: 'Gatling', kind: 'attack', cost: 1, perShot: 0.12, rate: 14, damage: 6, range: [2, 45], desc: 'Rotary cannon. Hold to spin up and fire. Reaches 45 m.' },
   { id: 'sword', name: 'Sword', kind: 'attack', cost: 3, perSwing: 0.8, damage: 24, range: [0, 5], desc: 'A blade of light. Click to cut; click in rhythm for a three-cut combo. Lunges at a target you aim at.' },
   { id: 'staff', name: 'Staff', kind: 'attack', cost: 3, perSwing: 0.7, damage: 18, range: [0, 5], desc: 'A quarterstaff of light, in both hands. Wide sweeps that knock people back without cutting them: for a crowd. Click in rhythm for the combo.' },
   { id: 'hammer', name: 'Hammer', kind: 'attack', cost: 12, damage: 110, range: [4.5, 16], desc: 'A sledgehammer brought down where you aim. Breaks what it lands on. Reaches 16 m.' },
   { id: 'axe', name: 'Axe', kind: 'utility', desc: 'Cut through debris and wreckage.' },
-  { id: 'bubble', name: 'Bubble', kind: 'utility', cost: 10, range: [3, 40], life: 15, desc: 'A sphere of light round whoever or whatever you aim at, a person or a car: they can’t get out and nothing gets in. A criminal stays in it till the police come for him; anyone else for 15 s.' },
+  { id: 'bubble', name: 'Bubble', kind: 'utility', cost: 10, range: [3, 40], life: 15, desc: 'Tap to trap. In free roam, hold click or RT to carry a person or car. Release to set down. The 15 s timer pauses in transit. Police collect suspects.' },
   { id: 'wall', name: 'Wall', kind: 'defense', cost: 10, range: [2.5, 20], life: 20, desc: 'A barrier raised where you aim. Holds for 20 s.' },
-  { id: 'shield', name: 'Shield', kind: 'defense', cost: 2, drain: 3, desc: 'Held in front of you while the button is down.' },
+  { id: 'shield', name: 'Shield', kind: 'defense', cost: 2, drain: 3, desc: 'Raise just before impact to parry, regain charge and empower your next strike. Holding too long breaks your guard.' },
 ];
 // The ring's second tier, on 3 (the user, 2026-11-27), each opened at its `level` (story/Life.js). The Energy Blast:
 // the ring's light poured out raw, a beam held on the button: it hits hard (`damage` a tick, `rate` ticks a second, at
@@ -216,18 +216,23 @@ const box = (w, h, d, x, y, z, r = 0.08, rot) => {
 // A clenched right fist, knuckles toward +Z, back of the hand up, thumb on +X (the hand's inside),
 // trailing a forearm that fades out behind it. About 1 m across.
 export function fistGeometry() {
-  const parts = [box(0.86, 0.56, 0.62, 0, 0, -0.06, 0.15)];
-  const fingers = [[0.3, 0.2, 0], [0.1, 0.2, 0.025], [-0.1, 0.195, 0.01], [-0.29, 0.17, -0.03]];
-  fingers.forEach(([x, w, dz], i) => {
-    const s = i === 3 ? 0.9 : 1;
-    parts.push(box(w, 0.25 * s, 0.32, x, 0.08 - (1 - s) * 0.1, 0.33 + dz, 0.095)); // knuckle row
-    parts.push(box(w * 0.98, 0.31 * s, 0.21, x, -0.13 - (1 - s) * 0.06, 0.42 + dz, 0.09)); // folded down
-    parts.push(box(w * 0.94, 0.16, 0.25, x, -0.26, 0.22 + dz * 0.5, 0.07)); // tucked tips
-  });
-  parts.push(box(0.25, 0.22, 0.4, 0.47, -0.1, 0.1, 0.1, [0, -0.45, 0.25])); // thumb base
-  parts.push(box(0.38, 0.19, 0.2, 0.25, -0.2, 0.55, 0.09, [0.05, 0.18, 0.12])); // thumb across the fingers
-  const wrist = new THREE.CylinderGeometry(0.27, 0.23, 1.1, 32, 1, true).rotateX(Math.PI / 2).scale(1.25, 1, 1).translate(0, -0.03, -0.85);
-  parts.push(wrist);
+  const parts = [];
+  const pad = (x,y,z,w,h,d,roll=0,pitch=0) => {
+    parts.push(new THREE.SphereGeometry(1,16,10).scale(w,h,d).rotateX(pitch).rotateZ(roll).translate(x,y,z));
+  };
+  pad(0,.015,-.04,.45,.295,.47);
+  pad(.15,-.09,-.095,.29,.235,.32,-.3);
+  // Staggered knuckles, curled middle joints, tucked tips and extensor ridges.
+  for (const [x,y,z,r] of [[.292,.095,.313,.123],[.093,.12,.355,.125],[-.105,.108,.33,.118],[-.285,.072,.275,.106]]) {
+    pad(x,y,z,r,r*1.21,.176,-x*.41);
+    pad(x,y-.156,z+.066,r*.95,.18,.113,-x*.16,-.16);
+    pad(x,y-.28,z-.047,r*.88,.098,.149,0,.39);
+    pad(x*.78,y+.087,.05,r*.82,.081,.3,-x*.21,.19);
+  }
+  pad(.376,-.105,.12,.15,.156,.278,.18,-.22);
+  pad(.263,-.202,.385,.233,.103,.135,.32,-.08);
+  pad(.113,-.229,.435,.129,.087,.095,.06);
+  parts.push(new THREE.CylinderGeometry(.29,.238,1.15,28,1,true).rotateX(Math.PI/2).scale(1.24,.95,1).translate(0,-.025,-.83));
   const geo = mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; }));
   return mergeVertices(geo, 1e-4).scale(1.08, 1.08, 1.08);
 }

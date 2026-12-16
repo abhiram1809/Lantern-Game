@@ -124,6 +124,9 @@ export async function boot() {
   const perf = new PerfHud(engine); // (` shows it)
   // The controller (engine/Gamepad.js): which layout its buttons take is where he is in the story
   let story = null;
+  const saveActivity = () => story?.activity?.flush(story.life);
+  window.addEventListener('pagehide', saveActivity);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveActivity(); });
   const gamepad = new Gamepad(input, {
     where: () => story && {
       car: story.drv?.enabled, jet: story.jet?.enabled, phone: story.phoneUI?.open, chart: story.chart?.isOpen,

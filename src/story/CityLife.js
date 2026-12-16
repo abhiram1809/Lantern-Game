@@ -438,6 +438,7 @@ export class CityLife {
     p.rb = rb;
     const name = { rosie: 'Rosie', cook: 'Dot', clerk: 'Ray' }[p.kind];
     p.it = f.interact({ position: p.pos, radius: p.radius ?? 1.8, look: p.head, label: name ? `Talk to ${name}` : 'Talk', action: () => this.talk(p) });
+    p.slot = this.people.length;
     this.people.push(p);
     return p;
   }
@@ -768,6 +769,7 @@ export class CityLife {
     this.frustum.setFromProjectionMatrix(this.projM);
     const near = cam.position.distanceTo(LOT) < 900; // (the block's within reach of the camera at all)
     const flyingOver = player.flying && !story.civilian;
+    if (dt > 0 && this.frameN % 24 === 0) this.meetWalkers();
     this.block.openers.length = 0;
     this.block.staff.length = 0;
     for (const p of this.people) {
@@ -775,11 +777,11 @@ export class CityLife {
       // and come out again in the morning; either only out of sight (the clock runs: at dusk they
       // vanished in front of him)
       const goes = p.state === 'route' || p.kind === 'diner' || !night || (p.kind === 'walker' || p.kind === 'roamer' ? p.night : !p.day);
-      if (p.kind === 'roamer') this.roamKeep(p, cam);
+      if (p.kind === 'roamer' && !p.trapped) this.roamKeep(p, cam);
       const d = Math.hypot(p.pos.x - hp.x, p.pos.z - hp.z), dc = p.pos.distanceTo(cam.position);
       if (p.out === undefined || (goes !== p.out && !(dc < 70 && this.frustum.containsPoint(_s.copy(p.pos).setY(p.pos.y + 1))))) p.out = goes;
       const out = p.out;
-      const active = out && (near || p.remote) && dc < (p.inside ? 40 : 110) && (p.kind !== 'roamer' || !!p.rm);
+      const active = !!p.trapped || (out && (near || p.remote) && dc < (p.inside ? 40 : 110) && (p.kind !== 'roamer' || !!p.rm));
       if (active !== p.active) {
         p.active = active;
         p.rig.root.visible = active;
@@ -828,7 +830,7 @@ export class CityLife {
       if (want != null) r.rotation.y += wrap(want - r.rotation.y) * Math.min(1, dt * 5);
       p.loco.speed = speed;
       p.loco.direction = 1;
-      if (p.it) p.it.enabled = !p.mute && active && !p.talking && p.state !== 'flee' && p.state !== 'cower' && !player.flying && (p.kind !== 'diner' || p.state === 'seated');
+      if (p.it) p.it.enabled = !p.trapped && !p.mute && active && !p.talking && p.state !== 'flee' && p.state !== 'cower' && !player.flying && (p.kind !== 'diner' || p.state === 'seated');
       if (!active) { p.rb.setNextKinematicTranslation({ x: p.pos.x, y: -50, z: p.pos.z }); continue; }
       // (posed every frame only near the camera; farther, every third, the time made up; out of view
       // and casting no shadow, every eighth: 70 people posed every frame was most of the street's cost)
@@ -955,6 +957,33 @@ export class CityLife {
   // ---------------------------------------------------------------- the city's roamers
   // one down a stretch of the city's pavement or over a crosswalk (`p.rm`: `e` the stretch, from the corner
   // `from` to `to`, `u` how far along it)
+  // Occasionally two passing locals stop to catch up. Restrict the search
+  // to pooled walkers and leave crossings and corners clear.
+  meetWalkers(random = Math.random) {
+    const free = this.people.filter(p => this.canChat(p) && !p.chat && !(p.nextChat > this.t));
+    for (let i = 0; i < free.length; i++) {
+      const a = free[i];
+      if (a.chat) continue;
+      for (let j = i + 1; j < free.length; j++) {
+        const b = free[j];
+        if (b.chat || a.rm.e !== b.rm.e || a.rm.to === b.rm.to) continue;
+        const d = a.pos.distanceToSquared(b.pos);
+        if (d < 1.15 || d > 4.8 || Math.abs(a.offset + b.offset) < .92 || random() > .48) continue;
+        const until = this.t + 3 + random() * 5;
+        a.chat = { other: b, until, next: this.t + .45, gesture: 'beat' };
+        b.chat = { other: a, until, next: this.t + 1.35, gesture: 'nod' };
+        a.nextChat = b.nextChat = until + 23;
+        break;
+      }
+    }
+  }
+
+  canChat(p) {
+    const m = p.rm;
+    return p.kind === 'roamer' && p.active && p.state === 'roam' && m && !m.e.cross &&
+      m.u > 4 && m.e.len - m.u > 4 && !p.talking && !p.paused && !p.trapped && !p.up && !p.glance;
+  }
+
   roam(p, dt, d, flyingOver) {
     const player = this.story.player, hp = player.position, m = p.rm;
     if (!m) return { speed: 0, want: null };
@@ -969,6 +998,20 @@ export class CityLife {
       p.up = false; p.anim.reach('R', null); this.look(p, null);
     }
     if (p.paused) return { speed: 0, want: p.faceTo };
+    if (p.chat) {
+      const { other, until } = p.chat;
+      if (this.t < until && d > 3 && other.chat?.other === p && this.canChat(p) && this.canChat(other) &&
+          p.pos.distanceToSquared(other.pos) < 6) {
+        if (this.t >= p.chat.next) {
+          p.anim.gesture(p.chat.gesture, .85, .4);
+          p.chat.next += 2.35;
+          p.chat.gesture = p.chat.gesture === 'beat' ? 'nod' : 'beat';
+        }
+        return { speed: 0, want: Math.atan2(other.pos.x - p.pos.x, other.pos.z - p.pos.z) };
+      }
+      if (other.chat?.other === p) other.chat = null;
+      p.chat = null;
+    }
     let fx = (m.to.x - m.from.x) / m.e.len, fz = (m.to.z - m.from.z) / m.e.len;
     // at the kerb of a crosswalk: waiting for the lights to hold the street's traffic (a minute at most)
     if (m.e.cross && m.u < 0.3 && (m.wait ?? 0) < 60 && !this.mayCross(m.e)) {
@@ -1010,14 +1053,14 @@ export class CityLife {
     for (const o of opts) { if ((w -= o.w) <= 0) { pick = o; break; } }
     Object.assign(m, { e: pick.e, from: at, to: pick.o, u: 0, wait: 0 });
   }
-  // Kept near the camera: when it's left them behind (or they've no pavement yet), put down at a corner
+  // Kept near the camera: when it's left them behind (or they've no pavement yet), put down along a sidewalk
   // within reach of it that nobody's looking at, facing on along it.
   roamKeep(p, cam) {
-    if (this.frameN % 15 !== (p.slot ?? 0) % 15) return;
+    if (this.frameN % 15 !== (p.slot ?? 0) % 15 || p.talking || p.paused) return;
     const cx = cam.position.x - LOT.x, cz = cam.position.z - LOT.z;
     if (p.rm) {
       const dc = Math.hypot(p.pos.x - cam.position.x, p.pos.z - cam.position.z);
-      if (dc < 140 || this.frustum.containsPoint(_s.copy(p.pos).setY(p.pos.y + 1)) && dc < 220) return;
+      if (dc < 95 || (dc < 109 && this.frustum.containsPoint(_s.copy(p.pos).setY(p.pos.y + 1)))) return;
     }
     const hide = () => { if (p.rm && p.state === 'roam') { p.rm = null; p.pos.y = -60; } };
     if (p.state !== 'roam' || cam.position.y > 140) { hide(); return; }
@@ -1025,14 +1068,21 @@ export class CityLife {
     for (let tries = 0; tries < 10; tries++) {
       const list = grid.get(bucket(cx + (Math.random() - 0.5) * 230, cz + (Math.random() - 0.5) * 230));
       if (!list) continue;
-      const n = list[Math.floor(Math.random() * list.length)], dd = Math.hypot(n.x - cx, n.z - cz);
-      if (dd < 25 || dd > 115) continue;
-      _s.set(n.x + LOT.x, 1, n.z + LOT.z);
-      if (this.frustum.containsPoint(_s) && dd < 70) continue;
+      const n = list[Math.floor(Math.random() * list.length)];
       const e = n.edges[Math.floor(Math.random() * n.edges.length)];
-      p.rm = { e, from: n, to: other(e, n), u: 0, wait: 0 };
+      if (!e || e.cross || e.len < 3) continue;
+      const to = other(e, n), u = 1 + Math.random() * (e.len - 2);
+      const fx = (to.x - n.x) / e.len, fz = (to.z - n.z) / e.len;
+      const x = n.x + fx * u - fz * p.lane, z = n.z + fz * u + fx * p.lane;
+      const y = walkY(e, u, x, z);
+      _s.set(x + LOT.x, y + 1, z + LOT.z);
+      const dd = _s.distanceTo(cam.position);
+      if (dd < 16 || dd > 94 || (dd < 70 && this.frustum.containsPoint(_s))) continue;
+      if (this.people.some(q => q !== p && q.rm && Math.hypot(q.pos.x - _s.x, q.pos.z - _s.z) < 2.6)) continue;
+      p.rm = { e, from: n, to, u, wait: 0 };
+      p.chat = null;
       p.offset = p.lane;
-      p.pos.set(n.x + LOT.x, walkY(e, 0, n.x, n.z), n.z + LOT.z);
+      p.pos.set(_s.x, y, _s.z);
       p.rig.root.rotation.y = Math.atan2(p.rm.to.x - n.x, p.rm.to.z - n.z);
       return;
     }

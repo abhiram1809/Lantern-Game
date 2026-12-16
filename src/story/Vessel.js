@@ -1,3 +1,4 @@
+import { react } from '../characters/Impact.js';
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { wait, waitFor, tween, ease, onFrame } from '../engine/Time.js';
@@ -790,7 +791,7 @@ export const VesselChapter = {
     b.deathSrc = field.add({ at: () => b.pos, r: 5.5, death: 0.9, ragged: 0.5 });
     const kill = (at, r = 3, k = 2.5, life = 0.6) => { const s = field.add({ at: at.clone(), r, death: k, ragged: 0.6 }); wait(life).then(() => field.remove(s)).catch(console.warn); };
     const bolt = (i, from, to, k) => { const s = vs.cBolts[i]; if (!from) { s.visible = false; return; } s.visible = true; s.position.copy(from); s.lookAt(to); s.rotateX(-Math.PI / 2); s.scale.set(S * 0.6, from.distanceTo(to), S * 0.6); s.userData.uniforms.uOpacity.value = 0.9 * k; };
-    const hurt = (amount, from, knock = 0) => { powers.damage(amount, from); if (knock) player.dash?.(player.position.clone().sub(from).setY(0.15).normalize(), knock, 0.35); this.input?.rumble?.(0.7, 0.5, 120); };
+    const hurt = (amount, from, knock = 0) => { powers.damage(amount,null,'hit',knock,player.position.clone().sub(from).add(V(0,1,0))); this.input?.rumble?.(0.7, 0.5, 120); };
     // (thrown back: and the light in Hal, the Entity's, screaming at him as it does, now and then: the user's, cosmic)
     const reel = (dur = T.reel) => {
       b.state = 'reel'; b.t = dur; b.open = dur; n.anim.play(still(THROWN, 0), 0.12); audio.impact?.(1.0); vs.arc.visible = false; nk.scytheK = 0;
@@ -848,9 +849,9 @@ export const VesselChapter = {
           const bear = Math.atan2(toH.x, toH.z), rel = ((bear - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
           if (!b.struck && Math.abs(rel) < 0.18 && b.dist < T.reap.reach + 1 && Math.abs(P.y - (chest(_b).y - 0.5 * S)) < T.reap.band) {
             b.struck = 1;
-            const g = powers.guardHit(chest(_b), P);
+            const g = powers.guardHit(chest(_b),P,22);
             if (g === 'parry') reel();
-            else if (g === 'block') hurt(T.reap.chip, chest(_b), 12);
+            else if (g === 'block') hurt(T.reap.chip, chest(_b));
             else hurt(T.reap.damage, chest(_b), 22);
           }
           if (k >= 1 && b.state === 'strike') { vs.arc.visible = false; nk.scytheK = 0; b.state = 'recover'; b.t = T.recover; b.open = T.recover; }
@@ -874,9 +875,9 @@ export const VesselChapter = {
           b.pos.addScaledVector(toH.clone().setY(toH.y * 0.5).normalize(), T.grasp.speed * dt * (1 - k * 0.5));
           if (!b.struck && b.dist < T.grasp.reach * S * 0.6) {
             b.struck = 1;
-            const g = powers.guardHit(chest(_b), P);
+            const g = powers.guardHit(chest(_b),P,26);
             if (g === 'parry') reel();
-            else if (g === 'block') { hurt(3, chest(_b), 18); b.state = 'recover'; b.t = T.recover; b.open = T.recover; }
+            else if (g === 'block') { hurt(3, chest(_b)); b.state = 'recover'; b.t = T.recover; b.open = T.recover; }
             else { hurt(T.grasp.drain, chest(_b), 26); kill(P, 4, 3, 0.8); this.hud.callout?.('Drained', 'block'); }
           }
           if (k >= 1 && b.state === 'strike') { b.state = 'recover'; b.t = T.recover; b.open = T.recover; }
@@ -891,9 +892,9 @@ export const VesselChapter = {
           if (Math.random() < 0.5) { const a = Math.random() * 6.28; kill(chest(_b).add(V(Math.cos(a) * r, 0, Math.sin(a) * r)), 4, 3, 0.4); }
           if (!b.struck && Math.abs(b.dist - r) < T.nova.band) {
             b.struck = 1;
-            const g = powers.guardHit(chest(_b), P);
+            const g = powers.guardHit(chest(_b),P,20);
             if (g === 'parry') { this.hud.callout?.('Parry', 'parry'); }
-            else if (g === 'block') hurt(T.nova.chip, chest(_b), 10);
+            else if (g === 'block') hurt(T.nova.chip, chest(_b));
             else hurt(T.nova.damage, chest(_b), 20);
           }
           if (r > T.nova.max) { vs.shell.visible = false; b.state = 'recover'; b.t = T.recover; b.open = T.recover; }
@@ -949,7 +950,8 @@ export const VesselChapter = {
     const dealt = amount * mult * open * (kind === 'energy' ? 0.6 : 1);
     b.health = Math.max(floor, b.health - dealt);
     b.hits++;
-    if (dir) { b.push = (b.push ?? V(0, 0, 0)).copy(dir).setY(0).normalize().multiplyScalar(open > 1 ? 4 : 1.5); b.pushed = 0.3; }
+    if (dir && amount >= 15 && b.phase !== 'held') react(this.nk.nekron.anim,dir,open > 1 ? 10 : 4);
+    if (dir) { b.push = (b.push ?? V(0, 0, 0)).copy(dir).normalize().multiplyScalar(open > 1 ? 4 : 1.5); b.pushed = 0.3; }
     vs.cSparks.emit(open > 1 ? 30 : 10, (q, v) => { q[0] = point.x; q[1] = point.y; q[2] = point.z; v[0] = (Math.random() - 0.5) * 6; v[1] = (Math.random() - 0.5) * 6; v[2] = (Math.random() - 0.5) * 6; }, { life: 0.4, size: [0.25, 0], color: b.phase === 'sealed' ? [[0.4, 0.3, 0.9, 1], [0.05, 0.03, 0.15, 0]] : [[1.4, 1.4, 1.5, 1], [0.4, 0.4, 0.6, 0]] });
     if (b.phase === 'sealed' && (b.hits === 1 || b.hits % 7 === 0)) this.hud.callout?.('No effect', 'block');
     return dealt;

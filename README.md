@@ -119,7 +119,7 @@ Once the ring is charged (after the oath):
 | --- | --- |
 | 4 | Construct wheel: time stops; move the mouse to a construct and click (or hold 4 and let go) |
 | 3 | The ring's second tier (from level 10): the **Energy Blast**, a beam held on the left button that hits hard, drinks the charge and burns the ring out in a couple of seconds (the bar under the reticle); let it cool. 3 again puts it away |
-| Left click | Use the armed construct: a hook with the fist (click again straight away for the left), place a wall, cut with the sword (click in rhythm for a three-cut combo); hold to keep the shield up or to fire the gatling |
+| Left click | Use the armed construct: right hook, left hook, uppercut and double smash on four clicks, place a wall, cut with the sword (click in rhythm for a three-cut combo); hold to keep the shield up or to fire the gatling |
 | Right click or F (hold) | Guard: the shield comes up whatever is armed, and goes down when you let go. Raised just as a blow lands, it **parries**. A left click behind it drops it and strikes |
 | Scroll | Change the construct's range |
 | Q | Holster the construct |
@@ -191,12 +191,16 @@ or a tutorial, and at the next chapter. Part Five's walk out to the prototype (t
 again after a crash) can be skipped the first time too. In free roam a voyage between worlds is skippable once you've
 flown that route, and anything an interaction starts once you've seen it.
 
-**Fighting someone who thinks** (Sinestro, Atrocitus) is block, then strike. Between their attacks
-their guard is up: punches are turned (a sliver gets through) and answered, and the gatling is
-stopped. A parry (the guard raised in the half second before a blow lands) throws them wide open
-for a moment: the target bracket turns gold and says OPEN, and blows land harder. A plain block
-opens them less, and a lesser blow gets through while they're in the middle of an attack. Mashing
-the guard doesn't parry; hiding behind it, they work round it or come over it.
+**Fist combo** — Click or tap RT four times in rhythm for a right hook, left hook, rising uppercut and double smash.
+Both fists rise overhead and crash down together. Aim where the opponent will land. Nearby enemies take a weaker shockwave hit.
+Each costs 13 charge. The preview follows the next swing. Pause for just over a second to reset.
+
+**Guard and counter** — Face the attack and raise the shield with right click, F or LT just before contact.
+Aim up for overhead attacks. A parry in the first 0.29 seconds after raising the shield restores up to
+8 charge and strengthens the next successful melee strike by 25% for 1.15 seconds. A volley gives one refund.
+Allow 0.68 seconds between raises to parry again. A regular block costs charge and pushes you back.
+During combat an uninterrupted guard breaks after about three seconds, sooner under heavy blows.
+Release to recover. A broken guard leaves you off balance and unable to raise it again for 0.92 seconds.
 
 While the shield, the gatling or the sword is up, Hal faces where you look and strafes: W/S/A/D move him
 relative to the camera (S backs him off) without turning him away from your aim. Flying with
@@ -419,7 +423,7 @@ For testing, a URL hash starts at any checkpoint, e.g. `http://localhost:5173/#l
    treeline and land. After the end card you can keep exploring as Green Lantern.
 
 Constructs: **Fist** (attack, 3 to 12 m: a giant fist swung in a hook through where you aim,
-hitting everything in its arc; click again for the left hook, which hits harder; 13% of the charge
+hitting everything in its arc; click again for the left hook then follow the uppercut with a two-fist smash; 13% of the charge
 a hook), **Shield** (defense, held; also the guard on right click or F, and a parry when raised
 just in time), **Wall** (defense, placed
 where you aim, stands 20 s), **Gatling** (attack, learned from Kilowog: hold to spin up and fire,
@@ -427,8 +431,10 @@ where you aim, stands 20 s), **Gatling** (attack, learned from Kilowog: hold to 
 target you aim at) and **Hammer** (attack, learned in Part Four: brought down on where you aim,
 the hardest blow the ring has, 16 m) and **Staff** (attack, learned from Sinestro on Korugar: a
 quarterstaff of light in both hands, wide sweeps that knock people back without cutting them) and
-**Bubble** (utility, free roam: a sphere of light round a person or a car you aim at; nothing gets in
-and they can't get out; a criminal stays in it until the police arrive and take him, anyone else 15 s).
+**Bubble** (Utility in free roam). Tap left click or RT to enclose a person or car. Hold for a moment
+to tow them while walking or flying. Release to lower them onto land. Aim at an existing bubble and hold
+again to resume carrying at no extra charge. The 15-second trap timer pauses in transit. Suspects stay
+enclosed until police arrive. Hal can move through his own bubbles.
 The axe is on the wheel but locked for later. Every construct is
 physical: the fist throws debris and drones, the shield deflects debris and bolts, and walls
 block debris, bolts and Hal.
@@ -1177,9 +1183,18 @@ built: its first four chapters.
   [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), rendered ahead of time
   (`npm run voices`) so the game only plays small MP3s. Each character has their own voice pitched to
   suit them: Hal a warm baritone, Sinestro lower and colder, Kilowog an octave-layered growl, the
-  Guardians a reverberant choir, Carol, Abin Sur, the ring's band-limited readout. Lines without a
-  clip fall back to the browser's speech synthesiser. `tools/voices.html` on the dev server
+  Guardians a reverberant choir, Carol, Abin Sur, the ring's band-limited readout. Browser speech for missing clips is opt-in. `tools/voices.html` on the dev server
   auditions them.
+
+### Lossless packaging and optional voice auditions
+
+The production build packs the voice index, MP3s that shrink, the city cast, character scans and core motion capture with gzip. Each compressed file must inflate to the exact original bytes. Identical MP3s share a content-based filename. Source assets stay in public/ for development.
+
+Run `npm run voices:eleven` for a free preview of the script and estimated cost. The six-line audition uses Eleven v4 via OpenRouter. To generate it, set OPENROUTER_API_KEY in the shell or a secret manager and run `npm run voices:eleven -- --render` with Node 24 and FFmpeg installed. This sends the selected lines to OpenRouter and incurs charges. For a direct ElevenLabs key, set ELEVENLABS_API_KEY and run `npm run voices:eleven -- --render --direct`. This selects ElevenLabs Infinity voices and uses direct ElevenLabs billing. The manual Eleven v4 voice audition workflow uses only the selected provider’s Actions secret and saves the takes for seven days.
+
+Set ONLY to comma-separated line IDs to change the selection. The audition covers Hal, Larfleeze, Sinestro, William Hand, Scar and Nekron. Use --cast to select all six roles including Hal’s thoughts and the risen Hand. Run the estimate before changing the character cap. The two versions of each character share one voice ID. Other characters keep their existing clips. Uncast roles are rejected. VOICE_MAX_CHARS limits each selection to 500 characters by default, including delivery cues. A completed take is reused if its request and audio hash still match. Keep the API key out of client variables.
+
+Listen to the files in voice-takes/ before using them. To test the selected takes, run `VOICE_TAKES=voice-takes npm run build -- --base=/lantern/` and preview that build. The build checks the script and audio hashes, then uses the new timing and mouth curves for those clips. A normal build restores the original cast. Review voice use and attribution before publishing.
 
 ## Environment
 

@@ -21,7 +21,7 @@ import { money } from './Life.js';
 const MAX = 40; // (stacks: the save's cookie mirror holds a few kilobytes)
 // where things came from, for the line under each (the rooms of city/Shops.js and city/Interiors.js)
 const FROM = { market: 'Coast Liquor', grocer: 'Ocean Market', pharmacy: 'the pharmacy', autoparts: 'the parts store', hardware: 'Pacific Hardware', bakery: 'La Estrella', donuts: 'Sunny’s', cafe: 'Café Marisol', bar: 'the Blue Marlin', takeout: 'Lucky Dragon', taqueria: 'Mendoza’s', pho: 'Phở Saigon', laundromat: 'the laundromat', barber: 'Ortega’s', salon: 'Belle’s', florist: 'Flores Elena', records: 'Rialto Records', books: 'Pacific Books', tv: 'Starlight TV', thrift: 'Second Chance Thrift', cinema: 'the Palms', pizza: 'Tony’s' };
-const TOOL = /motoroil|lube|spraypaint|ducttape|pliers|screwdriver|tapemeasure|cleaner|bleach|multiclean|drain|medtape/;
+const TOOL = /flashlight|motoroil|lube|spraypaint|ducttape|pliers|screwdriver|tapemeasure|cleaner|bleach|multiclean|drain|medtape/;
 
 export class Inventory {
   constructor(story) {
@@ -36,6 +36,7 @@ export class Inventory {
   get(id) { const s = this.stacks.find((x) => x.id === id || x.key === id); return s ? this.view(s) : null; }
   has(key) { return this.stacks.some((s) => s.key === key && s.count > 0); }
   count(key) { return this.stacks.find((s) => s.key === key)?.count ?? 0; }
+  get capacity() { return MAX; }
   get full() { return this.stacks.length >= MAX; }
 
   // what the screen shows of a stack

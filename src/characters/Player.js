@@ -1,3 +1,4 @@
+import { react, locked } from './Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { Animator } from './Rig.js';
@@ -34,6 +35,7 @@ export class Player {
     this.boostScale = 1; // a story moment can ask more of the ring (the chase after the falling jet)
     this.flyScale = 1; // (the ring's flight stat, story/Life.js)
     this.topScale = 1; // (the flight's top speed: raised in open space, Part Seven's wake)
+    this.recoil = new THREE.Vector3();
     this.dashV = new THREE.Vector3(); // a lunge (the sword), on the ground or in the air
     this.dashT = 0;
     this.strafe = false; // a held construct is up: face where the camera looks, move where the keys say
@@ -139,6 +141,7 @@ export class Player {
   }
 
   place(position, yaw = this.yaw) {
+    this.clearReaction();
     if (this.rb) {
       this.rb.setTranslation({ x: position.x, y: position.y + CENTER + SKIN, z: position.z }, true);
       this.rb.setNextKinematicTranslation({ x: position.x, y: position.y + CENTER + SKIN, z: position.z });
@@ -176,10 +179,47 @@ export class Player {
   // Head tracking: a world point to look at (null to look ahead).
   lookAt(target, weight = 1) { this.animator.lookAt(target, weight); }
 
-  get acting() { return this.control && !this.inputBlocked; }
+  get offBalance() { return locked(this.animator); }
+  get acting() { return this.control && !this.inputBlocked && !this.offBalance; }
+
+  clearReaction() {
+    this.recoil.set(0,0,0);
+    this.fallForce = 0;
+    if (this.animator) this.animator.impact = null;
+  }
+
+  receiveImpact(direction, speed) {
+    if (!this.control || !direction || !(speed > 0)) return;
+    const dir = new THREE.Vector3().copy(direction).normalize();
+    if (dir.lengthSq() < .01) dir.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
+    this.dashT = 0;
+    react(this.animator,dir,speed,this.grounded && !this.flying);
+    if (this.flying) {
+      this.vel.multiplyScalar(speed >= 12 ? .35 : .8).addScaledVector(dir,speed).clampLength(0,48);
+      if (dir.y < -.3 && speed >= 12) this.fallForce = .7;
+    } else {
+      if (speed >= 12) this.speed *= .18;
+      if (dir.y > .25 && speed >= 12) {
+        this.vy = Math.min(6, speed * dir.y);
+        this.grounded = false;
+        this.fallForce = 1.5;
+      }
+      dir.y = 0;
+      if (dir.lengthSq() < .01) dir.set(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
+      this.recoil.addScaledVector(dir.normalize(),speed * .85).clampLength(0,20);
+    }
+  }
 
   // Collision filter: skip held constructs, and the shore's invisible walls while airborne.
-  filter = (c) => !this.ignore.has(c.handle) && !c.isSensor() && !(this.flying && this.air?.ignoreInFlight?.has(c.handle)); // (a sensor blocks the controller too: the Predator's held him inside it)
+  // Movement and camera only. Ring rays should still hit the shell.
+  bubblePass = new Set();
+  // Rapier holds the collider set during controller movement. Calling isSensor()
+  // inside that callback leaves the set borrowed when the scene is unloaded.
+  movementFilter = (c) => !this.bubblePass.has(c.handle) && !this.ignore.has(c.handle) && !(this.flying && this.air?.ignoreInFlight?.has(c.handle));
+  filter = (c) => this.movementFilter(c) && !c.isSensor();
+  computeMovement(delta) {
+    this.kcc.computeColliderMovement(this.collider, delta, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.movementFilter);
+  }
   // The camera only dodges the world, not things that move (drones, debris, crates): those would
   // snap it into Hal's head whenever one passed behind him.
   camFilter = (c) => this.filter(c) && !c.parent()?.isDynamic() && !this.camIgnore.has(c.handle); // (and people walking by: Korugar's streets)
@@ -187,6 +227,7 @@ export class Player {
   takeOff() {
     if (this.flying || !this.rb) return;
     this.flying = true;
+    this.recoil.set(0,0,0);
     this.vel.set(Math.sin(this.yaw) * this.speed, 6.5, Math.cos(this.yaw) * this.speed);
     this.kcc.disableSnapToGround();
     this.kcc.disableAutostep();
@@ -203,7 +244,7 @@ export class Player {
     this.flying = false;
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     if (this.speed > 0.3) this.heading = Math.atan2(this.vel.x, this.vel.z);
-    if (this.speed > 0.3 && !this.strafe) this.yaw = this.heading;
+    if (this.speed > 0.3 && !this.strafe && !this.offBalance) this.yaw = this.heading;
     this.vy = this.vel.y;
     this.fall = 0;
     this.airT = 0.25; // (out of flight he's in the air already: the walk ran a beat at the flight's speed before the fall took over)
@@ -212,6 +253,8 @@ export class Player {
 
   update(dt) {
     const input = this.input;
+    if (!this.control && (this.animator?.impact || this.recoil.lengthSq() || this.fallForce)) this.clearReaction();
+    this.fallForce = Math.max(0,(this.fallForce || 0)-dt);
     if (this.acting && this.canFly && input.doubleTap('Space')) {
       if (this.flying) this.stopFlying(); else this.takeOff();
     }
@@ -274,8 +317,10 @@ export class Player {
 
     let actual = this.speed;
     const dashing = (this.dashT -= dt) > 0;
-    if (this.rb && (this.control || this.script || this.speed > 0.01 || !this.grounded || dashing)) {
-      const vx = Math.sin(this.heading) * this.speed + (dashing ? this.dashV.x : 0), vz = Math.cos(this.heading) * this.speed + (dashing ? this.dashV.z : 0);
+    this.recoil.multiplyScalar(Math.exp(-4.3 * dt));
+    if (this.recoil.lengthSq() < .0025) this.recoil.set(0,0,0);
+    if (this.rb && (this.control || this.script || this.speed > 0.01 || !this.grounded || dashing || this.recoil.lengthSq())) {
+      const vx = this.recoil.x + Math.sin(this.heading) * this.speed + (dashing ? this.dashV.x : 0), vz = this.recoil.z + Math.cos(this.heading) * this.speed + (dashing ? this.dashV.z : 0);
       const wasAirborne = !this.grounded;
       this.vy = this.grounded ? -1 : this.vy - 9.81 * dt;
       this.airT = this.grounded ? 0 : this.airT + dt;
@@ -285,7 +330,7 @@ export class Player {
         if (this.canFly) { const most = THREE.MathUtils.lerp(2.6, 24, smooth(1.5, 45, this.below)); if (-this.vy > most) this.vy = damp(this.vy + 9.81 * dt, -most, 5, dt); } // (this step's gravity taken back, or it settled 2 m/s over)
       }
       this.fall = Math.max(this.fall, -this.vy);
-      this.kcc.computeColliderMovement(this.collider, { x: vx * dt, y: this.vy * dt, z: vz * dt }, undefined, undefined, this.filter);
+      this.computeMovement({ x: vx * dt, y: this.vy * dt, z: vz * dt });
       let m = this.kcc.computedMovement();
       this.grounded = this.kcc.computedGrounded();
       // Rapier's controller now and then gives no movement at all on a flat floor it only touches from
@@ -293,7 +338,7 @@ export class Player {
       // the same step again without the press down
       const step = Math.hypot(vx, vz) * dt;
       if (step > 1e-4 && Math.hypot(m.x, m.z) < 0.5 * step && this.floorOnly()) {
-        this.kcc.computeColliderMovement(this.collider, { x: vx * dt, y: 0.002, z: vz * dt }, undefined, undefined, this.filter);
+        this.computeMovement({ x: vx * dt, y: 0.002, z: vz * dt });
         m = this.kcc.computedMovement();
       }
       const t = this.rb.translation();
@@ -303,6 +348,7 @@ export class Player {
       actual = Math.hypot(m.x, m.z) / Math.max(dt, 1e-4);
       if (actual < this.speed - 0.3 && this.grounded) this.speed = damp(this.speed, actual, 6, dt); // walked into something
       if (wasAirborne && this.grounded) {
+        if (this.fallForce > 0) { react(this.animator,this.recoil,14,true); this.fallForce = 0; }
         // (how hard he meets the ground: the speed he touches down at; the fastest on the way down was the
         // ring's descent from high up, which it had slowed to a step's pace by the ground)
         const impact = Math.min(this.fall, Math.max(0, -this.vy)), fell = this.airT;
@@ -335,7 +381,7 @@ export class Player {
       const touching = this.softLand > 0 && (this.speed < 2 || this.softLand > 0.3);
       const gen = this.landing > 0 ? this.landGen : inAir ? this.fallGen : touching ? this.touchGen : this.loco;
       if (this.animator.gen !== gen) this.animator.play(gen, gen === this.landGen ? 0.12 : gen === this.fallGen ? 0.35 : gen === this.touchGen ? 0.15 : 0.3);
-      this.loco.speed = damp(this.loco.speed, actual, 14, dt);
+      this.loco.speed = damp(this.loco.speed, this.offBalance ? 0 : actual, 14, dt);
       // strafing: the walk runs backwards when backing off, and the legs turn toward the travel
       // while the chest stays squared up (the upper/lower body split of third-person shooters)
       const rel = wrap(this.heading - this.yaw);
@@ -399,6 +445,7 @@ export class Player {
       _want.y += climb * (this.boosting ? FLY.boostClimb : FLY.climb);
       this.steerCamera(-1.15, 1.25);
     }
+    if (this.fallForce > 0) v.y -= 9.81*dt;
     const accel = _want.lengthSq() > 0.01 ? (this.boosting ? FLY.boostAccel : FLY.accel) : FLY.brake;
     _dv.subVectors(_want, v);
     const dvl = _dv.length();
@@ -411,7 +458,7 @@ export class Player {
     if (air) {
       const floor = air.floor(p.x, p.z);
       const gap = p.y - floor;
-      if (gap < 0.6 && v.y < 0) v.y *= clamp(gap / 0.6, 0, 1); // cushion near the floor
+      if (!this.fallForce && gap < 0.6 && v.y < 0) v.y *= clamp(gap / 0.6, 0, 1); // cushion near the floor
       const r = Math.hypot(p.x - air.center.x, p.z - air.center.z);
       if (r > air.radius) { _dv.set(p.x - air.center.x, 0, p.z - air.center.z).normalize(); const out = v.dot(_dv); if (out > 0) v.addScaledVector(_dv, -out * Math.min(1, (r - air.radius) * 0.2 + 0.05)); }
       if (p.y > air.ceiling && v.y > 0) v.y *= 0.9;
@@ -419,7 +466,7 @@ export class Player {
 
     if (this.rb) {
       const dk = (this.dashT -= dt) > 0 ? dt : 0;
-      this.kcc.computeColliderMovement(this.collider, { x: v.x * dt + this.dashV.x * dk, y: v.y * dt + this.dashV.y * dk, z: v.z * dt + this.dashV.z * dk }, undefined, undefined, this.filter);
+      this.computeMovement({ x: v.x * dt + this.dashV.x * dk, y: v.y * dt + this.dashV.y * dk, z: v.z * dt + this.dashV.z * dk });
       const m = this.kcc.computedMovement();
       const t = this.rb.translation();
       const next = { x: t.x + m.x, y: t.y + m.y, z: t.z + m.z };
@@ -439,7 +486,14 @@ export class Player {
       }
       // touch down on landable ground when coming down gently
       const grounded = this.kcc.computedGrounded() || (air && p.y - air.floor(p.x, p.z) < 0.04);
-      if (grounded && climb <= 0 && v.y < 0.5 && Math.hypot(v.x, v.z) < 6 && (!air || air.canLand(p.x, p.z))) {
+      if (grounded && this.fallForce > 0 && (!air || air.canLand(p.x,p.z))) {
+        this.fallForce = 0;
+        this.stopFlying(true);
+        this.grounded = true;
+        this.vy = -1;
+        this.receiveImpact(new THREE.Vector3(this.vel.x,0,this.vel.z),14);
+        this.onLand?.(14,true);
+      } else if (grounded && climb <= 0 && v.y < 0.5 && Math.hypot(v.x, v.z) < 6 && (!air || air.canLand(p.x, p.z))) {
         const impact = -Math.min(0, v.y);
         this.stopFlying(true);
         this.grounded = true;
@@ -455,18 +509,20 @@ export class Player {
     // Aiming a held construct, Hal faces where the camera looks and strafes upright instead.
     const prevYaw = this.yaw, h = Math.hypot(v.x, v.z), speed = v.length();
     const aiming = this.strafe && this.acting;
-    const yawWant = aiming ? this.camYaw + Math.PI : h > 1.2 ? Math.atan2(v.x, v.z) : this.acting ? this.camYaw + Math.PI : this.yaw;
+    const yawWant = this.offBalance ? this.yaw : aiming ? this.camYaw + Math.PI : h > 1.2 ? Math.atan2(v.x, v.z) : this.acting ? this.camYaw + Math.PI : this.yaw;
     const rate = aiming ? 9 : THREE.MathUtils.lerp(5, 2.2, smooth(4, 18, speed));
     this.yaw = wrap(this.yaw + clamp(wrap(yawWant - this.yaw) * (1 - Math.exp((aiming ? -14 : -6) * dt)), -rate * dt, rate * dt));
-    if (aiming) this.yawTarget = undefined; else this.turnToTarget(dt);
+    if (aiming || this.offBalance) this.yawTarget = undefined; else this.turnToTarget(dt);
     this.speed = h;
     // body: long axis toward the velocity once moving (head first), banked into turns; aiming, it
     // stays upright, tipping toward the way it drifts
     const B = this.body;
-    const align = aiming ? 0 : smooth(1.5, 7, speed);
+    const align = aiming || this.offBalance ? 0 : smooth(1.5, 7, speed);
     const yawRate = wrap(this.yaw - prevYaw) / Math.max(dt, 1e-4);
     let pitch, roll;
-    if (aiming) {
+    if (this.offBalance) {
+      pitch = roll = 0;
+    } else if (aiming) {
       const fwd = v.x * Math.sin(this.yaw) + v.z * Math.cos(this.yaw), side = -v.x * Math.cos(this.yaw) + v.z * Math.sin(this.yaw);
       pitch = clamp(0.06 + fwd * 0.035, -0.25, 0.45);
       roll = clamp(side * 0.03, -0.35, 0.35);

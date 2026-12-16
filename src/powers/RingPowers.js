@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BubbleCarry } from './BubbleCarry.js';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
 import { Particles } from '../fx/Particles.js';
@@ -15,19 +16,20 @@ const FACE = new THREE.Vector3(0, 0, 1);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const GUARD_KEYS = ' &nbsp; <b>Right-click</b> / <b>F</b> guard';
 const KEYS = {
-  fist: `<b>Click</b> right hook, <b>again</b> left hook${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
+  fist: `<b>Click</b> right hook → left hook → uppercut → double smash${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
   shield: '<b>Hold click</b> raise &nbsp; <b>Q</b> holster',
   wall: `<b>Click</b> place &nbsp; <b>Scroll</b> range${GUARD_KEYS}`,
   gatling: `<b>Hold click</b> fire${GUARD_KEYS} &nbsp; <b>Q</b> holster`,
   sword: `<b>Click</b> cut (in rhythm: combo)${GUARD_KEYS}`,
   staff: `<b>Click</b> sweep (in rhythm: combo)${GUARD_KEYS}`,
+  bubble: '<b>Click / RT</b> trap · <b>Hold</b> carry · <b>Release</b> set down',
   hammer: `<b>Click</b> smash &nbsp; <b>Scroll</b> range${GUARD_KEYS}`,
   blast: `<b>Hold click</b> pour it out, let it cool${GUARD_KEYS} &nbsp; <b>3</b> / <b>Q</b> put away`,
 };
 // The guard: the shield raised this long before a blow meets it turns that blow into a parry (an
 // opponent who reads Hal is thrown wide open by one); raised again sooner than PARRY_REST after
 // the last raise, it only blocks (no parrying by mashing the button).
-export const PARRY = 0.5, PARRY_REST = 0.8;
+export const PARRY = .29, PARRY_REST = .68;
 
 // The power ring: charge, the bearer's health, the construct wheel (game time stops while it's
 // open), aiming with a hologram preview of the construct, the constructs themselves (physical: they
@@ -90,7 +92,7 @@ export class RingPowers {
     this.path.frustumCulled = false;
     this.aim = { active: false, point: new THREE.Vector3(), end: new THREE.Vector3(), dir: new THREE.Vector3(), from: new THREE.Vector3(), travel: new THREE.Vector3(), dist: 0, valid: false, body: null, target: null, water: false, yaw: 0, base: 0 };
     this.aimFilter = (c) => !this.bounds?.has(c.handle) && !this.player.ignore.has(c.handle);
-    this.hook = { next: 'R', until: 0, queued: false }; // the hook combo: which hand next, and until when the left follows
+    this.hook = { next: 'R', until: 0, queued: false }; // combo stage and expiry
     this.healDelay = 4; // health comes back this long after the last hurt, at this rate (a boss fight sets them slower)
     this.healRate = 8;
     this.watchers = new Set(); // opponents reading what Hal casts: { onCast(id, data) }
@@ -165,7 +167,10 @@ export class RingPowers {
     grade.uHurt.value = this.hurtFx;
     if (this.parryFlash > 0) { this.parryFlash = Math.max(0, this.parryFlash - real * 0.45); grade.uFlash.value = this.parryFlash; }
 
-    const acting = player.control;
+    const acting = player.control && !player.offBalance;
+    if (!acting) { this.hook.queued = false; this.hook.next = 'R'; }
+    if (!input.down('Mouse2','KeyF') && !(this.selected === 'shield' && input.down('Mouse0'))) this.guardSpent = false;
+    if (!this.shield || this.shield.ending) this.strain = Math.max(0,(this.strain ?? 0) - dt*.65);
     if (this.wheelState) { if (acting) this.updateWheel(real); else this.closeWheel(); }
     else if (acting && input.hit(...KEY4)) {
       if (this.enabled.constructs) this.openWheel();
@@ -361,7 +366,9 @@ export class RingPowers {
       // what it would hold: whoever or whatever is under the aim (`trappable`, the story's: its people
       // and cars), or nothing
       a.trap = this.trappable?.(a.body, a.point, origin, dir) ?? null;
-      if (a.trap?.trapped) a.trap = null;
+      const held = a.trap?.trapped;
+      if (held && (!held.carry || held.ending || held.carry.landing)) a.trap = null;
+      if (held && a.trap) a.valid = true; // lifting an existing bubble costs nothing
       if (a.trap) { a.trap.center(a.point); a.dist = a.point.distanceTo(a.from); }
       a.valid &&= !!a.trap && a.dist <= rMax + 2;
     }
@@ -392,13 +399,22 @@ export class RingPowers {
   targetOf(body) { for (const t of this.targets) if (t.body === body) return t; return null; }
 
   // tell whoever is reading Hal (Sinestro, Atrocitus) what he just cast
+  // Count each successfully created construct once. Combat watchers only see
+  // selected attacks and must not react to a shield or an equipped blade.
+  addConstruct(obj) {
+    this.live.push(obj);
+    this.onConstruct?.();
+  }
+
   cast(id, data = {}) { for (const w of this.watchers) w.onCast?.(id, data); }
 
   // Damage a target and show the number where it was hit.
   // `kind` says what landed ('hook', 'gatling', 'sword', 'hammer', 'blast', 'spike'): opponents guard
   // against some and not others.
   dealDamage(target, amount, point, dir, kind = 'hit') {
-    const dealt = target.hit(Math.round(amount * this.mods.damage), point, dir, kind);
+    const counter = this.engine.time < this.counterUntil && (kind === 'hook' || kind === 'hammer' || kind === 'sword');
+    const dealt = target.hit(Math.round(amount * this.mods.damage * (counter ? 1.25 : 1)), point, dir, kind);
+    if (counter && dealt > 0) { this.counterUntil = 0; this.hud.callout('Riposte +25%', 'counter'); }
     if (dealt > 0) {
       this.audio.hitTick();
       _e.copy(point).project(this.engine.camera);
@@ -446,11 +462,22 @@ export class RingPowers {
     g.userData.valid(a.valid);
     if (id === 'fist') {
       // the next hook at the middle of its swing, and the arc it will sweep
-      const side = this.hookSide(), gh = side === 'R' ? g : this.ghost.fistL;
+      const side = this.hookSide(), gh = side === 'L' ? this.ghost.fistL : g;
       g.visible = false;
       gh.visible = true;
       gh.userData.u.uTime.value = t;
       gh.userData.valid(a.valid);
+      if (side === 'S') {
+        const point = smashPoint(this,a);
+        for (const hand of [g,this.ghost.fistL]) {
+          hand.visible = true;
+          hand.userData.valid(a.valid);
+          hand.userData.u.uTime.value = t;
+          placeSmash(hand,point,a.travel,hand === g ? -1 : 1,1,1,0);
+        }
+        this.hud.setReticle({ valid:a.valid, label:a.valid ? 'Double smash' : 'Low charge' });
+        return;
+      }
       const H = hookFrame(a.from, a.travel, a.dist, a.point.y, side);
       H.at(0, gh);
       const p = this.path.geometry.attributes.position;
@@ -466,6 +493,11 @@ export class RingPowers {
       g.position.copy(a.point);
       g.rotation.set(0, a.yaw, 0);
     } else if (id === 'bubble') {
+      if (this.tether || a.trap?.trapped) {
+        const held = this.tether ?? a.trap.trapped;
+        this.hud.setReticle({ valid: true, label: held.ent.name + (held.carry.beam ? ' · release to set down' : ' · hold to carry') });
+        return;
+      }
       g.visible = !!a.trap;
       if (a.trap) { g.position.copy(a.point); g.scale.setScalar(a.trap.radius); }
     } else if (id === 'shield' && !this.shield) {
@@ -487,12 +519,16 @@ export class RingPowers {
       this.guardLatch = true;
       this.cooldown = 0;
     }
+    if (id === 'bubble' && a.trap?.trapped && a.valid && input.hit('Mouse0')) {
+      this.tether = a.trap.trapped;
+      return;
+    }
     if (id === 'blast') {
       // held: it pours while the button's down; out of charge or burned out it stops
       const held = input.down('Mouse0');
       if (held && !this.blast && this.cooldown <= 0) {
         if (this.burned) { if (input.hit('Mouse0')) { this.audio.denied(); this.hud.callout('Too hot', 'block'); } }
-        else if (this.spend(info.cost)) this.live.push((this.blast = new BlastConstruct(this)));
+        else if (this.spend(info.cost)) this.addConstruct((this.blast = new BlastConstruct(this)));
         else if (input.hit('Mouse0')) this.lowCharge();
       }
       if (this.blast) this.blast.firing = held;
@@ -501,7 +537,7 @@ export class RingPowers {
     if (id === 'gatling') {
       const held = input.down('Mouse0');
       if (held && !this.gatling && this.cooldown <= 0) {
-        if (this.spend(info.cost)) this.live.push((this.gatling = new GatlingConstruct(this)));
+        if (this.spend(info.cost)) this.addConstruct((this.gatling = new GatlingConstruct(this)));
         else if (input.hit('Mouse0')) this.lowCharge();
       }
       if (this.gatling) this.gatling.firing = held;
@@ -510,20 +546,21 @@ export class RingPowers {
     if (id === 'sword' || id === 'staff') {
       // the blade (or the staff) forms on the first click and stays in hand while it's armed
       if (input.hit('Mouse0')) {
-        if (!this.sword) { if (this.spend(info.cost)) this.live.push((this.sword = new SwordConstruct(this, id))); else this.lowCharge(); }
+        if (!this.sword) { if (this.spend(info.cost)) this.addConstruct((this.sword = new SwordConstruct(this, id))); else this.lowCharge(); }
         else this.sword.queue();
       }
       return;
     }
     if (id === 'shield') {
       const held = input.down('Mouse0');
+      if (this.guardSpent || this.engine.time < this.guardUntil) return;
       if (held && !this.shield && this.cooldown <= 0 && this.spend(info.cost)) this.raiseShield();
       else if (held && !this.shield && input.hit('Mouse0') && this.charge < this.need(id)) this.lowCharge();
       if (!held && this.shield && this.shield.t > 0.35) this.shield.release();
       return;
     }
     if (id === 'fist') {
-      // a click while the right hook is still going is kept for the left (the combo)
+      // buffer one tap during recovery
       if (input.hit('Mouse0')) this.hook.queued = true;
       if (!this.hook.queued || this.cooldown > 0) return;
       this.hook.queued = false;
@@ -548,7 +585,9 @@ export class RingPowers {
     this.cooldown = 0.6;
     const live = this.live.filter((c) => c instanceof BubbleTrap && !c.ending);
     if (live.length >= 4) live[0].expire();
-    this.live.push(new BubbleTrap(this, ent));
+    const bubble = new BubbleTrap(this, ent);
+    this.addConstruct(bubble);
+    if (bubble.carry) this.tether = bubble;
     this.cast('bubble', { at: a.point.clone(), ent });
   }
 
@@ -581,19 +620,25 @@ export class RingPowers {
     this.armTimer = hold;
   }
 
-  // which hand throws the next hook: the left only straight after a right
-  hookSide() { return this.hook.next === 'L' && this.engine.time < this.hook.until ? 'L' : 'R'; }
+  // Next strike in the chain. A pause resets to the right hook.
+  hookSide() { return this.engine.time < this.hook.until ? this.hook.next : 'R'; }
 
   throwHook() {
     const a = this.aim, side = this.hookSide(), p = this.player;
     p.turnTo(Math.atan2(a.travel.x, a.travel.z), 14);
-    this.cooldown = side === 'R' ? 0.3 : 0.8;
-    this.hook.next = side === 'R' ? 'L' : 'R';
-    this.hook.until = this.engine.time + 1.1;
+    this.cooldown = side === 'S' ? .94 : side === 'U' ? .46 : side === 'R' ? .34 : .39;
+    this.hook.next = side === 'R' ? 'L' : side === 'L' ? 'U' : side === 'U' ? 'S' : 'R';
+    this.hook.until = this.engine.time + 1.05;
     this.stats.strikes++;
     this.audio.punch();
-    this.live.push(new HookStrike(this, hookFrame(a.from, a.travel, a.dist, a.point.y, side)));
-    this.cast('fist', { side, at: a.point.clone(), radius: clamp(a.dist, ...HOOK.radius), target: a.target });
+    if (side === 'S') {
+      const smash = new DoubleSmash(this,a);
+      this.addConstruct(smash);
+      this.cast('fist', { side:'both', smash:true, at:smash.point.clone(), radius:a.dist, target:a.target });
+      return;
+    }
+    this.addConstruct(new HookStrike(this, hookFrame(a.from, a.travel, a.dist, a.point.y, side)));
+    this.cast('fist', { side: side === 'U' ? 'R' : side, uppercut: side === 'U', at: a.point.clone(), radius: clamp(a.dist, ...HOOK.radius), target: a.target });
   }
 
   smash() {
@@ -602,7 +647,7 @@ export class RingPowers {
     this.castArm(_a.copy(a.point).setY(a.point.y + 3), 0.8);
     this.cooldown = 0.9;
     this.stats.strikes++;
-    this.live.push(new HammerStrike(this, a.point.clone(), a.travel.clone(), hammerScale(a.dist), a.body));
+    this.addConstruct(new HammerStrike(this, a.point.clone(), a.travel.clone(), hammerScale(a.dist), a.body));
   }
 
   raiseWall() {
@@ -611,7 +656,7 @@ export class RingPowers {
     this.cooldown = 0.7;
     this.stats.walls++;
     const wall = new WallConstruct(this, a.point.clone(), a.yaw);
-    this.live.push(wall);
+    this.addConstruct(wall);
     this.walls.push(wall);
     if (this.walls.filter((w) => !w.ending).length > 3) this.walls.find((w) => !w.ending).expire();
   }
@@ -620,7 +665,7 @@ export class RingPowers {
     const now = this.engine.time;
     this.shield = new HeldShield(this, { quick, parry: now - (this.lastRaise ?? -9) > PARRY_REST });
     this.lastRaise = now;
-    this.live.push(this.shield);
+    this.addConstruct(this.shield);
   }
 
   // The guard, whatever is armed: held on the right button or F, the shield goes up before Hal's
@@ -631,6 +676,7 @@ export class RingPowers {
     if (!held) this.guardLatch = false;
     const s = this.shield;
     if (s?.quick && !s.ending && !held && s.t > 0.1) s.release(true);
+    if (this.guardSpent || this.engine.time < this.guardUntil) return;
     if (!held || this.guardLatch || (s && !s.ending)) return;
     if (s?.ending && s.endT < 0.12) return;
     if (!this.spend(constructInfo('shield').cost)) { if (input.hit('Mouse2', 'KeyF')) this.lowCharge(); return; }
@@ -638,21 +684,51 @@ export class RingPowers {
     this.sword?.end();
     this.blast?.end();
     this.hook.queued = false;
+    this.hook.next = 'R';
     if (s) { s.done = true; } // (the last one, still fading, makes way)
     this.raiseShield(true);
+  }
+
+  breakGuard(direction) {
+    this.shield.release(true);
+    this.guardUntil = this.engine.time + .92;
+    this.guardSpent = true;
+    this.strain = .42;
+    this.hook.queued = false;
+    this.player.receiveImpact(direction,12.5);
+    this.director.shake(.36,.27);
+    this.hud.callout('Guard broken · release', 'block');
   }
 
   // A blow meeting Hal's shield (an opponent's attack, from `from`, striking at `at`): 'parry' when
   // the shield went up just before it (see PARRY), 'block' otherwise, null if the shield isn't in
   // its way. Either way it does Hal no harm; a parry is loud (it stops time a moment, rings, flashes
   // and gives back a little charge).
-  guardHit(from, at = from) {
+  guardHit(from, at = from, force = 8, incoming = null) {
     const s = this.shield;
-    if (!s?.blocks(from)) return null;
+    if (!s?.blocks(from) && !(incoming && s && !s.ending && s.form > .5 && incoming.dot(s.normal) < -.15)) return null;
+    const dir = incoming ? incoming.clone().normalize() : this.player.position.clone().sub(from).setY(0).normalize();
+    if (dir.lengthSq() < .001) dir.copy(s.normal).negate();
     s.ripple(at);
     this.stats.blocks++;
-    if (!s.fresh()) { this.audio.shieldHit(0.9); this.hud.callout('Blocked', 'block'); this.input.rumble(0.25, 0.4, 90); return 'block'; }
-    s.parryUntil = s.t + 0.6; // (the rest of a volley meets the parry too)
+    if (!s.fresh()) {
+      const fatigue = Math.min(1,Math.max(0,s.t-.35));
+      this.strain = (this.strain ?? 0) + force * (.034 + fatigue*.018);
+      this.charge = Math.max(0,this.charge - force * (.23 + fatigue*.22) * this.mods.cost);
+      this.audio.shieldHit(.9);
+      this.input.rumble(.25,.4,90);
+      if (this.strain >= 1 || this.charge <= 0) this.breakGuard(dir);
+      else {
+        this.player.receiveImpact(dir,Math.min(10,force*(.31+.24*fatigue)));
+        this.hud.callout(this.strain > .65 ? 'Guard strained' : 'Blocked','block');
+      }
+      return 'block';
+    }
+    if (s.t < s.parryUntil) return 'parry'; // a volley shares one fixed reward window
+    s.parryOk = false;
+    s.parryUntil = s.t + .52;
+    this.strain = 0;
+    this.counterUntil = this.engine.time + 1.15;
     if (this.engine.time - (this.lastParry ?? -9) > 0.3) {
       this.lastParry = this.engine.time;
       this.hitStop = 0.16;
@@ -662,7 +738,7 @@ export class RingPowers {
       this.parryFlash = 0.16; // (a flash of the grade, faded out in `update`)
       this.audio.parry();
       this.input.rumble(0.9, 0.5, 140);
-      this.charge = Math.min(100, this.charge + 4);
+      this.charge = Math.min(100, this.charge + 8);
       this.hud.callout('Parry', 'parry');
       this.stats.parries = (this.stats.parries ?? 0) + 1;
     }
@@ -678,9 +754,11 @@ export class RingPowers {
     const p = this.player;
     p.rig.bonePosition('chest', pos);
     const yaw = p.yaw;
-    _a.set(Math.sin(yaw), 0, Math.cos(yaw));
-    pos.addScaledVector(_a, 0.7).y -= 0.1;
-    quat.setFromAxisAngle(UP, yaw);
+    const pitch = clamp(_a.subVectors(this.director.look,this.director.pos).normalize().y, -.4, .94);
+    const flat = Math.sqrt(1-pitch*pitch);
+    _a.set(Math.sin(yaw)*flat,pitch,Math.cos(yaw)*flat);
+    pos.addScaledVector(_a,.7).y -= .1;
+    quat.setFromEuler(new THREE.Euler(-Math.asin(pitch),yaw,0,'YXZ'));
     return _a;
   }
 
@@ -829,9 +907,14 @@ export class RingPowers {
 
   // Returns the damage taken. A raised shield facing the source blocks it; the uniform's aura
   // absorbs part of anything else.
-  damage(amount, from = null, kind = 'hit') {
+  damage(amount, from = null, kind = 'hit', force = undefined, incoming = null) {
     if (!this.enabled.hud || this.dead || amount <= 0) return 0;
-    if (from && this.shield?.blocks(from)) { this.shield.ripple(from); this.stats.blocks++; return 0; }
+    const speed = force ?? (amount >= 18 ? 14 : amount >= 9 ? 7 : amount >= 4 ? 3 : 0);
+    if (from && this.shield && this.guardHit(from,from,speed || 5,incoming)) return 0;
+    if (kind !== 'fire' && speed && (incoming || from)) {
+      const dir = incoming ?? this.player.position.clone().sub(from).addScaledVector(UP,1);
+      this.player.receiveImpact(dir,speed);
+    }
     amount *= this.suited ? 0.55 : 1;
     this.health = Math.max(0, this.health - amount);
     this.lastHurt = 0;
@@ -902,6 +985,10 @@ export class RingPowers {
     for (const c of this.live) c.dispose();
     this.live = [];
     this.walls = [];
+    this.strain = this.guardUntil = this.counterUntil = 0;
+    this.guardSpent = false;
+    this.lastRaise = this.lastParry = undefined;
+    this.hook = { next:'R', until:0, queued:false };
     this.shield = null;
     this.gatling = null;
     this.sword = null;
@@ -923,28 +1010,49 @@ const ARC = 24; // points in the aim's arc line
 function hookFrame(from, travel, dist, height, side) {
   const pivot = from.clone(), dir = travel.clone(), sign = side === 'R' ? 1 : -1;
   const R = clamp(dist, ...HOOK.radius), y = clamp(height, from.y - 1.4, from.y + 3);
-  const S = clamp(R / 4.2, 1.35, 2.3);
-  const pos = (th, out) => out.copy(dir).applyAxisAngle(UP, th).multiplyScalar(R).add(pivot).setY(y);
-  // knuckles along the way it travels, turned a little out from Hal (its wrist back toward him)
-  const along = (th, out) => out.copy(dir).applyAxisAngle(UP, th + sign * (Math.PI / 2 - 0.35));
-  const at = (th, obj) => {
-    pos(th, obj.position);
-    along(th, _hz);
-    _hx.crossVectors(UP, _hz);
-    _hm.makeBasis(_hx, UP, _hz);
-    obj.quaternion.setFromRotationMatrix(_hm);
-    obj.scale.setScalar(S);
+  const S = clamp(R / 4.2, 1.18, 2.15);
+  const upper = side === 'U';
+  // Retract into the load, extend at contact and turn the wrist on exit.
+  const pos = (th,out) => {
+    const phase = th * sign;
+    const reach = R * (1 - (upper ? .19 : .12) * phase * phase);
+    const rise = upper ? 1.65 * phase + .36 * phase * phase : .26 * Math.sin(phase * 2);
+    return out.copy(dir).applyAxisAngle(UP,upper ? .13 * th : th).multiplyScalar(reach).add(pivot).setY(y + rise);
   };
-  return { pivot, dir, side, sign, R, y, S, reach: 0.62 * S, th0: -sign * HOOK.from, th1: sign * HOOK.to, pos, along, at };
+  const tangent = new THREE.Vector3();
+  const along = (th,out) => {
+    pos(th - sign*.015,tangent);
+    return pos(th + sign*.015,out).sub(tangent).normalize();
+  };
+  const at = (th,obj) => {
+    pos(th,obj.position);
+    along(th,_hz);
+    _hx.crossVectors(UP,_hz).normalize();
+    _hy.crossVectors(_hz,_hx);
+    obj.quaternion.setFromRotationMatrix(_hm.makeBasis(_hx,_hy,_hz));
+    obj.rotateZ(upper ? Math.PI * .91 : sign * (.4 + .28 * Math.sin(th * sign)));
+    obj.scale.setScalar(S * (1 - .16 * Math.min(1,th*th)));
+  };
+  return { pivot, dir, side, upper, sign, R, y, S, reach: 0.62 * S, th0: -sign * HOOK.from, th1: sign * HOOK.to, pos, along, at };
 }
 
 // Hal's ring arm through a hook, in his frame (x toward his left, y up, z ahead; the right hand's, the
 // left's mirrored): the fist cocked by his shoulder, the elbow out and up, then whipped across in front
 // at shoulder height, the elbow bent, and through.
-const HOOK_HAND = [[0, [-0.36, 1.4, 0.04]], [0.11, [-0.42, 1.43, -0.02]], [0.2, [-0.22, 1.46, 0.34]], [0.3, [0.12, 1.42, 0.3]], [0.6, [0.04, 1.24, 0.24]]];
-const HOOK_CHEST = [[0, -0.3], [0.11, -0.42], [0.33, 0.48], [0.7, 0]];
+// Hand position, torso yaw, weight drop and forward pitch keyed to the sweep.
+const HOOK_HAND = [
+  [0,[-.19,1.47,.24],[0,0,0]], [.11,[-.44,1.37,.02],[-.41,.074,.14]],
+  [.22,[-.22,1.47,.57],[.18,.046,.12]], [.33,[.20,1.42,.39],[.55,.03,.06]],
+  [.48,[-.08,1.46,.29],[.13,.02,.03]], [.69,[-.21,1.38,.22],[0,0,0]],
+];
+const UPPER_HAND = [
+  [0,[-.21,1.4,.2],[0,0,0]], [.115,[-.36,1.03,.14],[-.42,.155,.23]],
+  [.19,[-.24,1.22,.41],[-.06,.082,.11]], [.26,[-.11,1.62,.46],[.33,0,-.10]],
+  [.36,[-.05,1.82,.24],[.44,0,-.13]], [.52,[-.2,1.53,.27],[.12,.026,.03]],
+  [.7,[-.22,1.37,.2],[0,0,0]],
+];
 
-class HookStrike {
+class FistArm {
   constructor(P, H) {
     Object.assign(this, { P, H });
     const left = H.side === 'L';
@@ -953,28 +1061,52 @@ class HookStrike {
     this.mesh.userData.set('uForm', 0);
     this.beam = createBeam(0.035);
     P.scene.add(this.mesh, this.beam);
-    this.t = 0;
-    this.k = 0; // time through the whole punch (the arm's keys)
-    this.state = 'wind';
-    this.th = H.th0;
-    this.hits = new Set();
-    this.landed = 0;
-    this.damage = constructInfo('fist').damage[left ? 1 : 0];
     this.ring = new THREE.Vector3();
     this.wrist = new THREE.Vector3();
     this.push = new THREE.Vector3();
     this.hand = new THREE.Vector3();
     const p = P.player, side = left ? 'L' : 'R';
     this.side = side;
-    p.animator.reach(side, () => this.hand, { pole: new THREE.Vector3(left ? 0.85 : -0.85, 0.55, -0.35), rate: 26 });
+    p.animator.reach(side, () => this.hand, { pole: new THREE.Vector3(left ? 0.85 : -0.85, H.upper ? -.9 : .34, -0.35), rate: 26 });
     P.armTimer = 0;
     P.hooks ??= {};
     P.hooks[side] = P.hooks.last = this; // (the newest hook owns its arm, and the chest)
+  }
+
+  dispose() {
+    const p = this.P.player;
+    this.mesh.removeFromParent();
+    this.beam.removeFromParent();
+    // Only the fist geometry is shared between casts.
+    for (const part of this.mesh.children) part.material.dispose();
+    this.beam.geometry.dispose();
+    this.beam.material.dispose();
+    const H = this.P.hooks;
+    if (H[this.side] === this) {
+      if (this.side !== 'R' || !this.P.shield) p.animator.reach(this.side, null, { rate: 8 });
+      H[this.side] = null;
+    }
+    if (H.last === this) { p.animator.lean.yaw = 0; p.animator.punch = null; H.last = null; }
+  }
+}
+
+class HookStrike extends FistArm {
+  constructor(P,H) {
+    super(P,H);
+    const left = this.side === 'L';
+    this.t = 0;
+    this.k = 0; // time through the whole punch (the arm's keys)
+    this.state = 'wind';
+    this.th = H.th0;
+    this.hits = new Set();
+    this.landed = 0;
+    this.damage = constructInfo('fist').damage[H.upper ? 2 : left ? 1 : 0];
     H.at(this.th, this.mesh);
   }
 
   update(dt, time) {
     const P = this.P, H = this.H, set = this.mesh.userData.set, bu = this.beam.userData.u;
+    if (P.player.offBalance && this.state !== 'fade') { this.state = 'fade'; this.t = 0; }
     this.t += dt;
     this.k += dt;
     set('uTime', time);
@@ -1016,22 +1148,30 @@ class HookStrike {
   // his hand on its keys (mirrored for the left), the chest turning into the punch
   arm() {
     const p = this.P.player, root = p.rig.root, m = this.side === 'L' ? -1 : 1;
-    const [h] = sampleSwing(HOOK_HAND.map(([t, v]) => [t, v, v]), this.k);
+    const [h,[yaw,dip,pitch]] = sampleSwing(this.H.upper ? UPPER_HAND : HOOK_HAND,this.k);
     root.updateMatrixWorld(true);
-    this.hand.set(h[0] * m, h[1], h[2]).applyMatrix4(root.matrixWorld);
-    let yaw = 0;
-    for (let i = 0; i < HOOK_CHEST.length - 1; i++) {
-      const [t0, a0] = HOOK_CHEST[i], [t1, a1] = HOOK_CHEST[i + 1];
-      if (this.k <= t1) { const e = smooth(0, 1, (this.k - t0) / (t1 - t0)); yaw = a0 + (a1 - a0) * e; break; }
-    }
-    if (this.P.hooks.last === this) p.animator.lean.yaw = yaw * m;
+    this.hand.set(h[0]*m,h[1],h[2]).applyMatrix4(root.matrixWorld);
+    if (this.P.hooks.last !== this) return;
+    p.animator.lean.yaw = yaw * m;
+    const pose = p.animator.punch ??= {};
+    pose.turn = yaw * m * .6;
+    pose.roll = -m * dip * 1.2;
+    pose.dip = p.flying ? 0 : dip;
+    pose.pitch = pitch;
+    pose.side = this.side;
   }
 
   // what the arc swept between two angles: targets take the blow once, loose things are knocked along
   sweep(a0, a1) {
     const P = this.P, H = this.H, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
-    H.along(this.th, this.push).setY(0).normalize();
+    H.along((a0 + a1) * .5, this.push);
+    if (H.upper) this.push.copy(H.dir).multiplyScalar(.55).addScaledVector(UP,.84).normalize();
+    if (H.upper) {
+      H.pos(a0,this.upStart ??= new THREE.Vector3());
+      H.pos(a1,this.upEnd ??= new THREE.Vector3());
+    }
     const inArc = (pt, rad) => {
+      if (H.upper) return segDist(pt,this.upStart,this.upEnd) <= H.reach + rad;
       _a.set(pt.x - H.pivot.x, 0, pt.z - H.pivot.z);
       const r = _a.length();
       if (r < 0.6 || r > H.R + H.reach + rad || Math.abs(pt.y - H.y) > H.reach + rad + 0.7) return false;
@@ -1044,7 +1184,7 @@ class HookStrike {
       this.hits.add(tg);
       if (tg.body) this.hits.add(tg.body);
       const dealt = P.dealDamage(tg, this.damage, tg.position, this.push, 'hook');
-      if (tg.body?.isDynamic()) P.shove(tg.body, this.push, tg.position, 1.3, 14, 900);
+      if (dealt > 0 && tg.body?.isDynamic()) P.shove(tg.body, this.push, tg.position, H.upper ? 1.48 : .91, 14, 900);
       this.land(tg.position, true, dealt > 0);
     }
     const S = P.physics.smash;
@@ -1099,8 +1239,8 @@ class HookStrike {
     const P = this.P, left = this.side === 'L';
     if (!target) P.audio.impact(0.6);
     else if (this.landed++ === 0) {
-      P.hitStop = left ? 0.11 : 0.08;
-      P.director.shake(left ? 0.38 : 0.28, 0.35);
+      P.hitStop = this.H.upper ? .13 : left ? .095 : .065;
+      P.director.shake(this.H.upper ? .48 : left ? .38 : .28,.35);
       P.audio.impact(left ? 1.5 : 1.2);
       P.flash.position.copy(at);
       P.flash.intensity = 10;
@@ -1113,14 +1253,120 @@ class HookStrike {
     }, { life: 0.5, size: [0.08, 0], color: [[1.2, 5, 2, 1], [0.1, 1.2, 0.4, 0]] });
   }
 
-  dispose() {
-    const p = this.P.player;
-    this.mesh.removeFromParent();
-    this.beam.removeFromParent();
-    const H = this.P.hooks;
-    if (H[this.side] === this) { p.animator.reach(this.side, null, { rate: 8 }); H[this.side] = null; }
-    if (H.last === this) { p.animator.lean.yaw = 0; H.last = null; }
+}
+
+// A single committed strike owns both arms. Freeze the aim on cast so a dodge can escape it.
+function smashPoint(P,a) {
+  const point = a.point.clone();
+  const floor = Math.max(P.ground(point.x,point.z), P.water ?? WATER);
+  point.y = point.y - floor <= 2.6 ? floor : point.y - .85;
+  return point;
+}
+
+// Local +Z points out of the knuckles. Draw wide, lift, then close the gap at the floor.
+function placeSmash(mesh,point,dir,sign,lift,drop,rebound) {
+  const scale = 1.25 + .55 * lift;
+  _hx.crossVectors(UP,dir).normalize();
+  mesh.position.copy(point).addScaledVector(_hx,sign * (1.05 + .74*lift - .86*drop))
+    .addScaledVector(dir,-1.15*(1-drop) + .38*Math.sin(Math.PI*drop));
+  mesh.position.y += .535*scale + (1.35+2.45*lift)*(1-drop) + rebound;
+  mesh.quaternion.setFromRotationMatrix(_hm.makeBasis(_hx,UP,dir));
+  mesh.rotateX(.18 - .66*lift + 2.05*drop);
+  mesh.rotateZ(sign * (.48 - .38*drop));
+  mesh.scale.setScalar(scale);
+}
+
+const SMASH_HAND = [
+  [0,[.24,1.34,.24],[0,0,0]], [.12,[.49,1.62,.17],[0,.09,.08]],
+  [.27,[.17,2.07,.03],[0,0,-.23]], [.38,[.13,1.74,.55],[0,.05,.09]],
+  [.47,[.15,.81,.62],[0,.245,.65]], [.57,[.17,.85,.59],[0,.22,.6]],
+  [.73,[.27,1.11,.43],[0,.09,.19]], [.91,[.22,1.38,.22],[0,0,0]],
+];
+
+class DoubleSmash {
+  constructor(P,a) {
+    this.P = P;
+    this.point = smashPoint(P,a);
+    this.dir = a.travel.clone();
+    this.arms = ['L','R'].map(side => new FistArm(P,{side}));
+    this.t = 0;
   }
+
+  update(dt,time) {
+    const P = this.P, player = P.player;
+    if (!this.landed && (player.offBalance || (P.shield && !P.shield.ending))) {
+      this.done = true;
+      return;
+    }
+    const prev = this.t, t = this.t += dt;
+    const lift = smooth(0,.27,t), drop = clamp((t-.27)/.2) ** 2;
+    const form = smooth(0,.13,t) * (1-smooth(.62,.91,t));
+    const [hand,[,dip,pitch]] = sampleSwing(SMASH_HAND,t);
+    player.rig.root.updateMatrixWorld(true);
+    if (prev < .27 && t >= .27) P.audio.whoosh(1,.72);
+    for (const arm of this.arms) {
+      const sign = arm.side === 'L' ? 1 : -1;
+      arm.hand.set(sign*hand[0],hand[1],hand[2]).applyMatrix4(player.rig.root.matrixWorld);
+      placeSmash(arm.mesh,this.point,this.dir,sign,lift,drop,.32*smooth(.54,.86,t));
+      arm.mesh.userData.set('uTime',time);
+      arm.mesh.userData.set('uForm',form);
+      if (t < .1) P.formSparks(arm.id,arm.mesh,8);
+      arm.beam.userData.u.uTime.value = time;
+      arm.beam.userData.u.uOpacity.value = form;
+      arm.wrist.set(0,0,-1.15).applyQuaternion(arm.mesh.quaternion).multiplyScalar(arm.mesh.scale.x).add(arm.mesh.position);
+      arm.beam.userData.span(arm.hand,arm.wrist);
+    }
+    if (P.hooks.last === this.arms[1]) {
+      player.animator.lean.yaw = 0;
+      const pose = player.animator.punch ??= {};
+      Object.assign(pose,{ turn:0, roll:0, side:'both', dip:player.flying ? 0 : dip, pitch });
+    }
+    if (!this.landed && t >= .47) {
+      this.landed = true;
+      this.land();
+    }
+    if (t >= .91) this.done = true;
+  }
+
+  land() {
+    const P = this.P, point = this.point;
+    const down = this.dir.clone().multiplyScalar(.32).add(DOWN).normalize();
+    const radius = 3.3;
+    // Resolve targets once, including story actors without dynamic bodies.
+    for (const tg of P.targets) {
+      if (!tg.alive) continue;
+      const delta = tg.position.clone().sub(point);
+      const r = tg.radius ?? .4;
+      if (delta.y < -r || delta.y > 3.25+r) continue;
+      delta.y = 0;
+      const distance = delta.length();
+      if (distance > radius+r) continue;
+      const direct = distance <= 1.45+r;
+      const force = direct ? down : delta.normalize().addScaledVector(UP,.17).normalize();
+      const damage = direct ? constructInfo('fist').damage[3] : 14 + 32*clamp(1-distance/radius);
+      // Use the existing overhead heavy reaction and guard rules for direct hits.
+      const dealt = P.dealDamage(tg,damage,tg.position,force,direct ? 'hammer' : 'hook');
+      if (dealt > 0 && tg.body?.isDynamic()) P.shove(tg.body,force,tg.position,direct ? 1.65 : .65);
+    }
+    for (const {body} of P.physics.dynamics) {
+      if (P.targetOf(body)) continue;
+      const at = body.translation(), out = new THREE.Vector3().copy(at).sub(point);
+      const d = out.length();
+      if (d < radius) P.shove(body,out.setY(.45).normalize(),at,1.4*(1-d/radius));
+    }
+    P.hitStop = .155;
+    P.director.shake(.66,.42);
+    P.input.rumble(.95,.8,180);
+    P.audio.impact(1.9);
+    P.flash.position.copy(point).addScaledVector(UP,.65);
+    P.flash.intensity = 18;
+    P.live.push(new Shockwave(P,point.clone().addScaledVector(UP,.07),UP,radius,.46));
+    if (point.y <= (P.water ?? WATER) + .02) P.splashFx(point,1.5);
+    else if (point.y <= P.ground(point.x,point.z)+.12) P.dustFx(point,48,4.5);
+    for (const arm of this.arms) P.formSparks(arm.id,arm.mesh,36);
+  }
+
+  dispose() { for (const arm of this.arms) arm.dispose(); }
 }
 
 // The hammer: it forms raised over the point, its handle leaning back toward Hal, and comes down
@@ -1281,7 +1527,15 @@ class HeldShield {
     }
     this.hit = Math.max(0, this.hit - dt * 2.4);
     set('uHit', this.hit);
-    const drain = constructInfo('shield').drain;
+    const drain = constructInfo('shield').drain + Math.min(14,Math.max(0,this.t-.4)*7);
+    if (!this.ending && P.targets.size && this.t > .55 && this.t >= this.parryUntil) {
+      P.strain = (P.strain ?? 0) + dt * .42;
+      if (P.strain >= 1) P.breakGuard(this.normal.clone().negate());
+      else if (P.strain > .63 && !this.warned) {
+        this.warned = true;
+        P.hud.callout('Release guard', 'block');
+      }
+    }
     if (!this.ending) {
       P.charge = Math.max(0, P.charge - drain * P.mods.cost * dt);
       if (P.charge <= 0) { this.release(); P.say('Charge depleted.'); }
@@ -1380,7 +1634,7 @@ class WallConstruct {
 // entity in a bubble. It can be a car, it can be an NPC... It also acts as a shield for them... they
 // cannot escape out of"). `ent` is what the story found under the aim (Roam.trappable): `center(out)`,
 // `radius`, `name`, `hold(on)` (stopped where it is, and nothing hurts it), `criminal` (held until the
-// police come: `free()` says when), `gone()`. A kinematic ball, so Hal and loose things meet it.
+// police come: `free()` says when), `gone()`. The ball stops loose objects while Hal can pass through.
 class BubbleTrap {
   constructor(P, ent) {
     this.P = P;
@@ -1391,7 +1645,13 @@ class BubbleTrap {
     this.mesh.scale.setScalar(this.r);
     ent.center(this.mesh.position);
     P.scene.add(this.mesh);
-    this.rb = null; // (its ball made once Hal's outside it: cast on someone at arm's length, it had him in it too)
+    const w = P.physics.world, pos = this.mesh.position;
+    this.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y, pos.z));
+    this.col = w.createCollider(RAPIER.ColliderDesc.ball(this.r), this.rb);
+    this.handles = [this.col.handle];
+    if (ent.body) for (let i = 0; i < ent.body.numColliders(); i++) this.handles.push(ent.body.collider(i).handle);
+    for (const handle of this.handles) P.player.bubblePass.add(handle);
+    if (ent.move) this.carry = new BubbleCarry(this);
     this.t = 0;
     this.life = ent.criminal ? Infinity : constructInfo('bubble').life;
     this.ending = false;
@@ -1406,19 +1666,16 @@ class BubbleTrap {
     const set = this.mesh.userData.set, m = this.mesh;
     this.t += dt;
     set('uTime', time);
+    if (this.ent.gone?.()) { this.done = true; return; }
     this.ent.center(m.position);
-    if (!this.rb && !this.ending && this.P.player.position.distanceTo(m.position) > this.r + 0.7) {
-      const w = this.P.physics.world;
-      this.rb = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(m.position.x, m.position.y, m.position.z));
-      this.col = w.createCollider(RAPIER.ColliderDesc.ball(this.r), this.rb);
-      this.P.player.camIgnore?.add(this.col.handle);
-    }
-    this.rb?.setNextKinematicTranslation({ x: m.position.x, y: m.position.y, z: m.position.z });
+    this.carry?.update(dt, time);
+    if (this.carry?.beam || this.carry?.landing) this.life += dt;
+    this.rb.setNextKinematicTranslation(m.position);
     if (!this.ending) {
       set('uForm', Math.min(1, this.t / 0.35));
       m.scale.setScalar(this.r * (1 + Math.sin(time * 3.1) * 0.012));
       if (this.t < 0.35) this.P.formSparks('bubble', m, 10);
-      if (this.t > this.life || this.ent.free?.() || this.ent.gone?.()) this.expire();
+      if (this.t > this.life || this.ent.free?.()) this.expire();
     } else {
       this.endT += dt;
       const k = Math.min(1, this.endT / 0.5);
@@ -1429,7 +1686,10 @@ class BubbleTrap {
   }
 
   dispose() {
-    if (this.rb) { this.P.physics.world.removeRigidBody(this.rb); this.P.player.camIgnore?.delete(this.col.handle); }
+    this.carry?.dispose();
+    for (const handle of this.handles) this.P.player.bubblePass.delete(handle);
+    this.P.physics.world.removeRigidBody(this.rb);
+    this.mesh.traverse(o => o.material?.dispose());
     this.mesh.removeFromParent();
     if (this.ent.trapped === this) { this.ent.trapped = null; this.ent.hold(false); }
   }

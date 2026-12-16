@@ -1,3 +1,4 @@
+import { knockActor } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RAPIER } from '../engine/Physics.js';
 import { damp, clamp } from '../engine/Time.js';
@@ -151,6 +152,15 @@ export class Arkillo {
       if (how === 'reeling' && this.crashed > 0) amount *= 1.25; // reeling from a charge stopped dead: wide open
       if (kind === 'gatling') amount *= 0.4; // (his hide takes most of it)
       if (how === 'exposed' && blow) hud.callout('Counter', 'counter');
+    }
+    if (blow && dir && how !== 'turned') {
+      const heavy = kind === 'hammer' || dir.y > .62;
+      const fall = heavy && !this.action?.armour && (!this.committed() || how === 'exposed');
+      knockActor(this,dir,fall ? 13 : heavy ? 8 : 5,true);
+      if (fall) {
+        if (this.action) this.endAction(.85);
+        this.stun = Math.max(this.stun,.84);
+      }
     }
     this.hurt(amount);
     // inside an attack, enough of it rocks him out
@@ -430,14 +440,14 @@ export class Arkillo {
         if (blocked || (sh && sh.blocks?.(from) && P.position.distanceTo(me) < CHARGE.reach + 0.4)) {
           const at = from.clone().addScaledVector(dir, hit ? hit.timeOfImpact : 0.8);
           let what = sh && (hit?.collider === sh.col || !hit) ? 'shield' : this.powers.walls?.some((w) => w.col === hit?.collider || w.collider === hit?.collider) ? 'wall' : 'solid';
-          if (what === 'shield') what = this.powers.guardHit(from, at) ?? 'block';
+          if (what === 'shield') what = this.powers.guardHit(from,at,18,dir) ?? 'block';
           this.crash(what, at, dir);
           return;
         }
         if (!a.struck && P.position.distanceTo(me) < CHARGE.reach && P.position.y - me.y < 1.8) {
           a.struck = true;
-          const dealt = this.powers.damage(CHARGE.damage * (a.armour ? 1.3 : 1), _c.set(me.x, me.y + 1.3, me.z));
-          if (dealt > 0) { P.dash(_d.copy(dir).addScaledVector(_up, 0.15).normalize(), 10, 0.28); this.onHurtHal?.('charge'); this.director.shake(0.5, 0.4); this.audio.impact(1.4); }
+          const dealt = this.powers.damage(CHARGE.damage * (a.armour ? 1.3 : 1), _c.set(me.x, me.y + 1.3, me.z), 'hit', 17, dir);
+          if (dealt > 0) { this.onHurtHal?.('charge'); this.director.shake(0.5, 0.4); this.audio.impact(1.4); }
         }
         if (a.t > CHARGE.time) { a.phase = 'skid'; a.t = 0; }
       } else if (a.phase === 'skid') {
@@ -559,17 +569,17 @@ export class Arkillo {
     if (d > MAUL.reach || off > MAUL.cone || up > 2.6) return;
     const from = this.local(0, 1.6, 0.6, new THREE.Vector3()), sh = this.powers.shield;
     if (sh && sh.blocks?.(from)) {
-      const g = this.powers.guardHit(from, P.rig.bonePosition('chest', new THREE.Vector3()));
+      const g = this.powers.guardHit(from, P.rig.bonePosition('chest', new THREE.Vector3()),kind === 'down' ? 19 : 13);
       if (g === 'parry') { this.expose(); this.onQuip?.('stunned'); return; }
       // held: Hal shoved back, the hammer thrown back up off the shield and him with it, a moment to hit him in
-      P.dash(_d.set(hal.x - me.x, 0, hal.z - me.z).normalize(), 6, 0.2);
+
       this.endAction(0.6);
       this.stun = Math.max(this.stun, 0.85);
       this.anim.gesture('shake', 0.8, 0.4);
       return;
     }
-    const dealt = this.powers.damage(damage * (this.action?.armour ? 1.2 : 1), from);
-    if (dealt > 0) { this.onHurtHal?.('maul'); P.dash(_d.set(hal.x - me.x, 0.25, hal.z - me.z).normalize(), kind === 'down' ? 5 : 9, 0.25); }
+    const dealt = this.powers.damage(damage * (this.action?.armour ? 1.2 : 1), from, 'hit', kind === 'down' ? 19 : 13, hal.clone().sub(me).setY(kind === 'down' ? -4 : .15));
+    if (dealt > 0) { this.onHurtHal?.('maul'); }
   }
 
   // Stopped dead by something: an obelisk or a wall, and he reels, open; the shield held, it holds but Hal is shoved
@@ -583,7 +593,7 @@ export class Arkillo {
     if (what === 'parry') { this.expose(); this.onQuip?.('stunned'); return; }
     if (what === 'block') {
       this.stun = 0.7;
-      this.player.dash(_d.copy(dir).setY(0).normalize(), 7, 0.22);
+
       this.anim.gesture('shake', 0.8, 0.4);
       return;
     }
@@ -686,7 +696,7 @@ export class Arkillo {
         w.hit = true;
         if (up < 1.4) {
           const dealt = this.powers.damage(SLAM.damage * (1 - (d / SLAM.reach) * 0.4), null);
-          if (dealt > 0) { this.onHurtHal?.('slam'); P.dash(_a.set(P.position.x - w.at.x, 0, P.position.z - w.at.z).normalize(), 6, 0.2); }
+          if (dealt > 0) { this.onHurtHal?.('slam'); P.receiveImpact(P.position.clone().sub(w.at).setY(.08),14); }
         }
       }
     }

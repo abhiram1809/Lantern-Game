@@ -3,6 +3,7 @@ import { wait, tween, ease, waitFor, onFrame } from '../engine/Time.js';
 import { CameraDirector } from '../engine/CameraDirector.js';
 import { RAPIER } from '../engine/Physics.js';
 import { Save, CorpsSave, allUnlocks, LifeSave } from '../engine/Save.js';
+import { Activity } from './Activity.js';
 import { applyRing, ringProgress, announceLevel, chaptersXp, levelOf, CHAPTER_XP, FREE } from './Life.js';
 import { Player } from '../characters/Player.js';
 import { Animator } from '../characters/Rig.js';
@@ -55,6 +56,8 @@ export class Story {
     this.player.setRig(this.hal);
     this.hud = new PowerHud();
     this.powers = new RingPowers({ engine, input, audio, voice, hud: this.hud, player: this.player, director: this.director });
+    this.activity = new Activity(LifeSave);
+    this.powers.onConstruct = () => this.activity.add(this.life, 'constructs');
     this.powers.onDeath = () => this.collapse();
     this.cuts = new Cutscenes(this); // (which cutscenes have been seen, and skipping them: story/Skip.js)
     this.applyLevel(); // (his level in the ring from the start, in every part: story/Life.js)
@@ -86,6 +89,7 @@ export class Story {
     this.updateMouths(real);
     if (this.lanternReady && this.player.control && !this.player.inputBlocked && !this.busy && !this.lanternMoving && this.input.hit('KeyL')) this.toggleLantern();
     this.powers.update(dt, real);
+    this.activity.tick(this, dt);
     if (dt > 0) this.current?.update(dt, t, engine.camera, engine.renderer); // frozen while time is stopped
     this.updateInteractions();
     this.director.update(dt, t);
@@ -328,6 +332,7 @@ export class Story {
   chapterSelect(show = this.ui.screen.bind(this.ui)) { return chapterMenu(show, this.save); }
 
   checkpoint(id) {
+    this.activity.flush(this.life);
     this.cuts.chapter(id);
     const fresh = !this.save.load().reached.includes(id);
     this.checkpointId = id;
@@ -1509,7 +1514,7 @@ export class Story {
     const plate = this.throwPlate();
     await wait(1.6);
     this.ringSay('ringDebris');
-    step(2, 'Strike', 'The fist swings in a hook: the ghost and its arc show where. Aim at the burning plate and <kbd>Click</kbd>; click again straight away for a left hook.<br><span class="dim">Each hook takes 13% of the charge. Scroll to change the range; hooks reach 12 m.</span>');
+    step(2, 'Strike', 'The fist swings in a hook: the ghost and its arc show where. Aim at the burning plate and <kbd>Click</kbd>; click again for a left hook, a third time for an uppercut and a fourth for a two-fist smash.<br><span class="dim">Each hook takes 13% of the charge. Scroll to change the range; hooks reach 12 m.</span>');
     powers.markerTarget = { pos: plate.mesh.position, label: 'Burning debris' };
     await waitFor(() => plate.rested);
     await waitFor(() => plate.mesh.position.distanceTo(plate.rest) > 2.5);
@@ -1521,7 +1526,7 @@ export class Story {
     const core = V(6.3, 1.0, -2.8);
     this.ringSay('ringCore');
     await wait(2);
-    step(3, 'Shield', 'Face the wreck and <b>hold</b> <kbd>Right-click</kbd> (or <kbd>F</kbd>) to raise the shield, and keep it up.<br><span class="dim">It comes up whatever you have armed. Raised just as a blow lands, it parries.</span>');
+    step(3, 'Shield', 'Face the wreck and <b>hold</b> <kbd>Right-click</kbd> (or <kbd>F</kbd>) to raise the shield, and keep it up.<br><span class="dim">It comes up whatever you have armed. Time a parry for charge and a stronger counter. Holding too long in combat breaks your guard.</span>');
     powers.markerTarget = { pos: core, label: 'Power core' };
     await Promise.race([waitFor(() => powers.shield?.form > 0.9), wait(30)]);
     this.ringSay('ringBreach');

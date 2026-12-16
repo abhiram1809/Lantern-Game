@@ -1,3 +1,4 @@
+import { react } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RAPIER } from '../engine/Physics.js';
@@ -74,13 +75,14 @@ export class Hammond {
     this.cool = 1.8;
   }
 
-  hit(amount, point) {
+  hit(amount, point, dir) {
     if (!this.fighting || !this.tg.alive) return 0;
     const u = this.shell.material.uniforms;
     u.uHit.value = 1;
     u.uHitPos.value.copy(point ?? this.tg.position);
     this.audio.shieldHit?.(0.6);
     this.tg.health = Math.max(0, this.tg.health - amount);
+    if (dir && amount > 10) react(this.anim,dir,Math.min(9,amount*.16));
     if (amount > 20) this.onQuip?.('hurt');
     if (this.tg.health <= this.tg.maxHealth * YIELD) this.crack();
     return amount;

@@ -1,3 +1,4 @@
+import { knockActor } from '../characters/Impact.js';
 import * as THREE from 'three';
 import { clamp } from '../engine/Time.js';
 import { constructMesh } from '../powers/Constructs.js';
@@ -193,7 +194,7 @@ export function endAct(m, C, cool = null) {
 // a blow of one of ours landing: its light on it (the dead: a light's mark, or the second that ends it), knocked back
 function strike(m, C, f, at, dmg, knock) {
   C.allyHit(f, m, at, dmg);
-  if (f.rb) { const mass = f.rb.mass(), d = _c.subVectors(f.pos, m.pos).setY(0.25).normalize(); f.rb.applyImpulse({ x: d.x * knock * mass, y: d.y * knock * mass, z: d.z * knock * mass }, true); }
+  if (f.alive && f.state !== 'apart') knockActor(f, f.pos.clone().sub(m.pos).setY(.25),knock);
   f.stagger = Math.max(f.stagger, 0.6);
   sparks(C, at, 16, m.bolt, 6);
   C.audio.impact?.(0.55);

@@ -31,7 +31,7 @@ export const TRAP = {
       if (sc < bs) { bs = sc; best = { p }; }
     }
     for (const it of f.smash.items) {
-      if (it.kind !== 'car' || !it.body) continue;
+      if (it.kind !== 'car' || !it.body || it.object.userData.away) continue;
       const o = it.object.position, sc = body && it.body === body ? 0 : off(o.x, o.y + 0.7, o.z, 1.9) + 0.15;
       if (sc < bs) { bs = sc; best = { it }; }
     }
@@ -52,6 +52,16 @@ export const TRAP = {
       return v.add(V(Math.sin(y) * 0.28 + Math.cos(y) * (side === 'L' ? 0.08 : -0.08), 0.42, Math.cos(y) * 0.28 - Math.sin(y) * (side === 'L' ? 0.08 : -0.08)));
     };
     return {
+      body: p.rb, lift: 0.95,
+      move: (pos) => {
+        p.pos.copy(pos);
+        p.pos.y -= 0.95;
+        p.rb.setNextKinematicTranslation(p.pos);
+      },
+      delivered: () => {
+        if (p.state === 'roam') cl.roamRejoin(p);
+        if (p.state === 'walk') cl.rejoin(p);
+      },
       name: p.label ?? 'Someone', radius: 1.2, criminal,
       get trapped() { return p.trapped; }, set trapped(v) { p.trapped = v; },
       center: (out) => out.set(p.pos.x, p.pos.y + 0.95, p.pos.z),
@@ -74,27 +84,46 @@ export const TRAP = {
   // A car: stopped dead (a driven one held in its lane; a loose one made still), and nothing dents it.
   carTrap(it) {
     const f = this.ferrisScene, rec = this.traffic?.cars.find((c) => c.item === it);
+    const b = it.body;
+    let restore = null;
+    const freeze = () => {
+      restore = b.bodyType();
+      if (b.isDynamic()) {
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }
+      b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    };
     return {
-      name: 'A car', radius: 3.0, criminal: false,
+      name: 'A car', radius: 3.0, criminal: false, body: b, lift: 0.75,
       get trapped() { return it.trapped; }, set trapped(v) { it.trapped = v; },
-      center: (out) => out.copy(it.object.position).setY(it.object.position.y + 0.75),
-      hold: (on) => {
+      center: out => out.copy(it.object.position).setY(it.object.position.y + 0.75),
+      move: pos => {
+        it.object.position.copy(pos);
+        it.object.position.y -= 0.75;
+        b.setNextKinematicTranslation(it.object.position);
+      },
+      pickup: () => {
+        // Unlink a moving car from its route only when actually lifted.
+        if (rec && (rec.state === 'drive' || rec.state === 'parked')) {
+          this.traffic.release(rec);
+          freeze();
+        } else if (b.isFixed()) freeze();
+      },
+      hold: on => {
         it.shielded = on;
-        if (rec && rec.state === 'drive') { rec.trapped = on; return; }
-        if (rec) rec.trapped = false;
-        const b = it.body;
-        if (on) {
-          if (b.bodyType() !== RAPIER.RigidBodyType.Dynamic) return;
-          it.unheld = RAPIER.RigidBodyType.Dynamic;
-          b.setLinvel({ x: 0, y: 0, z: 0 }, true);
-          b.setAngvel({ x: 0, y: 0, z: 0 }, true);
-          b.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
-        } else if (it.unheld != null) {
-          b.setBodyType(it.unheld, true);
-          it.unheld = null;
+        if (rec) rec.trapped = on;
+        if (!b.isValid()) return;
+        if (on && b.isDynamic()) freeze();
+        if (!on && restore != null) {
+          b.setBodyType(restore, true);
+          if (b.isDynamic()) {
+            b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+            b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+          }
         }
       },
-      gone: () => !f.smash.items.includes(it),
+      gone: () => !f.smash.items.includes(it) || !b.isValid(),
     };
   },
 };

@@ -4,12 +4,13 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { Rig, detailLevels } from './Rig.js';
 import { MocapSource } from './Mocap.js';
 import { glowTexture } from '../fx/Textures.js';
+import { CORE_SCANS, SCANS } from './ScanFiles.mjs';
+import { readAsset } from '../engine/Packed.js';
 import { assetUrl } from '../engine/Assets.js';
 
 // The scans. Hal's two and Abin Sur's (and the mocap) at boot, which every part needs; the others with
 // the part that needs them (`more`), after the title: decoding all nine scans' textures at once was what
 // froze the page behind the loading screen, and a part without Kilowog shouldn't hold his 48 MB.
-const SCANS = { kilowog: 'kilowog', carol: 'carol', hammond: 'hammond', atrocitus: 'atrocitus', katma: 'katma', korCrowd: 'kor_crowd', sapphire: 'sapphire', agapo: 'agapo', hand: 'william_hand', faceless: 'faceless_hunter', arkillo: 'arkillo', laira: 'laira', walker: 'saint_walker', sayd: 'sayd', larfleeze: 'larfleeze', warth: 'warth', indigo1: 'indigo_1', nekron: 'nekron', arin: 'arin_sur', arinDead: 'arin_sur_dead' }; // (Part Nine's five and Part Ten's four, the user's: built and rigged, in their part's list as their chapters come)
 // A rebuilt scan's number, added to its address: the service worker (public/sw.js) hands out the copy it
 // holds for one more visit otherwise (her arms were re-rigged and the old model kept showing).
 const SCAN_VERSION = { sapphire: 3, warth: 2, indigo1: 2, arinDead: 2 }; // (Part Ten's two: their chins given, 2026-12-07)
@@ -22,20 +23,24 @@ export const PART_SCANS = {
   night: ['hand', 'sayd', 'kilowog', 'katma', 'indigo1'], // (Part Ten: William Hand, Scar (from Sayd's scan), Kilowog and Katma on Oa, Indigo-1)
   roam: ['carol', 'katma', 'korCrowd', 'kilowog', 'atrocitus'], // (free roam: Zamaron's Sapphires and queen come when he goes there) // (Part Seven: her violet self, the queen, William Hand; the rest for the free roam it ends in)
 };
-const CORE_SCANS = ['models/hal_casual.glb', 'models/hal_lantern.glb', 'models/abin_sur.glb', 'anims/xbot.glb'];
 export const CORE_SCAN_COUNT = CORE_SCANS.length;
 
 export async function loadCharacters(track) {
   const loader = new GLTFLoader();
+  const loadScan = (path,onProgress) => {
+    if (!import.meta.env.PROD) return loader.loadAsync(assetUrl(path),onProgress);
+    const url = assetUrl(path.replace('.glb','.glb.pack'));
+    return readAsset(url,undefined,onProgress).then(data => loader.parseAsync(data,url.slice(0,url.lastIndexOf('/')+1)));
+  };
   const [casual, lantern, abin, xbot] = await Promise.all(CORE_SCANS.map((path) =>
-    track((onProgress) => loader.loadAsync(assetUrl(path), onProgress))));
+    track((onProgress) => loadScan(path,onProgress))));
   for (const g of [casual, lantern, abin]) prepScan(g);
   const out = { casual, lantern, abin, kilowog: null, carol: null, hammond: null, atrocitus: null, katma: null, korCrowd: null, sapphire: null, agapo: null, hand: null, faceless: null, arkillo: null, laira: null, walker: null, sayd: null, larfleeze: null, warth: null, indigo1: null, nekron: null, arin: null, arinDead: null, mocap: new MocapSource(xbot) };
   const pending = {};
   // the given scans loaded (once each; one that's missing stays null: Kilowog is optional)
   out.more = (names = [], track = (load) => load()) => Promise.all(names.map((name) => track((onProgress) => {
     const path = `models/${SCANS[name]}.glb${SCAN_VERSION[name] ? `?v=${SCAN_VERSION[name]}` : ''}`;
-    pending[name] ??= loader.loadAsync(assetUrl(path), onProgress).then((g) => {
+    pending[name] ??= loadScan(path,onProgress).then((g) => {
       if (name !== 'korCrowd') prepScan(g);
       out[name] = g;
     }).catch(() => { out[name] = null; });

@@ -186,8 +186,8 @@ const GradeShader = {
     uTime: { value: 0 },
     uDream: { value: 0 },
     uVignette: { value: 0.35 },
-    uGrain: { value: 0.025 },
-    uAberration: { value: 0.0015 },
+    uGrain: { value: 0.016 },
+    uAberration: { value: 0 },
     uTint: { value: new THREE.Color(1, 1, 1) },
     uFlash: { value: 0 },
     uFlashColor: { value: new THREE.Color(0.55, 1.6, 0.75) },
@@ -212,8 +212,14 @@ const GradeShader = {
       vec2 c = uv - 0.5;
       uv += uDream * 0.0045 * vec2(sin(uv.y * 18.0 + uTime * 1.7), cos(uv.x * 15.0 + uTime * 1.3));
       uv += uChoke * 0.005 * vec2(sin(uv.y * 7.0 + uTime * 2.3), cos(uv.x * 6.0 + uTime * 1.9)); // (swimming)
-      float ab = (uAberration + uDream * 0.008) * dot(c, c) * 4.0;
-      vec3 col = vec3(texture2D(tDiffuse, uv + c * ab).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - c * ab).b);
+      // Sample once in normal play. Reserve colour separation for scripted effects.
+      vec3 col = texture2D(tDiffuse, uv).rgb;
+      float splitAmount = uAberration + uDream * 0.008;
+      if (splitAmount != 0.0) {
+        vec2 shift = c * (splitAmount * dot(c, c) * 4.0);
+        col.r = texture2D(tDiffuse, uv + shift).r;
+        col.b = texture2D(tDiffuse, uv - shift).b;
+      }
       // the scene's grade: contrast about mid grey (in stops), saturation about the grey of the same brightness
       col = pow(max(col, 0.0) / 0.18, vec3(uContrast)) * 0.18;
       col = max(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, uSat), 0.0);
@@ -224,14 +230,16 @@ const GradeShader = {
       col *= uTint;
       // Construct focus (time stopped): drained colour pushed toward the ring's green.
       col = mix(col, vec3(l * 0.55, l * 1.05, l * 0.7), uFocus * 0.72);
-      float v = smoothstep(0.9, 0.18, length(c) * (1.0 + uDream * 0.45 + uFocus * 0.35));
+      float v = 1.0 - smoothstep(0.18, 0.9, length(c) * (1.0 + uDream * 0.45 + uFocus * 0.35));
       col *= mix(1.0, v, clamp(uVignette + uDream * 0.5 + uFocus * 0.4, 0.0, 1.0));
       // Damage: red pulled in from the screen edges.
       col = mix(col, vec3(0.5, 0.02, 0.01), uHurt * smoothstep(0.25, 0.75, length(c)) * 0.85);
       // Choking (no air out of the suit): the colour drained cold, the edges closing in to a tunnel
       col = mix(col, vec3(l * 0.78, l * 0.84, l * 0.95), uChoke * 0.85);
-      col *= mix(1.0, smoothstep(0.78 - uChoke * 0.5, 0.06, length(c)), clamp(uChoke * 1.2, 0.0, 1.0));
-      col += (hash(uv * 911.0 + fract(uTime)) - 0.5) * (uGrain + uDream * 0.07) * (0.35 + l);
+      col *= mix(1.0, 1.0 - smoothstep(0.06, 0.78 - uChoke * 0.5, length(c)), clamp(uChoke * 1.2, 0.0, 1.0));
+      // Anchor grain to pixels and roll it off near black and on emissive surfaces.
+      float grain = (0.35 + min(l, 0.65)) * smoothstep(0.0, 0.045, l);
+      col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) * (uGrain * grain + uDream * 0.07 * (0.35 + l));
       col = mix(col, uFlashColor, clamp(uFlash, 0.0, 1.0));
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }
@@ -267,7 +275,7 @@ export class Engine {
     this.composer = new EffectComposer(renderer, target);
     const msaa = Number(localStorage.gl_msaa);
     this.renderPass = new ScenePass(this.scene, this.camera, [0, 2, 4].includes(msaa) ? msaa : 4);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.68, 0.62, 1.0); // (strength, radius, threshold: only what's brighter than white blooms)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.58, 0.48, 1.0); // (strength, radius, threshold: only what's brighter than white blooms)
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.renderPass); // (the NaN guard in its copy out: ScenePass)
     this.composer.addPass(this.bloom);
